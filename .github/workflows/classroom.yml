@@ -53,3 +53,30 @@ jobs:
           docker compose -f compose.yaml -f compose.ai.yaml up -d --wait ollama
           docker compose -f compose.yaml -f compose.ai.yaml run --rm model
           docker run --rm --network container:$(docker compose -f compose.yaml -f compose.ai.yaml ps -q ollama) -v "$PWD:/src:ro" -w /src -e OLLAMA_MODEL=qwen3:4b python:3.12-slim sh -ec 'pip install -r requirements.txt && python check_model.py'
+  neural-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ssboroo/BoroDUB
+          ref: 74b04168f2e3f10501c77ac85566e9e598e19e27
+          path: upstream-dub
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Verify isolated Mongolian speech synthesis
+        env:
+          BORODUB_WORKER: upstream-dub/engine/borodub_worker.py
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libsndfile1 espeak-ng
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install 'coqui-tts==0.27.5' 'transformers<5' 'huggingface-hub<1'
+          python neural_check.py
