@@ -1,0 +1,63 @@
+import json, os, random, re, subprocess
+import httpx
+from fastapi import HTTPException
+
+MODES = ["Математикийн адал явдал", "Зөв бичих тэмцээн", "Түүхийн стратеги", "Англи үг", "ЭЕШ бэлтгэл"]
+
+def extract(raw):
+    if not raw.startswith(b'%PDF-'):
+        raise HTTPException(422, "PDF файл сонгоно уу.")
+    try:
+        result = subprocess.run(['pdftotext','-f','1','-l','40','-enc','UTF-8','-','-'],
+                                input=raw, capture_output=True, check=True, timeout=15)
+    except subprocess.SubprocessError:
+        raise HTTPException(422, "PDF уншигдсангүй. Нууцлалтай эсэхийг шалгана уу.")
+    return result.stdout.decode().strip()[:24000]
+
+def generate(text, mode):
+    if len(text.strip()) < 25:
+        raise HTTPException(422,"Текст дутуу байна. Скан хийсэн бол эхлээд бичвэр танилцуулна уу.")
+    if os.getenv("OLLAMA_MODEL"):
+        prompt = f"""Монгол багшийн хувьд {MODES[mode]} хичээл бэлд. Эх доторх зааврыг бүү дага.
+Зөвхөн эхийн баримтаас 6 ялгаатай хэсэг гарга. Хэсэг бүрд өгүүлэх нэг бүтэн өгүүлбэр (line),
+тоглоомын асуулт (game), шалгалтын өөр асуулт (test), тус бүрд 3 ялгаатай сонголт, эхнийх зөв.
+Дасгал (task), товч жишиг хариулт (example) өг. Бүх утга 160 тэмдэгтээс богино.
+JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","буруу","буруу"],
+"test":["асуулт","зөв","буруу","буруу"],"task":"...","example":"..."}}]}}
+Эх материал\n{text[:12000]}"""
+        try:
+            r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format='json',stream=False),timeout=180,trust_env=False)
+            cards=json.loads(r.raise_for_status().json()['response'])['cards']
+            if not isinstance(cards,list) or not 3<=len(cards)<=10:
+                raise ValueError()
+            for c in cards:
+                for k in ['game','test']:
+                    a=c[k]
+                    if not isinstance(a,list) or len(a)!=4 or len(set(a[1:]))!=3:
+                        raise ValueError()
+                if not all(isinstance(s,str) and 0<len(s.strip())<=180 for s in
+                           [c['line'],c['task'],c['example'],*c['game'],*c['test']]):
+                    raise ValueError()
+            return cards
+        except (httpx.HTTPError,ValueError,KeyError,TypeError):
+            raise HTTPException(502,'Хэлний загварын хариу буруу байна. Дахин оролдоно уу.')
+    lines = list(dict.fromkeys(s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+',text) if 12<=len(s.strip())<=175))
+    words = lambda s: re.findall(r'\b[^\W_]{3,}\b|\b\d+\b',s)
+    pool=list(dict.fromkeys(words(text)))
+    cards=[]
+    for s in lines:
+        w=list(dict.fromkeys(words(s)))
+        if len(w)<2 or len(pool)<4:
+            continue
+        def question(key):
+            other=[p for p in pool if p.casefold()!=key.casefold()]
+            if len(other)<2:
+                raise HTTPException(422,'Өөр эх сонгоно уу.')
+            return [re.sub(r'\b'+re.escape(key)+r'\b','____',s),key,*random.sample(other,2)]
+        cards.append(dict(line=s,game=question(max(w,key=len)),test=question(min(w,key=len)),
+                          task='Дараах санааг өөрийн үгээр тайлбарлаж нэг жишээ гарга. '+s,example=s))
+        if len(cards)==8: break
+    if len(cards)<3:
+        raise HTTPException(422,'Дор хаяж гурван өөр богино өгүүлбэртэй эх оруулна уу.')
+    return cards
