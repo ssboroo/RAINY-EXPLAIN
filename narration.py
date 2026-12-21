@@ -1,6 +1,6 @@
 """Mongolian spoken forms, scene-level synthesis and mastering."""
 import json, os, re, subprocess as sp
-from pathlib import Path
+
 
 DIGITS='тэг нэг хоёр гурав дөрөв тав зургаа долоо найм ес'.split()
 ATTR='тэг нэг хоёр гурван дөрвөн таван зургаан долоон найман есөн'.split()
@@ -21,8 +21,10 @@ def number(n,attr=False):
             return number(a,True)+' '+(joined if b or attr else plain)+(' '+number(b,attr) if b else '')
 
 def spoken(text):
+    text=text.replace('MP4','эм пи дөрөв')
     text=re.sub(r'(?<=\d)\s*(?=кг|км|см|мм|мл|м\b)',' ',text)
-    text=re.sub(r'(?<=\d)\s*[-−]\s*(?=\d)',' хасах ' if '=' in text else ' аас ',text)
+    text=re.sub(r'(?<=\d)\s*−\s*(?=\d)',' хасах ',text)
+    text=re.sub(r'(?<=\d)\s*-\s*(?=\d)',' хасах ' if '=' in text else ' болон ',text)
     text=re.sub(r'(?<!\w)[-−](?=\d)','хасах ',text)
     text=re.sub(r'(?<=\d),(?=\d{3}(?:\D|$))','',text)
     def convert(m):
@@ -31,7 +33,7 @@ def spoken(text):
             return ' '.join(DIGITS[int(x)] for x in raw)
         units=r'\s*(?:он|жил|сар|өдөр|хүн|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
         return number(int(raw),bool(re.match(units,text[m.end():])))
-    text=re.sub(r'(?<!\w)([0-9]+)\.([0-9]+)',lambda m:number(int(m[1]))+' бүхэл '+ ' '.join(DIGITS[int(x)] for x in m[2]),text)
+    text=re.sub(r'(?<!\w)([0-9]{1,12})\.([0-9]+)',lambda m:number(int(m[1]))+' бүхэл '+ ' '.join(DIGITS[int(x)] for x in m[2]),text)
     text=re.sub('[0-9]+',convert,text)
     for key,value in WORDS.items():
         pattern=r'(?<!\w)'+re.escape(key)+r'(?!\w)' if key.isalnum() else re.escape(key)
@@ -47,6 +49,9 @@ def synthesize(folder,lines):
     if worker:
         runtime=os.getenv('BORODUB_PYTHON','python')
         model=os.environ['VOICE_MODEL']
+        if engine=="vits":
+            from voice_pack import prepare
+            model=prepare(model,folder/"vits")
         speaker=os.getenv('SPEAKER')
         if engine=='vits' and not speaker:
             data=sp.check_output([runtime,worker,'list-voices',model],timeout=240)

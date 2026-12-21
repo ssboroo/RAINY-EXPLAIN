@@ -70,13 +70,15 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
     return cards
 
 def topic_cards(topic,mode):
-    fields=['definition','process','example','importance']
+    fields=['Тодорхойлолт','Үйл явц','Жишээ','Ач холбогдол']
     if 'усны эргэлт' in topic.casefold():
-        fields=['evaporation','condensation','precipitation','runoff']
-    schema=dict(type='object',properties={k:{'type':'string'} for k in fields},required=fields,additionalProperties=False)
-    prompt=f"""Монгол хэлээр хичээлийн дөрвөн өгүүлбэр бич. {topic}
-Талбар бүрд өөр өөр санааг 8-12 үгээр энгийнээр тайлбарла. Нэг ч санаа бүү давт.
-Write natural complete sentences in Mongolian Cyrillic. Explain each named field in relation to the topic. /no_think"""
+        fields=['Ууршилт','Үүл үүсэх','Хур тунадас','Урсац']
+    schema=dict(type='object',properties={k:{'type':'string','pattern':r'^[А-ЯӨҮЁа-яөүё][А-ЯӨҮЁа-яөүё ,.!?0-9%-]{18,150}$'} for k in fields},required=fields,additionalProperties=False)
+    prompt=f"""Чи монгол сургуулийн багш. Хүүхдэд монгол хэлээр тайлбарла. {topic}
+Дараах дэд сэдэв бүрийг нэг бүтэн өгүүлбэрээр тайлбарла. {', '.join(fields)}.
+Нэг өгүүлбэрт 8-12 үг хэрэглэ. Шалтгаан, үр дагаврыг тайлбарла.
+Жишээ өгүүлбэрийн хэлбэр: Нарны гэрэл тусахад агаар дулаарч, мөс хайлдаг.
+Зөвхөн монгол кириллээр бич. /no_think"""
     for attempt in range(2):
         try:
             r=httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
@@ -84,6 +86,7 @@ Write natural complete sentences in Mongolian Cyrillic. Explain each named field
                     options=dict(num_ctx=2048,num_predict=650,temperature=0.4+attempt*.25,repeat_penalty=1.12)),
                 timeout=350,trust_env=False)
             data=json.loads(r.raise_for_status().json()['response'])
+            if os.getenv('MODEL_TEST')=='1':print('Synthetic test response',str(data)[:850])
             sentences=[]
             for k in fields:
                 line=' '.join(data[k].split())
@@ -91,7 +94,8 @@ Write natural complete sentences in Mongolian Cyrillic. Explain each named field
                     sentences.append(line)
             if len(sentences)>=3:
                 return generate('\n'.join(sentences),mode,local=True)
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
+            if os.getenv('MODEL_TEST')=='1':raise
             break
         except (AttributeError,ValueError,KeyError,TypeError,HTTPException):
             continue
