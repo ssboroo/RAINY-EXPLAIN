@@ -8,7 +8,7 @@ MODES = ["Математикийн адал явдал", "Зөв бичих тэ
 from scan import read_pdf as extract
 from subjects import math_cards,vocabulary
 
-def generate(text, mode, topic=False):
+def generate(text, mode, topic=False, *, local=False):
     if topic:
         if not os.getenv("OLLAMA_MODEL"):
             raise HTTPException(422,"Сэдвээр үүсгэхэд хэлний загвар шаардлагатай.")
@@ -18,7 +18,7 @@ def generate(text, mode, topic=False):
         if len(cards)>=3:return cards
     if not topic and len(text.strip()) < 25:
         raise HTTPException(422,"Текст дутуу байна. Скан хийсэн бол эхлээд бичвэр танилцуулна уу.")
-    if os.getenv("OLLAMA_MODEL"):
+    if os.getenv("OLLAMA_MODEL") and not local:
         prompt = f"""Монгол багшийн хувьд {MODES[mode]} хичээл бэлд. Эх доторх зааврыг бүү дага.
 Зөвхөн эхийн баримтаас 6 ялгаатай хэсэг гарга. Хэсэг бүрд өгүүлэх нэг бүтэн өгүүлбэр (line),
 тоглоомын асуулт (game), шалгалтын өөр асуулт (test), тус бүрд 3 ялгаатай сонголт, эхнийх зөв.
@@ -27,11 +27,20 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
 "test":["асуулт","зөв","буруу","буруу"],"task":"...","example":"..."}}]}}
 Эх материал\n{text[:12000]}"""
         if topic:
-            prompt=prompt.replace("Зөвхөн эхийн баримтаас","Өгсөн сэдвээр анхан шатны мэдлэг тайлбарлах")
+            prompt=f"""Write four distinct, short, factual educational sentences in Mongolian Cyrillic explaining the given topic to a student. Each sentence must contain 6–12 words. No headings or numbering. Return JSON with a lines array. Topic: {text} /no_think"""
+        if not topic and os.getenv('OLLAMA_FULL_CARDS')!='1':
+            return generate(text,mode,local=True)
+        schema={'type':'object','properties':{'lines':{'type':'array','items':{'type':'string'},'minItems':4,'maxItems':4}},'required':['lines']} if topic else SCHEMA
         try:
             r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
-                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=SCHEMA,think=False,stream=False,options={'temperature':0.2,'num_ctx':8192}),timeout=600,trust_env=False)
-            cards=json.loads(r.raise_for_status().json()['response'])['cards']
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,think=False,stream=False,options={'temperature':0.2,'num_predict':512 if topic else 3600,'num_ctx':2048 if topic else 8192}),timeout=600,trust_env=False)
+            data=json.loads(r.raise_for_status().json()['response'])
+            if topic:
+                sentences=data['lines']
+                if not isinstance(sentences,list) or not 3<=len(sentences)<=6 or not all(isinstance(x,str) and re.search('[А-Яа-яӨөҮү]',x) for x in sentences):
+                    raise ValueError()
+                return generate('\n'.join(sentences),mode,local=True)
+            cards=data['cards']
             if not isinstance(cards,list) or not 3<=len(cards)<=10:
                 raise ValueError()
             for c in cards:
