@@ -1,0 +1,71 @@
+name: Rainy Windows installer
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: espeak-ng/espeak-ng
+          ref: fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba
+          path: upstream-speech
+          persist-credentials: false
+      - name: Build Mongolian runtime
+        run: |
+          cmake -S upstream-speech -B build-speech -DUSE_ASYNC:BOOL=OFF -DBUILD_SHARED_LIBS:BOOL=OFF -A x64
+          cmake --build build-speech --config Release --parallel 4
+          if ($LASTEXITCODE) {throw 'Speech build'}
+          mkdir voice,bin,tessdata
+          Copy-Item (Get-ChildItem build-speech -Recurse -Filter espeak-ng.exe | Select-Object -First 1).FullName voice
+          $data = (Get-ChildItem build-speech -Recurse -Filter mn_dict | Select-Object -First 1).Directory.FullName
+          Copy-Item $data voice/espeak-ng-data -Recurse
+          Copy-Item upstream-speech/COPYING voice
+          foreach ($lang in 'eng','mon','LICENSE') {
+            $name = if ($lang -eq 'LICENSE') {$lang} else {"$lang.traineddata"}
+            Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/$name" -OutFile "tessdata/$name"
+          }
+      - name: Freeze desktop application
+        run: |
+          pip install -r requirements.txt pyinstaller pywebview pypdfium2 tesserocr==2.13.0 imageio-ffmpeg
+          if ($LASTEXITCODE) {throw 'Dependency installation'}
+          python windows/icon.py
+          python -c "from pathlib import Path;import imageio_ffmpeg as f,shutil; shutil.copy(next((Path(f.__file__).parent/'binaries').glob('*.exe')),'bin/ffmpeg.exe')"
+          pyinstaller --noconfirm --windowed --onedir --name RainyExplain --icon windows/rainy.ico --paths . --add-data 'static;static' --add-data 'voice;voice' --add-data 'tessdata;tessdata' --add-data 'bin;bin' --add-data 'Game.LICENSE;.' --add-data 'Explainer.LICENSE;.' --collect-all webview --collect-all tesserocr --collect-all pypdfium2_raw --collect-all pythonnet --hidden-import uvicorn.loops.asyncio --hidden-import uvicorn.protocols.http.h11_impl --hidden-import uvicorn.lifespan.on windows/desktop.py
+          if ($LASTEXITCODE) {throw 'PyInstaller'}
+          $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (!$iscc) {$iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"}
+          if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
+          & $iscc windows/installer.iss
+          if ($LASTEXITCODE) {throw 'Inno Setup'}
+      - name: Install and verify offline export and desktop window
+        run: |
+          $app="$env:LOCALAPPDATA\Programs\RainyExplain\RainyExplain.exe"
+          $setup=Start-Process release/Rainy-Explain-Setup-x64.exe -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) {throw 'Install failed'}
+          foreach ($mode in '--smoke','--window-test') {
+            $p=Start-Process $app -ArgumentList $mode -PassThru
+            if (!$p.WaitForExit(180000)) {throw 'Timeout'}
+            if ($p.ExitCode -ne 0) {
+              Get-Content "$env:LOCALAPPDATA\RainyExplain\startup.log"
+              throw 'Smoke test failed'
+            }
+          }
+          Get-Content "$env:LOCALAPPDATA\RainyExplain\window.ok"
+          Get-FileHash release/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Explain-Windows-x64
+          path: release/*.exe
+          retention-days: 14
+          if-no-files-found: error

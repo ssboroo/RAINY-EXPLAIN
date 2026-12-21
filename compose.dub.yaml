@@ -10,4 +10,4 @@ services:
       additional_contexts:
         classroom_base: service:base
     environment:
-      VOICE_INDEX: ${VOICE_INDEX:-0}
+      VOICE_INDEX: ${VOICE_INDEX:-}

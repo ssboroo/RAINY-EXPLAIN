@@ -1,10 +1,12 @@
 import {journey} from './game.js'
 const $=s=>document.querySelector(s), root=$('#root'), notice=$('#notice')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let sampleUrl
 let key='',user,d,timer,url
 const btn=(id,text)=>'<button id="'+id+'">'+text+'</button>'
 const list=items=>'<ol>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
 function show(html){
+ if(sampleUrl)URL.revokeObjectURL(sampleUrl)
  clearTimeout(timer)
  if(url)URL.revokeObjectURL(url)
  notice.textContent=''
@@ -17,7 +19,7 @@ async function api(path='',body,type='application/json'){
    const info=await res.json().catch(()=>({}))
    throw Error(typeof info.detail==='string'?info.detail:'Хүсэлт амжилтгүй боллоо.')
  }
- return /\/(movie|subtitles)$/.test(path)?res.blob():res.json()
+ return /^(audio|video)\//.test(res.headers.get('content-type'))||path.endsWith('/subtitles')?res.blob():res.json()
 }
 window.onunhandledrejection=e=>{notice.textContent=e.reason.message}
 $('#logout').onclick=()=>location.reload()
@@ -32,7 +34,7 @@ show(`<section class="hero welcome">
 $('form').onsubmit=e=>{e.preventDefault();key=$('input').value.trim();home()}
 async function home(){
  user=await api()
- $('#logout').hidden=false
+ $('#logout').hidden=document.body.classList.contains('desktop')
  if(user.role!=='teacher')return user.lessons.length===1?openLesson(user.lessons[0].id):overview()
  show(`<section class="hero"><small>БАГШИЙН ӨРӨӨ</small><h1>Шинэ хичээл</h1>
  <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
@@ -42,19 +44,21 @@ async function home(){
  <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button></form></section>
  <h2>Миний хичээлүүд</h2>${user.lessons.map(l=>'<button data-id="'+l.id+'">'+esc(l.title)+'</button>').join('')||'Хичээл алга.'}`)
  management()
+ voiceControls($('form'))
  const topic=$('#topic')
  if(topic)topic.onchange=()=>{
-   $('form button').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
+   $('form button:not([type=button])').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
    $('[type=file]').disabled=topic.checked
    $('textarea').disabled=topic.checked
  }
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
  $('form').onsubmit=async e=>{
    e.preventDefault()
-   const f=$('[type=file]').files[0],b=$('form button')
+   const f=$('[type=file]').files[0],b=$('form button:not([type=button])')
    b.disabled=true;b.textContent='Бэлтгэж байна…'
    try{
      const query=new URLSearchParams({title:$('#title').value,mode:$('#mode').value})
+     if(user.voice)for(const [k,v] of voiceQuery())query.set(k,v)
      if(topic?.checked){
        if((f||$('textarea').value.trim())&&!confirm('Одоогийн эхийг шинэ нооргоор солих уу?'))return
        const result=await api('/draft?'+query,'{}')
@@ -106,14 +110,26 @@ async function openLesson(id){
    if(!target.isConnected)return
    if(state==='rendering'){
      target.textContent='Видео бэлтгэж байна…'
-     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;d.subtitles=data.subtitles;poll(data.state)}},5000)
+     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;d.subtitles=data.subtitles;d.audio=data.audio;poll(data.state)}},5000)
    }else if(state==='ready'){
      target.innerHTML=btn('watch','Видео үзэх')
+     if(d.audio) {
+       target.insertAdjacentHTML('beforeend',btn('downloadAudio','Дуу татах'))
+       $('#downloadAudio').onclick=async()=>{
+         const a=document.createElement('a')
+         a.href=URL.createObjectURL(await api('/'+id+'/audio'))
+         a.download='lesson.m4a'
+         a.click()
+         setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+       }
+     }
+     if(teacher)voiceControls(target,id)
      $('#watch').onclick=async()=>{
        const blob=await api('/'+id+'/movie')
        if(!target.isConnected)return
        url=URL.createObjectURL(blob)
-       target.innerHTML='<video controls autoplay src="'+url+'"></video><a download="lesson.mp4" href="'+url+'">MP4 татах</a>'
+       $('#watch').remove()
+       target.insertAdjacentHTML('afterbegin','<video controls autoplay src="'+url+'"></video><a download="lesson.mp4" href="'+url+'">MP4 татах</a>')
        if(d.subtitles){
          target.insertAdjacentHTML('beforeend',btn('subtitles','Хадмал татах'))
          $('#subtitles').onclick=async()=>{
@@ -298,4 +314,48 @@ function overview(){
  $('#reload').onclick=home
  if(parent)$('#print').onclick=()=>print()
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
+}
+
+function voiceQuery(){
+ return new URLSearchParams({style:$('#speechStyle').value,preset:$('#speaker')?.value||'auto'})
+}
+function voiceControls(container,id){
+ if(!user.voice)return
+ const options=(data,val)=>Object.entries(data).map(([k,label])=>'<option value="'+esc(k)+'" '+(k===val?'selected':'')+'>'+esc(label)+'</option>').join('')
+ const voices=Object.keys(user.presets).length?`<label>Хоолой<select id="speaker">${options(user.presets,id?d.preset:'auto')}</select></label>`:''
+ const box=document.createElement('details')
+ box.className='voices'
+ box.innerHTML=`<summary>Дуу оруулалт · Сонсож үзэх</summary><div class="row">${voices}
+ <label>Унших хэмнэл<select id="speechStyle">${options(user.styles,id?d.style:'lesson')}</select></label>
+ <button id="sample" type="button">Сонсох</button></div><audio controls hidden></audio>
+ ${id?btn('redub','Дууг шинэчилж видео гаргах'):''}`
+ if(id)container.append(box)
+ else container.querySelector('textarea').before(box)
+ const player=box.querySelector('audio')
+ $('#sample').onclick=async e=>{
+   const b=e.target
+   b.disabled=true;b.textContent='Бэлтгэж байна…'
+   const query=voiceQuery().toString()
+   try{
+     const audio=await api('/voice/sample/wav?'+query)
+     if(!box.isConnected||query!==voiceQuery().toString())return
+     if(sampleUrl)URL.revokeObjectURL(sampleUrl)
+     player.src=sampleUrl=URL.createObjectURL(audio)
+     player.hidden=false
+     await player.play()
+   }finally{b.disabled=false;b.textContent='Сонсох'}
+ }
+ box.onchange=()=>{player.pause();player.hidden=true}
+ if(id)$('#redub').onclick=async()=>{
+   if(!confirm('Видеог шинэ дуугаар дахин үүсгэх үү? Сурагчдын дүн хадгалагдана.'))return
+   await api('/'+id+'/narrate?'+voiceQuery(),'{}')
+   await openLesson(id)
+ }
+}
+
+if(location.hostname==='127.0.0.1' && location.hash.startsWith('#desktop=')){
+ key=location.hash.slice(9)
+ history.replaceState(null,'',location.pathname)
+ document.body.classList.add('desktop')
+ home()
 }

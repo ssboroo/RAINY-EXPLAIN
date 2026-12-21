@@ -50,6 +50,21 @@ class Flow(unittest.TestCase):
         self.assertEqual(client.get(path+'/subtitles',headers=parent).status_code,403)
         print(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=width,height,duration',server.ROOT/data['id']/'lesson.mp4']).decode())
 
+        self.assertEqual(client.get(path+'/audio',headers=parent).status_code,403)
+        if os.getenv('ESPEAK_BIN'):
+            self.assertEqual(client.get(path+'/audio',headers=student).status_code,200)
+        with patch.object(server.worker,'submit') as queue:
+            for h in [parent,student]:
+                self.assertEqual(client.post(path+'/narrate?style=slow&preset=auto',headers=h).status_code,403)
+                self.assertEqual(client.get('/api/voice/sample/wav',headers=h).status_code,403)
+            self.assertEqual(client.post(path+'/narrate?style=invalid&preset=auto',headers=admin).status_code,422)
+            self.assertEqual(client.post(path+'/narrate?style=slow&preset=auto',headers=admin).status_code,200)
+            self.assertEqual(client.post(path+'/narrate?style=brief&preset=auto',headers=admin).status_code,409)
+            self.assertEqual(queue.call_count,1)
+            updated=client.get(path,headers=student).json()
+            self.assertEqual(updated['style'],'slow')
+            self.assertEqual(updated['marks'],{'game':3,'test':3})
+
     def test_teachers(self):
         key=client.post('/api/staff',headers=admin,json={'alias':'8Б'}).json()
         staff=auth(key)

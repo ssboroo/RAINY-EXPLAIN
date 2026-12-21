@@ -15,10 +15,17 @@ def check():
             return page
         teacher=login(os.environ['TEACHER_KEY'],1280)
         teacher.fill('#title','Математик '+secrets.token_hex(4))
+        if teacher.locator('#speechStyle').count():
+            teacher.click('details.voices summary')
+            teacher.select_option('#speechStyle','slow')
+            teacher.click('#sample')
+            teacher.wait_for_selector('audio[src]',timeout=90000)
+            teacher.wait_for_function("document.querySelector('audio').duration>0")
+            teacher.evaluate("document.querySelector('audio').pause()")
         teacher.fill('textarea','4+5, 7×3, 9−2')
-        teacher.click('form button')
+        teacher.click('form button:not([type=button])')
         teacher.fill('form input[placeholder="Сурагчийн хоч"]','Нар')
-        teacher.click('form button')
+        teacher.click('form button:not([type=button])')
         teacher.wait_for_selector('code',state='attached')
         pupil,parent=teacher.locator('code').all_text_contents()
         learner=login(pupil,380)
@@ -46,6 +53,9 @@ def check():
         report.get_by_text('Маш сайн',exact=False).first.wait_for()
         assert report.locator('#play, #test, code').count()==0
         teacher.wait_for_selector('#watch',timeout=150000)
+        if teacher.locator('#downloadAudio').count():
+            with teacher.expect_download() as audio_file:teacher.click('#downloadAudio')
+            assert audio_file.value.path().stat().st_size>1024
         with teacher.expect_response('**/movie') as response:teacher.click('#watch')
         assert response.value.status==200
         teacher.wait_for_selector('a[download]')

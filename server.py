@@ -10,6 +10,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from lessons import generate, extract, MODES
 from movie import render
+from narration import STYLES,PRESETS,neural,synthesize
+import tempfile,threading
 import billing
 
 ROOT=Path(os.getenv('DATA_DIR','data')).resolve()
@@ -40,6 +42,9 @@ with closing(db()) as c:
         c.execute("ALTER TABLE lesson ADD COLUMN owner TEXT DEFAULT 'root'")
 
     c.execute('BEGIN IMMEDIATE')
+    for col,default in [('style','lesson'),('preset','auto')]:
+        if col not in [r[1] for r in c.execute('PRAGMA table_info(lesson)')]:
+            c.execute(f"ALTER TABLE lesson ADD COLUMN {col} TEXT NOT NULL DEFAULT '{default}'")
     if 'student_key' not in [r[1] for r in c.execute('PRAGMA table_info(pupil)')]:
         c.execute("ALTER TABLE pupil ADD COLUMN student_key TEXT")
         c.execute("ALTER TABLE pupil ADD COLUMN parent_key TEXT")
@@ -101,13 +106,16 @@ def index(x_key:str=Header()):
                 lessons.append(record)
             return dict(role=role,lessons=lessons,modes=MODES)
         rows=c.execute('SELECT id,title,state,mode FROM lesson WHERE owner=? ORDER BY rowid DESC',(owner,))
-        return dict(role=role,admin=owner=='root',billing=billing.enabled() and role=='teacher' and owner!='root',
+        return dict(role=role,styles={k:v[0] for k,v in STYLES.items()},
+                    presets={k:v[0] for k,v in PRESETS.items()} if neural() else {},admin=owner=='root',billing=billing.enabled() and role=='teacher' and owner!='root',
                     expires=billing.expiry(c,owner),staff=[dict(r) for r in c.execute('SELECT * FROM teachers')] if owner=='root' else [],lessons=[dict(r) for r in rows],modes=MODES,ai=bool(os.getenv('OLLAMA_MODEL')),voice=bool(os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')))
 
 def film(lid,title,cards):
     state='failed'
     try:
-        render(ROOT/lid,title,[a['line'] for a in cards])
+        with closing(db()) as c:
+            prefs=one(c,'SELECT style,preset FROM lesson WHERE id=?',lid)
+        render(ROOT/lid,title,[a['line'] for a in cards],**prefs)
         state='ready'
     except Exception as exc:
         logging.error('Export %s failed (%s)',lid,type(exc).__name__)
@@ -131,7 +139,8 @@ def draft(title:str,mode:int,x_key:str=Header()):
     return dict(lines=lines,source='model',warning=repeated or any('...' in s for s in lines))
 
 @app.post('/api')
-async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False):
+async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False,style:str="lesson",preset:str="auto"):
+    validate_voice(style,preset)
     owner=teacher(x_key)
     if billing.enabled() and owner!='root':
         with closing(db()) as c:
@@ -146,7 +155,7 @@ async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:boo
     cards=await run_in_threadpool(generate,title if topic else text,mode,topic)
     lid=secrets.token_hex(10)
     with closing(db()) as c:
-        c.execute('INSERT INTO lesson(id,title,mode,cards,state,owner) VALUES(?,?,?,?,?,?)',(lid,title.strip(),mode,json.dumps(cards),'rendering',owner))
+        c.execute('INSERT INTO lesson(id,title,mode,cards,state,owner,style,preset) VALUES(?,?,?,?,?,?,?,?)',(lid,title.strip(),mode,json.dumps(cards),'rendering',owner,style,preset))
     worker.submit(film,lid,title,cards)
     return lid
 
@@ -203,6 +212,7 @@ def lesson(lid:str,x_key:str=Header()):
         cue=ROOT/lid/'cues.json'
         if d['state']=='ready' and cue.exists():
             d['cues']=json.loads(cue.read_text())
+            d['audio']=(ROOT/lid/'lesson.m4a').is_file()
             d['subtitles']=(ROOT/lid/'lesson.srt').exists()
         d['people']=[]
         for row in c.execute('SELECT * FROM pupil WHERE lid=?',(lid,)):
@@ -265,6 +275,46 @@ def subtitles(lid:str,x_key:str=Header()):
     path=ROOT/lid/'lesson.srt'
     if not path.is_file():raise HTTPException(404)
     return FileResponse(path,media_type='application/x-subrip',filename='lesson.srt')
+
+@app.get('/api/{lid}/audio')
+def audio(lid:str,x_key:str=Header()):
+    movie(lid,x_key)
+    path=ROOT/lid/'lesson.m4a'
+    if not path.is_file():raise HTTPException(404)
+    return FileResponse(path,media_type='audio/mp4',filename='lesson.m4a')
+
+sample_lock=threading.Lock()
+
+def validate_voice(style,preset):
+    if style not in STYLES or preset not in PRESETS or (preset!='auto' and not neural()):
+        raise HTTPException(422,'Дууны тохиргоог шалгана уу.')
+
+@app.get('/api/voice/sample/wav')
+def sample(style:str='lesson',preset:str='auto',x_key:str=Header()):
+    teacher(x_key)
+    validate_voice(style,preset)
+    name=f"sample-v3-{style}-{preset}-{'vits' if neural() else 'base'}.wav"
+    out=ROOT/name
+    if not out.is_file():
+        if not sample_lock.acquire(blocking=False):raise HTTPException(429,'Өөр жишээ бэлтгэж байна. Түр хүлээнэ үү.')
+        try:
+            with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+                paths=synthesize(Path(tmp),['Сайн байна уу? Өнөөдөр бид усны эргэлтийн тухай хичээл үзнэ.'],style,preset)
+                if not paths:raise HTTPException(503,'Дууны хөдөлгүүр тохируулаагүй байна.')
+                paths[0].replace(out)
+        finally:sample_lock.release()
+    return FileResponse(out,media_type='audio/wav')
+
+@app.post('/api/{lid}/narrate')
+def narrate(lid:str,style:str,preset:str,x_key:str=Header()):
+    owner=teacher(x_key,lid)
+    validate_voice(style,preset)
+    with closing(db()) as c:
+        if billing.enabled() and owner!='root' and billing.expiry(c,owner)<=time.time():raise HTTPException(402)
+        row=c.execute("UPDATE lesson SET state='rendering',style=?,preset=? WHERE id=? AND state!='rendering' RETURNING title,cards",
+                      (style,preset,lid)).fetchone()
+        if not row:raise HTTPException(409,'Видео боловсруулж байна.')
+        worker.submit(film,lid,row['title'],json.loads(row['cards']))
 
 @app.post('/api/staff')
 def add_teacher(name:Name,x_key:str=Header()):

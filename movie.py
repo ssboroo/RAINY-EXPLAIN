@@ -1,3 +1,4 @@
+import wave,os
 from pathlib import Path
 from scenes import main_scene
 from narration import synthesize
@@ -10,11 +11,11 @@ def stamp(t):
 def run(*args):
     return sp.check_output(args,timeout=900)
 
-def render(folder,title,lines):
+def render(folder,title,lines,style='lesson',preset='auto'):
     folder.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path=Path(tmp)
-        files=synthesize(path,lines)
+        files=synthesize(path,lines,style,preset)
         fps=24
         subtitles=[]
         parts=[]
@@ -22,7 +23,10 @@ def render(folder,title,lines):
         elapsed=0
         for i,line in enumerate(lines):
             wav=files[i] if files else None
-            seconds=float(run('ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',wav))+.5 if files else max(4,len(line)/12)
+            if files:
+                with wave.open(str(wav),'rb') as stream:
+                    seconds=stream.getnframes()/stream.getframerate()+.42
+            else:seconds=max(4,len(line)/12)
             if not 0<seconds<=90:raise ValueError('Invalid audio duration')
             frames=math.ceil(seconds*fps)
             subtitles.append(f'{i+1}\n{stamp(elapsed)} --> {stamp(elapsed+frames/fps)}\n{line}\n\n')
@@ -33,7 +37,7 @@ def render(folder,title,lines):
             with sp.Popen(['ffmpeg','-loglevel','error','-f','image2pipe','-framerate',str(fps),'-vcodec','mjpeg','-i','-',*args,
                 '-t',str(frames/fps),'-c:v','libx264','-threads','3','-preset','veryfast','-pix_fmt','yuv420p',output],stdin=sp.PIPE) as proc:
                 scene=main_scene(title,line,i,len(lines))
-                timeline=json.loads(run('node','static/scene.mjs',str(frames)))
+                timeline=([(1-(1-min(1,5*f/frames))**3,) for f in range(frames)] if os.getenv('RAINY_WINDOWS') else json.loads(run('node','static/scene.mjs',str(frames))))
                 for f,(enter,*_) in enumerate(timeline):
                     img=scene(f/frames,enter)
                     buf=io.BytesIO()
@@ -46,5 +50,7 @@ def render(folder,title,lines):
         listing=path/'list.txt'
         listing.write_text('\n'.join(parts))
         run('ffmpeg','-loglevel','error','-y','-f','concat','-i',listing,'-c','copy','-movflags','+faststart',folder/'lesson.mp4')
+        if files:
+            run('ffmpeg','-loglevel','error','-y','-i',folder/'lesson.mp4','-vn','-c:a','copy','-movflags','+faststart',folder/'lesson.m4a')
         (folder/'lesson.srt').write_text(''.join(subtitles),encoding='utf-8')
         (folder/'cues.json').write_text(json.dumps(cues))
