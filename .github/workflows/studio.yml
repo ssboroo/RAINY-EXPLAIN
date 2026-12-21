@@ -20,7 +20,29 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r desktop/requirements.txt
-      - name: Check native voice and encoder
+      - uses: actions/checkout@v5
+        with:
+          repository: espeak-ng/espeak-ng
+          ref: fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba
+          path: speech-src
+          persist-credentials: false
+      - name: Build offline Mongolian synthesizer
         run: |
-          python -c "import espeakng_loader as e,imageio_ffmpeg as f;print(e.get_library_path(), e.get_data_path(), f.get_ffmpeg_exe())"
-          Get-ChildItem -Recurse (python -c "import espeakng_loader as e;print(e.get_data_path())") -Filter mn*
+          cmake -S speech-src -B speechbuild -A x64 -DUSE_ASYNC=OFF -DBUILD_SHARED_LIBS=OFF -DUSE_MBROLA=OFF -DUSE_SPEECHPLAYER=OFF
+          cmake --build speechbuild --config Release --parallel 4
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -Type Directory desktop/speech
+          Copy-Item (Get-ChildItem speechbuild -Recurse -Filter espeak-ng.exe | Select-Object -First 1).FullName desktop/speech/
+          Copy-Item speechbuild/espeak-ng-data desktop/speech/ -Recurse
+          Copy-Item speech-src/COPYING desktop/speech/
+          Push-Location desktop/speech
+          ./espeak-ng.exe --path=. -v mn -w check.wav "Монгол хэл"
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item check.wav
+          Pop-Location
+      - name: Verify offline rendering
+        run: |
+          $env:PYTHONPATH = "$pwd;$pwd/desktop"
+          python -c "import engine;engine.render('sample.mp4','Усны эргэлт',['Ус ууршина.','Бороо орно.'],'auto',0,100,{})"
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item sample.*

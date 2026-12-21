@@ -105,8 +105,8 @@ def phrases_for(line):
         text=text[cut:].strip()
     return parts+[text] if text else parts
 
-def master(raws,dest,speed):
-    args=['ffmpeg','-nostdin','-loglevel','error','-y']
+def master(raws,dest,speed,encoder='ffmpeg'):
+    args=[encoder,'-nostdin','-loglevel','error','-y']
     filters=[]
     for j,raw in enumerate(raws):
         args.extend(['-i',raw])
