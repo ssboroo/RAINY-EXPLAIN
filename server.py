@@ -184,7 +184,9 @@ def lesson(lid:str,x_key:str=Header()):
         d.pop('owner')
         cards=json.loads(d.pop('cards'))
         cue=ROOT/lid/'cues.json'
-        if d['state']=='ready' and cue.exists():d['cues']=json.loads(cue.read_text())
+        if d['state']=='ready' and cue.exists():
+            d['cues']=json.loads(cue.read_text())
+            d['subtitles']=(ROOT/lid/'lesson.srt').exists()
         d['people']=[]
         for row in c.execute('SELECT * FROM pupil WHERE lid=?',(lid,)):
             if role=='parent' and row['parent_key']!=x_key: continue
@@ -239,6 +241,13 @@ def movie(lid:str,x_key:str=Header()):
         if p and (p['lid']!=lid or role=='parent'): raise HTTPException(403)
         if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state']!='ready': raise HTTPException(409)
     return FileResponse(ROOT/lid/'lesson.mp4',media_type='video/mp4')
+
+@app.get('/api/{lid}/subtitles')
+def subtitles(lid:str,x_key:str=Header()):
+    movie(lid,x_key)
+    path=ROOT/lid/'lesson.srt'
+    if not path.is_file():raise HTTPException(404)
+    return FileResponse(path,media_type='application/x-subrip',filename='lesson.srt')
 
 @app.post('/api/staff')
 def add_teacher(name:Name,x_key:str=Header()):

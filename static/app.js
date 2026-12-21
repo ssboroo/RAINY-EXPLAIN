@@ -17,7 +17,7 @@ async function api(path='',body,type='application/json'){
    const info=await res.json().catch(()=>({}))
    throw Error(typeof info.detail==='string'?info.detail:'Хүсэлт амжилтгүй боллоо.')
  }
- return path.endsWith('/movie')?res.blob():res.json()
+ return /\/(movie|subtitles)$/.test(path)?res.blob():res.json()
 }
 window.onunhandledrejection=e=>{notice.textContent=e.reason.message}
 $('#logout').onclick=()=>location.reload()
@@ -86,7 +86,7 @@ async function openLesson(id){
    if(!target.isConnected)return
    if(state==='rendering'){
      target.textContent='Видео бэлтгэж байна…'
-     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;poll(data.state)}},5000)
+     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;d.subtitles=data.subtitles;poll(data.state)}},5000)
    }else if(state==='ready'){
      target.innerHTML=btn('watch','Видео үзэх')
      $('#watch').onclick=async()=>{
@@ -94,6 +94,16 @@ async function openLesson(id){
        if(!target.isConnected)return
        url=URL.createObjectURL(blob)
        target.innerHTML='<video controls autoplay src="'+url+'"></video><a download="lesson.mp4" href="'+url+'">MP4 татах</a>'
+       if(d.subtitles){
+         target.insertAdjacentHTML('beforeend',btn('subtitles','Хадмал татах'))
+         $('#subtitles').onclick=async()=>{
+           const link=document.createElement('a')
+           link.href=URL.createObjectURL(await api('/'+id+'/subtitles'))
+           link.download='lesson.srt'
+           link.click()
+           setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+         }
+       }
        interactive(target)
      }
    }else{

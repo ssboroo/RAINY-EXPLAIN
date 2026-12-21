@@ -46,6 +46,8 @@ class Flow(unittest.TestCase):
         self.assertEqual(client.get(path+'/movie',headers=parent).status_code,403)
         video=client.get(path+'/movie',headers=student)
         self.assertEqual(video.status_code,200)
+        self.assertIn('-->',client.get(path+'/subtitles',headers=student).text)
+        self.assertEqual(client.get(path+'/subtitles',headers=parent).status_code,403)
         print(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=width,height,duration',server.ROOT/data['id']/'lesson.mp4']).decode())
 
     def test_teachers(self):

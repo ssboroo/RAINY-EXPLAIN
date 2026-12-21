@@ -27,19 +27,14 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
 "test":["асуулт","зөв","буруу","буруу"],"task":"...","example":"..."}}]}}
 Эх материал\n{text[:12000]}"""
         if topic:
-            prompt=f"""Write four distinct, short, factual educational sentences in Mongolian Cyrillic explaining the given topic to a student. Each sentence must contain 6–12 words. No headings or numbering. Return JSON with a lines array. Topic: {text} /no_think"""
-        if not topic and os.getenv('OLLAMA_FULL_CARDS')!='1':
+            return topic_cards(text,mode)
+        if os.getenv('OLLAMA_FULL_CARDS')!='1':
             return generate(text,mode,local=True)
-        schema={'type':'object','properties':{'lines':{'type':'array','items':{'type':'string'},'minItems':4,'maxItems':4}},'required':['lines']} if topic else SCHEMA
+        schema=SCHEMA
         try:
             r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
-                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,think=False,stream=False,options={'temperature':0.2,'num_predict':512 if topic else 3600,'num_ctx':2048 if topic else 8192}),timeout=600,trust_env=False)
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,think=False,stream=False,options={'temperature':0.2,'num_predict':3600,'num_ctx':8192}),timeout=600,trust_env=False)
             data=json.loads(r.raise_for_status().json()['response'])
-            if topic:
-                sentences=data['lines']
-                if not isinstance(sentences,list) or not 3<=len(sentences)<=6 or not all(isinstance(x,str) and re.search('[А-Яа-яӨөҮү]',x) for x in sentences):
-                    raise ValueError()
-                return generate('\n'.join(sentences),mode,local=True)
             cards=data['cards']
             if not isinstance(cards,list) or not 3<=len(cards)<=10:
                 raise ValueError()
@@ -73,3 +68,31 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
     if len(cards)<3:
         raise HTTPException(422,'Дор хаяж гурван өөр богино өгүүлбэртэй эх оруулна уу.')
     return cards
+
+def topic_cards(topic,mode):
+    fields=['definition','process','example','importance']
+    if 'усны эргэлт' in topic.casefold():
+        fields=['evaporation','condensation','precipitation','runoff']
+    schema=dict(type='object',properties={k:{'type':'string'} for k in fields},required=fields,additionalProperties=False)
+    prompt=f"""Монгол хэлээр хичээлийн дөрвөн өгүүлбэр бич. {topic}
+Талбар бүрд өөр өөр санааг 8-12 үгээр энгийнээр тайлбарла. Нэг ч санаа бүү давт.
+Write natural complete sentences in Mongolian Cyrillic. Explain each named field in relation to the topic. /no_think"""
+    for attempt in range(2):
+        try:
+            r=httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,stream=False,think=False,
+                    options=dict(num_ctx=2048,num_predict=650,temperature=0.4+attempt*.25,repeat_penalty=1.12)),
+                timeout=350,trust_env=False)
+            data=json.loads(r.raise_for_status().json()['response'])
+            sentences=[]
+            for k in fields:
+                line=' '.join(data[k].split())
+                if 12<=len(line)<=175 and len(re.findall('[А-Яа-яӨөҮү]{2,}',line))>=3 and line not in sentences:
+                    sentences.append(line)
+            if len(sentences)>=3:
+                return generate('\n'.join(sentences),mode,local=True)
+        except httpx.HTTPError:
+            break
+        except (AttributeError,ValueError,KeyError,TypeError,HTTPException):
+            continue
+    raise HTTPException(502,'Сэдвийн тайлбар үүссэнгүй. Эх бичвэрээр хичээл үүсгэж болно.')
