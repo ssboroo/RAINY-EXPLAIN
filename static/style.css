@@ -75,4 +75,7 @@ video{border-radius:15px;background:#071828}
  #library{max-height:none}
 }
 @media print{body{background:white}.hero{background:white;color:#111}.sky,button,.chapters{display:none}}
-#demo{background:#e6f4ef;color:#09675b;font-size:14px;padding:9px 14px}#demo:hover{background:#cfeee5}
+#demo,#seeds{background:#e6f4ef;color:#09675b;font-size:14px;padding:9px 14px}#demo:hover,#seeds:hover{background:#cfeee5}
+.welcome #signup{background:#e8f4f2;color:#0d5856}
+#signupBox{margin-top:12px;text-align:left}#signupBox code{display:block;background:#ecf3f7;padding:12px;user-select:all;border-radius:10px}
+#health{line-height:2}#invoice img{display:block;margin:12px auto}

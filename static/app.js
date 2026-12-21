@@ -1,12 +1,14 @@
 import {journey} from './game.js'
 const $=s=>document.querySelector(s), root=$('#root'), notice=$('#notice')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let paymentTimer
 let key='',user,d,timer,url,still
 const homeworkDrafts=new Map()
 const btn=(id,text)=>'<button id="'+id+'">'+text+'</button>'
 const list=items=>'<ol>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
 function show(html){
  clearTimeout(timer)
+ clearTimeout(paymentTimer)
  if(still)URL.revokeObjectURL(still)
  if(url)URL.revokeObjectURL(url)
  notice.textContent=''
@@ -27,21 +29,37 @@ show(`<section class="hero welcome">
 <div><small>RAINY EXPLAIN　 /　 ЦАХИМ СУРГАЛТ</small><h1>Тоглож суръя.<br><em>Мэдсэнээ сориё.</em></h1>
 <p>Видео хичээлээ үзэж, тоглоомоор бататгаад ахицаа нэг дороос хянаарай.</p><div class="sky" aria-hidden="true"><i></i><b></b></div></div>
 <form><h2>Нэвтрэх</h2><label>Таны хувийн түлхүүр<input type="password" required aria-label="Түлхүүр" placeholder="Түлхүүрээ оруулна уу"></label><button>Миний самбар →</button>
-<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p></form></section>
+<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p>
+<button type="button" id="signup">Багшаар бүртгүүлэх</button>
+<div hidden id="signupBox"><label>Багшийн нэр<input id="alias" maxlength="25"></label>
+<p>Бүртгэлийн дугаараа админд өгч эрхээ нээлгэнэ. Нууц түлхүүрээ хэнд ч бүү дамжуулаарай.</p>
+<button type="button" id="request">Хүсэлт илгээх</button></div></form></section>
 <div class="features"><section><small>01　 /　 БАГШ</small><h2>Хичээл бэлтгэх</h2>PDF болон бичвэрээс видео, тоглоом, шалгалт үүсгэнэ.</section>
 <section><small>02　 /　 СУРАГЧ</small><h2>Дасгал хийх</h2>Хичээлээ сонгож, мэдлэгээ сорьж, багшийн зөвлөгөөг авна.</section>
 <section><small>03　 /　 ЭЦЭГ ЭХ</small><h2>Ахиц харах</h2>Хүүхдийнхээ хичээл бүрийн дүн, үнэлгээг харна.</section></div>`)
 $('form').onsubmit=e=>{e.preventDefault();key=$('input').value.trim();home()}
+$('#signup').onclick=()=>{$('#signupBox').hidden=!$('#signupBox').hidden}
+$('#request').onclick=async e=>{
+ const button=e.currentTarget
+ button.disabled=true
+ try{
+   const result=await api('/register',JSON.stringify({alias:$('#alias').value.trim()}))
+   $('#signup').hidden=true
+   $('#signupBox').innerHTML='<p>Бүртгэлийн дугаар <strong>'+esc(result.code)+'</strong></p><p>Нууц түлхүүрийг нэг удаа харуулна. Хуулж хадгалаарай.</p><code>'+esc(result.key)+'</code><p>Админ зөвшөөрсний дараа нэвтэрнэ. Хүсэлт 7 хоног хүчинтэй.</p>'
+   $('[type=password]').value=result.key
+   notice.textContent=''
+ }finally{button.disabled=false}
+}
 async function home(){
  user=await api()
  $('#logout').hidden=false
  if(user.role!=='teacher')return user.lessons.length===1?openLesson(user.lessons[0].id):overview()
- show(`<div class="workspace"><section class="composer"><small>БАГШИЙН ӨРӨӨ</small><h1>Хичээл бүтээх</h1><button id="demo">Жишээ нээх · Усны эргэлт</button>
+ show(`<div class="workspace"><section class="composer"><small>БАГШИЙН ӨРӨӨ</small><h1>Хичээл бүтээх</h1><button id="demo">Жишээ · Усны эргэлт</button><button id="seeds">Жишээ · Үрийн соёололт</button>
  <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
  <form><label>Хичээлийн нэр<input required maxlength="70" placeholder="Хичээлийн нэр" id="title"></label>
  <label>Хичээлийн төрөл<select id="mode">${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select></label>
  <label>PDF • 10 МБ хүртэл, эхний 40 хуудас • скан 12 хүртэл<input type="file" accept=".pdf"></label>
- <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button></form></section>
+ <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button><button id="readPDF" type="button" hidden>PDF бичвэрийг хянах</button></form></section>
  <section id="library"><small>МИНИЙ САН　 /　 ${user.lessons.length}</small><h2>Хичээлүүд</h2>
  <input type="search" id="filter" aria-label="Хичээл хайх" placeholder="Нэрээр хайх…">
  <p id="empty" ${user.lessons.length?'hidden':''}>Хичээл олдсонгүй.</p>
@@ -49,15 +67,42 @@ async function home(){
  management()
  if(user.voice)voicePanel()
  const topic=$('#topic')
- $('#demo').onclick=async e=>{
+ const pdf=$('[type=file]'),readPDF=$('#readPDF')
+ pdf.onchange=()=>{readPDF.hidden=!pdf.files.length}
+ readPDF.onclick=async()=>{
+   const file=pdf.files[0],field=$('.composer textarea')
+   if(!file||field.value.trim()&&!confirm('Эхийг PDF-ийн бичвэрээр солих уу?'))return
+   readPDF.disabled=true
+   const submit=$('form button')
+   submit.disabled=true
+   readPDF.textContent='Бичвэр таньж байна…'
+   try{
+     const result=await api('/extract',file,'application/pdf')
+     if(!pdf.isConnected||file!==pdf.files[0])return
+     if(!result.text.trim())throw Error('Унших бичвэр олдсонгүй.')
+     field.value=result.text
+     field.rows=12
+     pdf.value=''
+     readPDF.hidden=true
+     field.focus()
+     notice.textContent='Танигдсан бичвэрийг засаж шалгаад хичээлээ үүсгэнэ үү.'
+   }finally{
+     readPDF.disabled=false
+     submit.disabled=false
+     readPDF.textContent='PDF бичвэрийг хянах'
+   }
+ }
+ $('#demo').onclick=$('#seeds').onclick=async e=>{
+   const title=e.currentTarget.id==='seeds'?'Үрийн соёололт':'Усны эргэлт'
    const button=e.currentTarget
    if(($('#title').value||$('textarea').value||$('[type=file]').files.length)&&!confirm('Одоогийн нооргийг жишээгээр солих уу?'))return
-   const result=await api('/draft?'+new URLSearchParams({title:'Усны эргэлт',mode:5}),'{}')
+   const result=await api('/draft?'+new URLSearchParams({title,mode:5}),'{}')
    if(!button.isConnected)return
    if(topic){topic.checked=false;topic.onchange()}
-   $('#title').value='Усны эргэлт'
+   $('#title').value=title
    $('#mode').value='5'
    $('[type=file]').value=''
+   readPDF.hidden=true
    $('textarea').value=result.lines.join('\n')
    $('textarea').rows=8
  }
@@ -70,6 +115,7 @@ async function home(){
  if(topic)topic.onchange=()=>{
    $('form button').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
    $('[type=file]').disabled=topic.checked
+   readPDF.hidden=topic.checked||!pdf.files.length
    $('textarea').disabled=topic.checked
  }
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
@@ -85,6 +131,7 @@ async function home(){
        topic.checked=false
        topic.onchange()
        $('[type=file]').value=''
+       readPDF.hidden=true
        $('textarea').value=result.lines.join('\n')
        $('textarea').rows=10
        $('textarea').focus()
@@ -224,7 +271,28 @@ function management(){
  if(user.admin){
    root.insertAdjacentHTML('beforeend',`<section><h2>Багшийн эрх</h2>
     <input id="staffName" placeholder="Сургууль · Багшийн нэр" maxlength="25">${btn('issue','Эрх үүсгэх')}<p id="issued"></p>
-    ${user.staff.map((s,i)=>'<p>'+esc(s.label)+' '+btn('staff'+i,s.active?'Хаах':'Нээх')+'</p>').join('')}</section>`)
+    ${user.staff.map((s,i)=>'<p>'+esc(s.label)+' '+(s.pending?'<code>'+s.id.slice(0,8)+'</code> ':'')+btn('staff'+i,s.pending?'Зөвшөөрөх':s.active?'Хаах':'Нээх')+(s.pending?btn('reject'+i,'Татгалзах'):'')+'</p>').join('')}</section>
+    <section><h2>Системийн хяналт</h2><p id="health" role="status">Шалгаж байна…</p>${btn('backup','Одоо нөөцлөх')}${btn('reloadStats','Шинэчлэх')}</section>`)
+   const health=$('#health'),save=$('#backup')
+   async function stats(){
+     const s=await api('/admin/status')
+     if(!health.isConnected)return
+     const last=s.backup?new Date(s.backup*1000).toLocaleString('mn-MN'):'Нөөц үүсээгүй'
+     health.textContent='Бэлэн '+(s.counts.ready||0)+' · Бэлтгэж байгаа '+((s.counts.rendering||0)+(s.counts.revoicing||0))+' · Алдаатай '+(s.counts.failed||0)+' · Сул зай '+(s.free/1073741824).toFixed(1)+' ГБ · '+(s.billing?'Хүлээгдэж буй нэхэмжлэх '+s.pending:'Төлбөр идэвхгүй')+' · Нөөц '+s.backups+' · '+last
+     save.disabled=s.busy
+   }
+   $('#reloadStats').onclick=stats
+   save.onclick=async()=>{
+     save.disabled=true
+     health.textContent='Нөөц үүсгэж, файлуудыг шалгаж байна…'
+     try{await api('/admin/backup','{}')}finally{save.disabled=false;await stats()}
+   }
+   stats()
+   user.staff.forEach((s,i)=>{
+     if(s.pending)$('#reject'+i).onclick=async()=>{
+       if(confirm('Хүсэлтээс татгалзах уу?')){await api('/admin/reject/'+s.id,'{}');await home()}
+     }
+   })
    $('#issue').onclick=async()=>{
      const token=await api('/staff',JSON.stringify({alias:$('#staffName').value.trim()}))
      await home()
@@ -235,16 +303,35 @@ function management(){
  }
  if(user.billing){
    root.insertAdjacentHTML('afterbegin',`<section><h2>Багш • 29,900₮ / 30 хоног</h2>
-     ${user.expires?'Эрх дуусах өдөр '+new Date(user.expires*1000).toLocaleDateString('mn-MN'):'Идэвхтэй эрх алга'}
+     <span id="plan">${user.expires?'Эрх дуусах өдөр '+new Date(user.expires*1000).toLocaleDateString('mn-MN'):'Идэвхтэй эрх алга'}</span>
      ${btn('pay','QPay нэхэмжлэх авах')}<div id="invoice"></div></section>`)
-   $('#pay').onclick=async()=>{
-      const qr=await api('/billing/start','{}')
-      $('#invoice').innerHTML='<img width="240" alt="Төлбөрийн код">'+btn('verify','Төлбөр шалгах')
-      $('#invoice img').src='data:image/png;base64,'+qr
-      $('#verify').onclick=async()=>{
-        if(await api('/billing/check','{}'))await home()
-        else notice.textContent='Төлбөр баталгаажаагүй байна.'
-      }
+   $('#pay').onclick=async e=>{
+     const button=e.currentTarget,box=$('#invoice')
+     button.disabled=true
+     let qr
+     try{qr=await api('/billing/start','{}')}catch(error){button.disabled=false;throw error}
+     if(!box.isConnected)return
+     box.innerHTML='<img width="240" alt="Төлбөрийн код"><p role="status">Төлбөрийг автоматаар шалгаж байна…</p>'+btn('verify','Төлбөр шалгах')
+     box.querySelector('img').src='data:image/png;base64,'+qr
+     const check=box.querySelector('button'),message=box.querySelector('p')
+     const until=Date.now()+600000
+     async function verify(){
+       if(!box.isConnected||check.disabled)return
+       clearTimeout(paymentTimer)
+       check.disabled=true
+       try{
+         if(await api('/billing/check','{}')){
+           if(box.isConnected)$('#plan').hidden=true
+           if(box.isConnected)box.textContent='Төлбөр баталгаажлаа. Хичээл үүсгэх эрх 30 хоногоор сунгагдлаа.'
+           return
+         }
+         message.textContent=Date.now()<until?'Төлбөр хүлээж байна…':'Автомат шалгалт дууслаа. Товч дарж дахин шалгана уу.'
+       }catch(error){message.textContent=error.message}
+       finally{check.disabled=false}
+       if(box.isConnected&&Date.now()<until)paymentTimer=setTimeout(verify,8000)
+     }
+     check.onclick=verify
+     paymentTimer=setTimeout(verify,5000)
    }
  }
 }
@@ -455,7 +542,7 @@ async function voicePanel(id){
    <div class="studio"><section id="canvas"><div class="screen"><span id="frameStatus"></span><img hidden id="still" alt="Сонгосон хэсгийн дүрс"></div>
    <nav class="chapters" id="steps" aria-label="Засах хэсэг"></nav>
    <small id="sceneNum"></small><p id="script"></p>
-   <label>Дүрслэл<select id="style"><option value="auto">Агуулгаар сонгох</option><option value="focus">Түлхүүр үг</option><option value="solar">Нарны аймаг</option><option value="cube">Эргэлдэх шоо</option></select></label>
+   <label>Дүрслэл<select id="style"><option value="auto">Агуулгаар сонгох</option><option value="focus">Түлхүүр үг</option><option value="map">Түлхүүр үгсийн холбоо</option><option value="plant">Ургамлын өсөлт</option><option value="solar">Нарны аймаг</option><option value="cube">Эргэлдэх шоо</option></select></label>
    <label ${user.voice?'':'hidden'}>Унших бичвэр<textarea id="speechText" maxlength="240"></textarea>Хоосон үлдээвэл эхийг уншина. Хадмал өөрчлөгдөхгүй.</label></section></div>`)
    $('#return').onclick=()=>{
      if(!studio.dirty()||confirm('Өөрчлөлтийг хадгалахгүй гарах уу?'))openLesson(id)

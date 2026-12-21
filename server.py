@@ -16,12 +16,29 @@ from pydantic import BaseModel, Field
 from lessons import generate, extract, MODES
 from movie import render
 import billing
+import maintenance
+import threading
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app):
+    stop=threading.Event()
+    thread=threading.Thread(target=maintenance.schedule,args=(ROOT,stop),daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+
+signup_lock=threading.Lock()
+requests_by_host={}
+invoice_lock=threading.Lock()
 
 ROOT=Path(os.getenv('DATA_DIR','data')).resolve()
 ROOT.mkdir(exist_ok=True)
 KEY=os.environ['TEACHER_KEY']
 if len(KEY)<24 or not KEY.isascii(): raise RuntimeError("Set a long ASCII TEACHER_KEY")
-app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.mount('/static',StaticFiles(directory='static'))
 worker=ThreadPoolExecutor(max_workers=1)
 
@@ -37,6 +54,7 @@ with closing(db()) as c:
     CREATE TABLE IF NOT EXISTS teachers(id TEXT PRIMARY KEY,label TEXT,active INTEGER);
     CREATE TABLE IF NOT EXISTS work(token TEXT PRIMARY KEY,body TEXT,feedback TEXT);
     CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,owner TEXT,amount INTEGER,paid INTEGER,qr TEXT,invoice TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS plans(owner TEXT PRIMARY KEY,expires INTEGER);
 
     """)
@@ -91,9 +109,63 @@ async def headers(request,call_next):
 @app.get('/')
 def home(): return FileResponse('static/index.html')
 
+class Registration(BaseModel):
+    alias:str=Field(min_length=2,max_length=25)
+
+@app.post('/api/register')
+def register(body:Registration,request:Request):
+    alias=' '.join(body.alias.split())
+    if len(alias)<2:raise HTTPException(422,'Нэрээ бүтэн бичнэ үү.')
+    host=request.client.host if request.client else 'local'
+    now=time.time()
+    with signup_lock, closing(db()) as c:
+        for addr in list(requests_by_host):
+            if requests_by_host[addr][-1]<now-3600:del requests_by_host[addr]
+        hits=[stamp for stamp in requests_by_host.get(host,[]) if stamp>now-3600]
+        if len(hits)>=5:raise HTTPException(429,'Хүсэлтийн хязгаарт хүрлээ. Нэг цагийн дараа оролдоно уу.')
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('DELETE FROM teachers WHERE id IN (SELECT id FROM applications WHERE created<?)',(int(now)-7*86400,))
+        c.execute('DELETE FROM applications WHERE created<?',(int(now)-7*86400,))
+        if c.execute('SELECT count(*) FROM applications').fetchone()[0]>=100:
+            raise HTTPException(503,'Хүсэлтийн жагсаалт дүүрсэн байна.')
+        key=secrets.token_urlsafe(32)
+        uid=hashlib.sha256(key.encode()).hexdigest()
+        c.execute('INSERT INTO teachers VALUES(?,?,0)',(uid,alias))
+        c.execute('INSERT INTO applications VALUES(?,?)',(uid,int(now)))
+        c.commit()
+        requests_by_host[host]=hits+[now]
+    return dict(key=key,code=uid[:8])
+
+def admin_only(key):
+    if teacher(key)!='root':raise HTTPException(403)
+
+@app.get('/api/admin/status')
+def system_status(x_key:str=Header()):
+    admin_only(x_key)
+    files=maintenance.archives(ROOT)
+    with closing(db()) as c:
+        counts=dict(c.execute('SELECT state,count(*) FROM lesson GROUP BY state'))
+        pending=c.execute('SELECT count(*) FROM payments WHERE paid=0').fetchone()[0]
+    return dict(counts=counts,pending=pending,free=shutil.disk_usage(ROOT).free,
+                backup=int(files[0].stat().st_mtime) if files else None,backups=len(files),
+                billing=billing.enabled(),busy=maintenance.lock.locked())
+
+@app.post('/api/admin/backup')
+def backup(x_key:str=Header()):
+    admin_only(x_key)
+    if not maintenance.lock.acquire(blocking=False):raise HTTPException(409,'Нөөцлөлт явагдаж байна.')
+    try:
+        return maintenance.snapshot(ROOT)
+    except (OSError,sqlite3.Error,ValueError) as err:
+        raise HTTPException(503,'Нөөцлөлт амжилтгүй. Дискний зай болон файлуудыг шалгана уу.') from err
+    finally:
+        maintenance.lock.release()
+
 @app.get('/api')
 def index(x_key:str=Header()):
     with closing(db()) as c:
+        if c.execute('SELECT 1 FROM applications WHERE id=? AND created>=?',(hashlib.sha256(x_key.encode()).hexdigest(),int(time.time())-7*86400)).fetchone():
+            raise HTTPException(403,'Бүртгэлийн хүсэлт админы зөвшөөрлийг хүлээж байна.')
         role,p=access(c,x_key)
         owner=identity(c,x_key)
         if p:
@@ -110,7 +182,7 @@ def index(x_key:str=Header()):
             return dict(role=role,lessons=lessons,modes=MODES)
         rows=c.execute('SELECT id,title,state,mode FROM lesson WHERE owner=? ORDER BY rowid DESC',(owner,))
         return dict(role=role,admin=owner=='root',billing=billing.enabled() and role=='teacher' and owner!='root',
-                    expires=billing.expiry(c,owner),staff=[dict(r) for r in c.execute('SELECT * FROM teachers')] if owner=='root' else [],lessons=[dict(r) for r in rows],modes=MODES,ai=bool(os.getenv('OLLAMA_MODEL')),voice=bool(os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')))
+                    expires=billing.expiry(c,owner),staff=[dict(r) for r in c.execute('SELECT t.*,a.created AS pending FROM teachers t LEFT JOIN applications a ON t.id=a.id ORDER BY a.created DESC')] if owner=='root' else [],lessons=[dict(r) for r in rows],modes=MODES,ai=bool(os.getenv('OLLAMA_MODEL')),voice=bool(os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')))
 
 def film(lid,title,cards):
     state='failed'
@@ -137,13 +209,13 @@ def available_voices(x_key:str=Header()):
 
 class SceneOptions(BaseModel):
     speech:str=Field(default='',max_length=240)
-    style:Literal['auto','focus','solar','cube']='auto'
+    style:Literal['auto','focus','solar','cube','map','plant']='auto'
 
 class Studio(BaseModel):
     scenes:list[SceneOptions]=Field(min_length=1,max_length=10)
 
 @app.get('/api/{lid}/frame/{idx}')
-def frame(lid:str,idx:int,style:Literal['auto','focus','solar','cube']='auto',x_key:str=Header()):
+def frame(lid:str,idx:int,style:Literal['auto','focus','solar','cube','map','plant']='auto',x_key:str=Header()):
     teacher(x_key,lid)
     with closing(db()) as c:
         item=one(c,'SELECT title,cards FROM lesson WHERE id=?',lid)
@@ -172,6 +244,9 @@ def draft(title:str,mode:int,x_key:str=Header()):
         with closing(db()) as c:
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
     if not title.strip() or len(title)>70 or not 0<=mode<len(MODES):raise HTTPException(422)
+    if title.strip().casefold()=='үрийн соёололт':
+        from demo import SEEDS
+        return dict(lines=[c['line'] for c in SEEDS],source='library',warning=False)
     if title.strip().casefold()=='усны эргэлт':
         from demo import WATER
         return dict(lines=WATER,source='library',warning=False)
@@ -180,6 +255,20 @@ def draft(title:str,mode:int,x_key:str=Header()):
     sets=[set(s.lower().split()) for s in lines]
     repeated=any(len(a&b)/max(1,len(a|b))>.45 for i,a in enumerate(sets) for b in sets[i+1:])
     return dict(lines=lines,source='model',warning=repeated or any('...' in s for s in lines))
+
+async def read_material(request):
+    raw=bytearray()
+    async for part in request.stream():
+        if len(raw)+len(part)>10_000_000: raise HTTPException(413,'10 МБ хүртэл файл сонгоно уу.')
+        raw.extend(part)
+    text=await run_in_threadpool(extract,bytes(raw)) if request.headers.get('content-type')=='application/pdf' else raw.decode(errors='replace')[:24000]
+    return text
+
+@app.post('/api/extract')
+async def review_pdf(request:Request,x_key:str=Header()):
+    teacher(x_key)
+    if request.headers.get('content-type')!='application/pdf':raise HTTPException(415)
+    return dict(text=await read_material(request))
 
 @app.post('/api')
 async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False,speaker:str='',speed:int=100):
@@ -190,11 +279,7 @@ async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:boo
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
     if not 0<=mode<len(MODES) or not 1<=len(title.strip())<=70: raise HTTPException(422,'Гарчиг эсвэл төрөл буруу.')
     if topic:raise HTTPException(422,'Нооргоо эхлээд шалгаж батална уу.')
-    raw=bytearray()
-    async for part in request.stream():
-        if len(raw)+len(part)>10_000_000: raise HTTPException(413,'10 МБ хүртэл файл сонгоно уу.')
-        raw.extend(part)
-    text=await run_in_threadpool(extract,bytes(raw)) if request.headers.get('content-type')=='application/pdf' else raw.decode(errors='replace')[:24000]
+    text=await read_material(request)
     cards=await run_in_threadpool(generate,title if topic else text,mode,topic)
     lid=secrets.token_hex(10)
     with closing(db()) as c:
@@ -373,7 +458,21 @@ def add_teacher(name:Name,x_key:str=Header()):
 def toggle(tid:str,x_key:str=Header()):
     if teacher(x_key)!='root':raise HTTPException(403)
     with closing(db()) as c:
-        c.execute('UPDATE teachers SET active=1-active WHERE id=?',(tid,))
+        c.execute('BEGIN IMMEDIATE')
+        app_row=c.execute('SELECT created FROM applications WHERE id=?',(tid,)).fetchone()
+        if app_row and app_row[0]<time.time()-7*86400:raise HTTPException(409,'Хүсэлтийн хугацаа дууссан.')
+        if not c.execute('UPDATE teachers SET active=1-active WHERE id=?',(tid,)).rowcount:raise HTTPException(404)
+        c.execute('DELETE FROM applications WHERE id=?',(tid,))
+        c.commit()
+
+@app.post('/api/admin/reject/{tid}')
+def reject(tid:str,x_key:str=Header()):
+    admin_only(x_key)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if not c.execute('DELETE FROM applications WHERE id=?',(tid,)).rowcount:raise HTTPException(409)
+        c.execute('DELETE FROM teachers WHERE id=? AND active=0',(tid,))
+        c.commit()
 
 @app.post('/api/{lid}/work')
 def homework(lid:str,body:Attempt,x_key:str=Header()):
@@ -467,12 +566,14 @@ def remove(lid:str,x_key:str=Header()):
 
 @app.post('/api/billing/start')
 def pay(x_key:str=Header()):
-    with closing(db()) as c:return billing.start(c,teacher(x_key))
+    owner=teacher(x_key)
+    with invoice_lock,closing(db()) as c:return billing.start(c,owner)
 
 @app.post('/api/billing/check')
 def check(x_key:str=Header()):
     with closing(db()) as c:return billing.check(c,teacher(x_key))
 
+@app.get('/payment/{reference}')
 @app.post('/payment/{reference}')
 def callback(reference:str):
     with closing(db()) as c:

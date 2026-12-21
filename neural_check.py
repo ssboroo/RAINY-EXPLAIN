@@ -20,5 +20,5 @@ with tempfile.TemporaryDirectory() as tmp:
             print('Verified duration',wav.getnframes()/48000)
     if os.getenv('RENDER_SAMPLE')=='1':
         from movie import render
-        from demo import WATER
-        render(Path('data/neural-demo'),'Усны эргэлт',WATER)
+        from demo import SEEDS
+        render(Path('data/neural-demo'),'Үрийн соёололт',[c['line'] for c in SEEDS])

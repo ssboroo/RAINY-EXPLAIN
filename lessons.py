@@ -9,6 +9,11 @@ from scan import read_pdf as extract
 from subjects import math_cards,vocabulary
 
 def generate(text, mode, topic=False, *, local=False):
+    if not topic and mode==5:
+        from demo import SEEDS
+        if text.strip()=='\n'.join(c['line'] for c in SEEDS):
+            from copy import deepcopy
+            return deepcopy(SEEDS)
     if topic:
         if not os.getenv("OLLAMA_MODEL"):
             raise HTTPException(422,"Сэдвээр үүсгэхэд хэлний загвар шаардлагатай.")
@@ -38,16 +43,20 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
             cards=data['cards']
             if not isinstance(cards,list) or not 3<=len(cards)<=10:
                 raise ValueError()
+            seen=set()
             for c in cards:
+                line=' '.join(c['line'].split()).casefold()
+                if line in seen or c['game'][0]==c['test'][0]:raise ValueError()
+                seen.add(line)
                 for k in ['game','test']:
                     a=c[k]
-                    if not isinstance(a,list) or len(a)!=4 or len(set(a[1:]))!=3:
+                    if not isinstance(a,list) or len(a)!=4 or len({v.strip().casefold() for v in a[1:]})!=3:
                         raise ValueError()
                 if not all(isinstance(s,str) and 0<len(s.strip())<=180 for s in
                            [c['line'],c['task'],c['example'],*c['game'],*c['test']]):
                     raise ValueError()
             return [{k:c[k] for k in ('game','test','line','task','example')} for c in cards]
-        except (httpx.HTTPError,ValueError,KeyError,TypeError):
+        except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError,IndexError):
             raise HTTPException(502,'Хэлний загварын хариу буруу байна. Дахин оролдоно уу.')
     lines = list(dict.fromkeys(s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+',text) if 12<=len(s.strip())<=175))
     words = lambda s: re.findall(r'\b[^\W_]{3,}\b|\b\d+\b',s)
@@ -58,11 +67,16 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
         if len(w)<2 or len(pool)<4:
             continue
         def question(key):
-            other=[p for p in pool if p.casefold()!=key.casefold()]
+            # Avoid distractors that are only capitalization variants.
+            other=list({p.casefold():p for p in pool if p.casefold()!=key.casefold()}.values())
             if len(other)<2:
                 raise HTTPException(422,'Өөр эх сонгоно уу.')
             return [re.sub(r'\b'+re.escape(key)+r'\b','____',s),key,*random.sample(other,2)]
-        cards.append(dict(line=s,game=question(max(w,key=len)),test=question(min(w,key=len)),
+        game_word=max(w,key=len)
+        alternatives=[v for v in w if v.casefold()!=game_word.casefold()]
+        if not alternatives:continue
+        test_word=next((v for v in alternatives if v.isdigit()),max(alternatives,key=len))
+        cards.append(dict(line=s,game=question(game_word),test=question(test_word),
                           task='Дараах санааг өөрийн үгээр тайлбарлаж нэг жишээ гарга. '+s,example=s))
         if len(cards)==8: break
     if len(cards)<3:

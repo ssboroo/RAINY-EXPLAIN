@@ -23,6 +23,16 @@ def number(n,attr=False):
             return number(a,True)+' '+(joined if b or attr else plain)+(' '+number(b,attr) if b else '')
 
 def spoken(text):
+    def clock(m):
+        hour,minute=map(int,m.groups())
+        phrase=number(hour,True)+' цаг'
+        return phrase+(' '+number(minute,True)+' минут' if minute else '')
+    text=re.sub(r'(?<![\d:])([01]?[0-9]|2[0-3]):([0-5][0-9])(?![\d:])',clock,text)
+    for symbol,unit in [('км²','квадрат километр'),('см²','квадрат сантиметр'),('см³','шоо сантиметр'),
+                        ('мг','миллиграмм'),('кВт','киловатт'),('Гц','герц'),('л','литр'),('г','грамм')]:
+        text=re.sub(r'(?<=\d)\s*'+symbol+r'(?!\w)',' '+unit,text)
+    text=re.sub(r'\b([0-9]{4})[–—]([0-9]{4})(?=\s+он)',r'\1 оноос \2',text)
+    text=re.sub(r'(?<=\d)\s*°\s*([CС])', ' хэм',text)
     text=re.sub(r'(?<!\w)НҮБ(?!\w)','Нэгдсэн Үндэстний Байгууллага',text)
     text=re.sub(r'(?<!\w)УБ(?!\w)','Улаанбаатар',text)
     text=re.sub(r'(?<=\d)\s*м²',' квадрат метр',text)
@@ -30,7 +40,6 @@ def spoken(text):
     text=text.replace('MP4','эм пи дөрөв').replace('°С','°C')
     text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*км/ц(?:аг)?(?!\w)',r'цагт \1 километр',text)
     text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*м/с(?!\w)',r'секундэд \1 метр',text)
-    text=re.sub(r'(?<=\d)\s*°C', ' хэм',text)
     if '=' in text:
         text=re.sub(r'(?<=\d)\s*([*/])\s*(?=\d)',lambda m:' үржих ' if m[1]=='*' else ' хуваах ',text)
     def ordinal(m):
@@ -54,7 +63,7 @@ def spoken(text):
         raw=m[0]
         if len(raw)>12 or (len(raw)>1 and raw.startswith('0')):
             return ' '.join(DIGITS[int(x)] for x in raw)
-        units=r'\s*(?:он|жил|сар|өдөр|хүн|хэм|километр|метр|квадрат|шоо|минут|цаг|секунд|төгрөг|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
+        units=r'\s*(?:он|жил|сар|өдөр|хүн|хэм|герц|киловатт|литр|грамм|миллиграмм|километр|метр|квадрат|шоо|минут|цаг|секунд|төгрөг|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
         return number(int(raw),bool(re.match(units,text[m.end():])))
     text=re.sub(r'(?<!\w)([0-9]{1,12})\.([0-9]+)',lambda m:number(int(m[1]))+' бүхэл '+ ' '.join(DIGITS[int(x)] for x in m[2]),text)
     text=re.sub('[0-9]+',convert,text)

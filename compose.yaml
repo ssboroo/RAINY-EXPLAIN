@@ -2,6 +2,8 @@ services:
   classroom:
     build: .
     env_file: .env
+    environment:
+      BACKUP_DIR: /srv/backups
     restart: unless-stopped
     init: true
     read_only: true
@@ -13,6 +15,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - lessons:/srv/data
+      - snapshots:/srv/backups
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/',timeout=4)"]
       interval: 30s
@@ -20,3 +23,4 @@ services:
       retries: 3
 volumes:
   lessons:
+  snapshots:

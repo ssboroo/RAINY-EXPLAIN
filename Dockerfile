@@ -9,7 +9,7 @@ ENV ESPEAK_BIN=/opt/voice/bin/espeak-ng
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils fonts-dejavu-core nodejs tesseract-ocr tesseract-ocr-mon tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd -m -u 10001 school && mkdir data && chown school data
+RUN pip install --no-cache-dir -r requirements.txt && useradd -m -u 10001 school && mkdir data backups && chown school data backups
 COPY *.py *.LICENSE package.json ./
 COPY verify.sh game.test.mjs ./
 COPY static ./static

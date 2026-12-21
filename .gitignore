@@ -2,3 +2,7 @@ data/
 __pycache__/
 .env
 .venv/
+
+private-backups/
+restored/
+backups/

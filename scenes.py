@@ -156,6 +156,58 @@ def orbit(d,t):
         if j==2:
             d.circle((xx+36*cos(t*32),yy+31*sin(t*32)),6,fill='white')
 
+def plant(d,t):
+    # A stem with leaf pairs opening from the lower nodes first.
+    x,bottom=1480,733
+    d.ellipse((1210,699,1750,797),fill='#754e46')
+    d.ellipse((1210,690,1750,753),fill='#ac7155')
+    for j in (-1,0,1):
+        d.line([(x,718),(x+j*38,751),(x+j*78,781)],'#ffd4a5',6)
+    height=int(340*min(1,.22+1.35*t))
+    d.line((x,bottom,x,bottom-height),'#89c779',12)
+    for j in range(6):
+        u=min(1,max(0,(height-40-j*42)/86))
+        if not u:continue
+        side=1 if j%2 else -1
+        y=bottom-40-j*42
+        def point(f,w):
+            return x+side*166*u*f,y-u*(110*f+w*45*sin(pi*f))
+        outline=[point(a/24,1) for a in range(25)]+[point(a/24,-1) for a in range(24,-1,-1)]
+        d.polygon(outline,fill='#78d8a6' if j%2 else '#43b792')
+        d.line([point(0,0),point(.95,0)],'#b9f4b8',4)
+    d.circle((1690,312),53,fill='#ffe29c')
+    for j in range(8):
+        a=pi*j/4
+        r=85+5*sin(9*t)
+        d.line((1690+cos(a)*68,312+sin(a)*68,1690+cos(a)*r,312+sin(a)*r),'#ffe29c',5)
+
+def word_map(d,t,words):
+    for i,word in enumerate(words[:4]):
+        u=min(1,max(0,t*5-i*.72))
+        if u<=0:continue
+        y=305+i*132
+        d.line((1200,305,1200,y),fill='#5495a0',width=4)
+        d.circle((1200,y),13*u,fill='#87e5d2')
+        x=1245+round(40*(1-u)**2)
+        d.rounded_rectangle((x,y-46,x+505,y+46),23,fill='#234964')
+        label(d,(x+26,y),word,39,'#d6f8f3',width=450)
+
+def array_scene(d,t,a,op,b):
+    if op in ('×','*') and 0<a<=6 and 0<b<=12:
+        for row in range(a):
+            for col in range(b):
+                u=min(1,max(0,t*2*a-row))
+                if u:d.circle((146+89*col,540+row*52),18*u,fill=['#ffcf78','#6ce2c8'][row%2])
+        return True
+    if op in ('−','-') and b<=a<=30:
+        for n in range(a):
+            x,y=150+n%15*105,635+n//15*96
+            removed=n>=a-min(b,int(t*2*b))
+            d.circle((x,y),32,fill='#44617a' if removed else '#7df4d2')
+            if removed:d.line((x-24,y+24,x+24,y-24),'#ffb292',6)
+        return True
+    return False
+
 def main_scene(title,line,index,total,style='auto'):
     cycle=style=='auto' and 'усны эргэлт' in title.casefold()
     phase=index%4
@@ -173,6 +225,9 @@ def main_scene(title,line,index,total,style='auto'):
         formula=year=None
         pair=[]
     solar=style=='solar' or (style=='auto' and re.search('нарны аймаг|гариг|гараг эрхэс|дэлхийн тойрог',title.casefold()))
+    botanical=style=='plant' or (style=='auto' and re.search('ургамал|навч|үндэсний үс|фотосинтез|соёол|үр суулгав',line.casefold()))
+    percent=re.search(r'(?<![.,0-9−-])(100|[0-9]{1,2})\s*%',line)
+    if percent and style=='auto':botanical=False
     if not cycle:
         if formula:
             label(d,(110,286),'БОДООД ҮЗЭЭРЭЙ',35,'#83edd5')
@@ -183,7 +238,11 @@ def main_scene(title,line,index,total,style='auto'):
         else:
             label(d,(110,290),'ГОЛ САНАА',35,'#83edd5')
             words=sorted(re.findall(r"[^\W_]{4,}",line),key=len,reverse=True)
-            label(d,(105,455),words[0] if words else title,110,width=1010)
+            words=list(dict.fromkeys(words))
+            keyword=words[0] if words else title
+            related=[word for word in words[1:] if word.casefold()!=keyword.casefold()]
+            if not related:related=[line]
+            label(d,(105,455),keyword,110,width=980)
     def frame(t,enter):
         img=base.copy()
         d=ImageDraw.Draw(img)
@@ -193,7 +252,8 @@ def main_scene(title,line,index,total,style='auto'):
         elif formula:
             a,op,b,result=formula.groups()
             label(d,(110,445),a+' '+op+' '+b+' = '+(result if t>.57 else '?'),126,width=1350)
-            if op=='+' and int(a)+int(b)<=30:
+            if array_scene(d,t,int(a),op,int(b)):pass
+            elif op=='+' and int(a)+int(b)<=30:
                 for i in range(min(int(a)+int(b),int(t*2*(int(a)+int(b)+1)))):
                     d.circle((150+i%15*105,637+i//15*96),32,fill='#7df4d2' if i<int(a) else '#ffca71')
             else:
@@ -210,13 +270,20 @@ def main_scene(title,line,index,total,style='auto'):
             label(d,(110,395),pair[0],100)
             if t>.38:label(d,(110,615),pair[1],98,'#ffce82')
         elif solar:orbit(d,t)
+        elif botanical:plant(d,t)
+        elif style=='auto' and percent:
+            d.arc((1210,245,1720,755),0,360,'#3b5776',42)
+            end=360*int(percent[1])/100*min(1,t*2)
+            if end:d.arc((1210,245,1720,755),-90,-90+end,'#7df4d2',42)
+            label(d,(1465,500),percent[0],95,'white','mm',380)
+        elif style in ('auto','map'):word_map(d,t,related)
         elif style=='focus':
             for j in range(3):
                 y=369+76*j
                 d.rounded_rectangle((1250,y,1750,y+28),14,fill='#30516d')
                 d.rounded_rectangle((1250,y,1250+max(28,(480-j*87)*min(1,max(0,t*3-j*.38))),y+28),14,fill='#7be5cf')
         else:geometry(d,t,'#85eddb')
-        if enter>.08:panel(d,line)
+        if enter>.08:panel(d,line.split('=')[0]+'= ?' if formula and t<=.57 else line)
         for j in range(total):
             w=1696/total
             x=110+j*w
