@@ -1,3 +1,4 @@
+import {creativePanel} from "./creative.js"
 import {mountGames,award} from './arcade.js'
 const $=s=>document.querySelector(s), root=$('#root'), notice=$('#notice')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -176,6 +177,7 @@ async function openLesson(id){
    if($('#test'))$('#test').onclick=exam
  }
  mountGames({lesson:d,teacher,api,show,back:()=>openLesson(id),send})
+ creativePanel(root,id,teacher,api)
  const target=$('#video')
  async function poll(state){
    if(!target.isConnected)return

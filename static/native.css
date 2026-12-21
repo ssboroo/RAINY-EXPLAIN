@@ -1,0 +1,14 @@
+.native{max-width:740px;margin:auto;padding:clamp(12px,3vw,28px);color:#f4fbff;background:radial-gradient(ellipse at top right,#1b4964,transparent 60%),#101f39;font:15px/1.35 system-ui,sans-serif;border-radius:22px;overflow-wrap:anywhere}
+.native small,.native b{color:#65f1ce;letter-spacing:1px}
+.native h2{margin:6px 0;color:white;font-size:clamp(20px,4vw,30px)}
+.native .nline{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;gap:6px}
+.nstocks,.nchoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nstocks>div{text-align:center;padding:8px 3px;background:#ffffff0d;border-radius:14px;border-bottom:3px solid;color:#81dbff}
+.nstocks>div:nth-child(2){color:#c9acff}.nstocks>div:nth-child(3){color:#ffcd80}.nstocks>div:last-child{color:#65f1ce}
+.nstocks strong{font-size:30px}.ndots{min-height:10px;font-size:8px}
+.nchoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.native button{cursor:pointer;font:600 15px system-ui;background:#75edcd;color:#09263c;border:0;border-radius:12px;padding:11px;white-space:normal;overflow-wrap:anywhere}
+.native button span{display:block;font-size:13px;font-weight:400;margin-top:4px}
+.native button:disabled,.native .nline button{background:#243e59;color:#c0d0e4}
+.native button:disabled{cursor:default;opacity:.68}.native button:enabled:hover{outline:2px solid white}
+@media(max-width:500px){.native{font-size:13px}.native button{font-size:14px;padding:8px}.nstocks{gap:4px}.ndots{font-size:6px}}

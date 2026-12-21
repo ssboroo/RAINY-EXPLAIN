@@ -51,6 +51,7 @@ def db():
 with closing(db()) as c:
     c.executescript("""
     CREATE TABLE IF NOT EXISTS lesson(id TEXT PRIMARY KEY,title TEXT,mode INTEGER,cards TEXT,state TEXT);
+    CREATE TABLE IF NOT EXISTS creations(lid TEXT PRIMARY KEY,job TEXT,status TEXT,draft TEXT,live TEXT);
     CREATE TABLE IF NOT EXISTS pupil(token TEXT PRIMARY KEY,parent TEXT UNIQUE,lid TEXT,alias TEXT,answers TEXT,UNIQUE(lid,alias));
     CREATE TABLE IF NOT EXISTS teachers(id TEXT PRIMARY KEY,label TEXT,active INTEGER);
     CREATE TABLE IF NOT EXISTS work(token TEXT PRIMARY KEY,body TEXT,feedback TEXT);
@@ -677,6 +678,7 @@ def remove(lid:str,x_key:str=Header()):
         c.execute('DELETE FROM pupil WHERE lid=?',(lid,))
         c.execute('DELETE FROM moves WHERE lid=?',(lid,))
         c.execute('DELETE FROM races WHERE lid=?',(lid,))
+        c.execute("DELETE FROM creations WHERE lid=?",(lid,))
         c.execute('DELETE FROM lesson WHERE id=?',(lid,))
         c.commit()
     if (ROOT/lid).exists():shutil.rmtree(ROOT/lid)
@@ -704,3 +706,82 @@ def resume():
         for row in c.execute("SELECT * FROM lesson WHERE state='rendering'"):
             worker.submit(film,row['id'],row['title'],json.loads(row['cards']))
 resume()
+
+import foundry
+creator=ThreadPoolExecutor(max_workers=1)
+with closing(db()) as c:
+    c.execute("UPDATE creations SET status='failed' WHERE status='building'")
+
+class Idea(BaseModel):
+    prompt:str=Field(default='',max_length=400)
+
+def build_game(lid,job,brief):
+    try:
+        game=foundry.generate(brief)
+        data=json.dumps(dict(revision=job,game=game))
+        state='ready'
+    except Exception as exc:
+        logging.warning('Game creation failed (%s)',type(exc).__name__)
+        data=None
+        state='model_error' if isinstance(exc,(ValueError,foundry.httpx.HTTPError)) else 'failed'
+    with closing(db()) as c:
+        c.execute('UPDATE creations SET status=?,draft=COALESCE(?,draft) WHERE lid=? AND job=?',(state,data,lid,job))
+
+def configured():
+    return bool(os.getenv('OLLAMA_MODEL') and os.getenv('GA_CLI') and Path(os.environ['GA_CLI']).is_file())
+
+@app.post('/api/{lid}/creative')
+def create_game(lid:str,body:Idea,x_key:str=Header()):
+    teacher(x_key,lid)
+    if not configured():raise HTTPException(503,'AI горимоор серверээ асаана уу.')
+    job=secrets.token_hex(12)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        lesson=one(c,'SELECT title,cards FROM lesson WHERE id=?',lid)
+        if c.execute("SELECT 1 FROM creations WHERE status='building' AND lid=?",(lid,)).fetchone():
+            raise HTTPException(409,'Тоглоом үүсгэж байна.')
+        if c.execute("SELECT count(*) FROM creations WHERE status='building'").fetchone()[0]>=4:
+            raise HTTPException(429,'Дараалал дүүрсэн байна.')
+        brief=lesson['title']+' · '+body.prompt.strip()+' · '+' '.join(a['line'] for a in json.loads(lesson['cards']))[:1800]
+        c.execute("""INSERT INTO creations(lid,job,status) VALUES(?,?,'building')
+            ON CONFLICT(lid) DO UPDATE SET job=excluded.job,status='building'""",(lid,job))
+        c.commit()
+    creator.submit(build_game,lid,job,brief)
+    return job
+
+@app.get('/api/{lid}/creative')
+def creative(lid:str,x_key:str=Header()):
+    with closing(db()) as c:
+        role,_=access(c,x_key,lid)
+        row=c.execute('SELECT * FROM creations WHERE lid=?',(lid,)).fetchone()
+        live=json.loads(row['live']) if row and row['live'] else None
+        if role=='student':return dict(game=live['game'] if live else None)
+        teacher(x_key,lid)
+        return dict(enabled=configured(),status=row['status'] if row else 'empty',
+                    draft=json.loads(row['draft']) if row and row['draft'] else None,
+                    published=live['revision'] if live else None)
+
+class Publication(BaseModel):
+    revision:str
+    visible:bool
+
+@app.post('/api/{lid}/creative/publish')
+def publish(lid:str,body:Publication,x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        row=one(c,'SELECT draft,live FROM creations WHERE lid=?',lid)
+        selected=row['draft'] if body.visible else row['live']
+        if not selected or json.loads(selected)['revision']!=body.revision:
+            raise HTTPException(409,'Хувилбар өөрчлөгдсөн тул дахин нээнэ үү.')
+        c.execute('UPDATE creations SET live=? WHERE lid=?',(selected if body.visible else None,lid))
+        c.commit()
+    return True
+
+@app.get('/api/{lid}/creative/html')
+def download_game(lid:str,revision:str,x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        item=json.loads(one(c,'SELECT draft FROM creations WHERE lid=?',lid)['draft'] or '{}')
+        if item.get('revision')!=revision:raise HTTPException(409)
+        return foundry.standalone(item['game'])
