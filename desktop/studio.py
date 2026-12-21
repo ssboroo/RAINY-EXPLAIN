@@ -145,6 +145,9 @@ class Studio:
                           (self.format,'<<ComboboxSelected>>'),(self.style,'<<ComboboxSelected>>'),(self.voice,'<<ComboboxSelected>>'),(self.preview,'<Configure>')]:
             obj.bind(event,self.schedule)
         root.protocol('WM_DELETE_WINDOW',self.close)
+        self.saved=self.snapshot()
+        root.bind('<Control-s>',lambda event:None if self.busy else self.save())
+        root.bind('<Control-o>',lambda event:None if self.busy else self.load())
         self.schedule()
         root.after(100,self.poll)
 
@@ -220,8 +223,7 @@ class Studio:
         self.pending=self.root.after(180,self.refresh)
 
     def step(self,n):
-        self.index+=n
-        self.refresh()
+        self.jump(max(0,min(self.index+n,len([l for l in self.text.get('1.0','end').splitlines() if l.strip()])-1)))
 
     def values(self):
         title=self.title.get().strip()
@@ -231,10 +233,10 @@ class Studio:
     def refresh(self):
         self.pending=None
         self.info.config(text={0:'Дотоод энгийн дуу',1:'Текстийг Microsoft руу илгээнэ.',2:'Текстийг Microsoft руу илгээнэ.',3:'Хэсэг бүрд бичлэг сонгоно.'}.get(self.voice.current(),'VITS   •   Интернэтгүй монгол дуу'))
-        self.timeline()
         try:
             title,lines,style,*_=self.values()
             i=self.index=min(max(0,self.index),len(lines)-1)
+            self.timeline()
             self.count.config(text=f'{i+1} / {len(lines)}')
             self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
             size=FORMATS[self.format.get()]
@@ -245,7 +247,9 @@ class Studio:
             pic.thumbnail((max(80,self.preview.winfo_width()-4),max(45,self.preview.winfo_height()-4)),Image.Resampling.LANCZOS)
             self.img=ImageTk.PhotoImage(pic)
             self.preview.config(image=self.img,text='')
-        except Exception as e:self.preview.config(image='',text=str(e),wraplength=320)
+        except Exception as e:
+            self.timeline()
+            self.preview.config(image='',text=str(e),wraplength=320)
 
     def attach(self):
         self.refresh()
@@ -263,24 +267,42 @@ class Studio:
         if music:self.music=music;self.musicbtn.config(text='♫ '+Path(music).stem[:12])
         self.format.set(aspect if aspect in FORMATS else next(iter(FORMATS)))
         self.index=0
-        self.voice.current(voice);self.speed.set(f'{speed}%');self.style.set(style);self.refresh()
+        self.voice.current(voice);self.speed.set(f'{speed}%');self.style.set(style);self.refresh();self.saved=self.snapshot()
+
+    def snapshot(self):
+        data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=self.voice.current(),
+                  speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
+                  pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get())
+        return json.dumps(data,ensure_ascii=False)
+
+    def leave(self):
+        if self.saved==self.snapshot():return True
+        answer=msg.askyesnocancel('Төсөл','Өөрчлөлтөө хадгалах уу?')
+        return self.save() if answer else answer is False
 
     def new(self):
-        if msg.askyesno('Шинэ төсөл','Одоогийн засварыг хааж шинэ төсөл эхлэх үү?'):self.replace('Миний видео','')
+        if self.leave():self.replace('Миний видео','')
 
     def save(self):
         name=fd.asksaveasfilename(defaultextension='.rainy',filetypes=[('RAINY','*.rainy')])
-        if name:
-            try:
-                data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=self.voice.current(),
-                          speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get())
-                Path(name).write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
-                self.status.config(text='Төсөл хадгалагдлаа.')
-            except Exception as e:msg.showerror('Хадгалах',str(e))
+        if not name:return False
+        try:
+            data=self.snapshot()
+            dest=Path(name)
+            with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+                pending=Path(temp)/'project.rainy'
+                pending.write_text(data,encoding='utf8')
+                os.replace(pending,dest)
+            self.saved=data
+            self.status.config(text='Төсөл хадгалагдлаа.')
+            return True
+        except Exception as e:
+            msg.showerror('Хадгалах',str(e))
+            return False
 
     def load(self):
         name=fd.askopenfilename(filetypes=[('Төсөл эсвэл текст','*.rainy *.txt')])
-        if not name:return
+        if not name or not self.leave():return
         try:
             raw=Path(name).read_text(encoding='utf-8-sig')
             if name.lower().endswith('.txt'):self.replace(Path(name).stem,raw);return
@@ -350,14 +372,17 @@ class Studio:
                 self.bar['value']=v;self.status.config(text=('Дуу боловсруулж байна' if v<=24 else 'Дүрс боловсруулж байна')+f'   {int(v)}%');continue
             self.state(False)
             self.status.config(text={'video':'Экспорт дууслаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
-            if tag=='video':self.last=v
+            if tag=='video':
+                self.last=v
+                self.status.config(text='Хадгалсан   •   '+v.name[:34])
             if tag=='sound':winsound.PlaySound(str(v),winsound.SND_FILENAME|winsound.SND_ASYNC)
             if tag=='error':msg.showerror('Дуу, дүрс боловсруулах',v[:450])
         self.root.after(100,self.poll)
 
     def close(self):
         if self.busy:self.stop.set();return
-        winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
+        if self.leave():
+            winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
     if '--self-test' in sys.argv:
@@ -379,6 +404,10 @@ if __name__=='__main__':
             render('sample.mp4','Усны эргэлт',WATER,'auto',DEFAULT_VOICE,100,{})
             render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
             assert Path('voice-test.wav').stat().st_size>5000
+            from neural import synthesize
+            for speaker in range(78):
+                synthesize('Сайн байна уу?',speaker,Path('probe.wav'))
+                assert Path('probe.wav').stat().st_size>10000
             subprocess.run([encoder(),'-v','error','-i','sample.mp4','-map','0:v','-map','0:a','-f','null','-'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             assert Path('sample.srt').stat().st_size>50
             Path('passed.txt').write_text('ok')

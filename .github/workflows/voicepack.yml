@@ -1,7 +1,6 @@
 name: Mongolian desktop voice
 on:
-  push:
-    paths: ['tools/export_mn.py','.github/workflows/voicepack.yml']
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

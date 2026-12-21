@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'desktop/**'
+      - 'tools/export_mn.py'
+      - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
       - 'scenes.py'
       - 'shapes.py'
@@ -12,7 +14,26 @@ permissions:
   contents: read
   actions: read
 jobs:
+  pack:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Reuse the trusted export while it exists. A clean build can recreate it.
+          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17460545141" --jq '.expired' | grep -qx false; then
+            echo 'run=50850943298' >> "$GITHUB_OUTPUT"
+          fi
+  export:
+    needs: pack
+    if: needs.pack.outputs.run == ''
+    uses: ./.github/workflows/voicepack.yml
   build:
+    needs: [pack, export]
+    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
@@ -58,7 +79,7 @@ jobs:
         with:
           name: RAINY-MN-ONNX
           path: dist/voice
-          run-id: 50850943298
+          run-id: ${{ needs.pack.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
       - name: Open packaged editor and render MP4 with Mongolian audio
         run: |
