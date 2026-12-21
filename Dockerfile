@@ -11,6 +11,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd -m -u 10001 school && mkdir data && chown school data
 COPY *.py *.LICENSE package.json ./
+COPY verify.sh game.test.mjs ./
 COPY static ./static
 USER school
 EXPOSE 8000

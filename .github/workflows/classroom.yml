@@ -1,0 +1,44 @@
+name: Classroom checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  classroom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and boot isolated classroom
+        run: |
+          echo "TEACHER_KEY=$(openssl rand -hex 32)" > .env
+          docker compose up --build --wait -d
+      - name: Check PDF, OCR, games, speech, video and account boundaries
+        run: |
+          docker run --rm --user root --entrypoint sh "$(docker compose images -q classroom)" -ec 'pip install reportlab && sh verify.sh'
+      - name: Run desktop and mobile browser flow
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          set -a
+          source .env
+          python browser_flow.py
+      - if: always()
+        run: docker compose down -v
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Windows launcher with simulated Docker and browser
+        shell: powershell
+        run: |
+          function docker { $global:LASTEXITCODE = 0 }
+          function Start-Process { param($FilePath) if ($FilePath -ne 'http://127.0.0.1:8000/') {throw 'Wrong address'} }
+          ./start.ps1
+          $first = Get-Content .env
+          if ($first -notmatch '^TEACHER_KEY=.{40,}$') {throw 'Key missing'}
+          ./start.ps1
+          if ((Get-Content .env) -ne $first) {throw 'Key changed'}
