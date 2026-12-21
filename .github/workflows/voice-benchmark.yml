@@ -1,8 +1,8 @@
 name: Mongolian voice comparison
 on:
   workflow_dispatch:
-  push:
-    branches: ['feature/voice-studio']
+  pull_request:
+    types: [synchronize]
     paths: ['voice_benchmark.py', '.github/workflows/voice-benchmark.yml']
 permissions:
   contents: read
