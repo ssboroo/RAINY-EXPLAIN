@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: windows-latest
@@ -49,10 +50,16 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: RAINY-MN-ONNX
+          path: dist/voice
+          run-id: 50850943298
+          github-token: ${{ github.token }}
       - name: Open packaged editor and render MP4 with Mongolian audio
         run: |
           Remove-Item sample.mp4,sample.srt
@@ -60,7 +67,8 @@ jobs:
           if (Test-Path failure.txt) { Get-Content failure.txt }
           if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
-          Copy-Item sample.mp4,sample.srt dist/
+          Copy-Item sample.mp4,sample.srt,sample.wav dist/
+          if (Test-Path studio-screen.png) { Copy-Item studio-screen.png dist/ }
       - uses: actions/upload-artifact@v4
         with:
           name: RAINY-Video-Studio-Win64

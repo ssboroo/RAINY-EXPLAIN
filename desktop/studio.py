@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 from demo import WATER
-from engine import VOICES,STYLES,render,audio,scene,check_lines,encoder
+from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
 
 if sys.platform=='win32':
     import ctypes,winsound
@@ -18,17 +18,30 @@ if sys.platform=='win32':
 
 INK='#e7f1ff'
 MUTED='#a5b8d4'
-BG='#0b1425'
-PANEL='#14233b'
-ACCENT='#6ee5cb'
+BG='#0b0f18'
+PANEL='#171e2e'
+ACCENT='#70edc7'
 
 class Studio:
     def __init__(self,root):
         self.root=root
         root.title('RAINY Video Studio  •  Монгол дуу оруулалт')
         root.configure(bg=BG)
-        root.geometry('1120x730')
-        root.minsize(880,620)
+        root.geometry(f'{min(1260,root.winfo_screenwidth()-32)}x{min(840,root.winfo_screenheight()-82)}')
+        theme=ttk.Style()
+        theme.theme_use('clam')
+        theme.configure('TCombobox',padding=5,arrowsize=14,arrowcolor=ACCENT,bordercolor='#34405a',background=PANEL)
+        theme.map('TCombobox',fieldbackground=[('readonly',BG)],foreground=[('readonly',INK)],selectbackground=[('readonly',BG)],selectforeground=[('readonly',INK)])
+        theme.configure('Horizontal.TProgressbar',troughcolor='#2b394e',background=ACCENT,borderwidth=0,thickness=6)
+        root.option_add('*TCombobox*Listbox.background',PANEL)
+        root.option_add('*TCombobox*Listbox.foreground',INK)
+        self.pictures={}
+        self.music=''
+        self.position=tk.DoubleVar(value=62)
+        self.volume=tk.IntVar(value=14)
+        self.timeline_key=None
+        self.playing=False
+        root.minsize(960,640)
         root.option_add('*Font','{Segoe UI} 10')
         self.busy=False
         self.records={}
@@ -45,13 +58,13 @@ class Studio:
             return tk.Label(parent,text=text,bg=parent['bg'],fg=color,font=('Segoe UI',size,'bold'),anchor='w')
         def btn(parent,text,cmd,accent=False,side='left'):
             b=tk.Button(parent,text=text,command=cmd,bg=ACCENT if accent else '#233853',fg=BG if accent else INK,
-                       activebackground='#a2f7e6',activeforeground=BG,relief='flat',bd=0,padx=12,pady=8,cursor='hand2')
+                       activebackground='#a2f7e6',activeforeground=BG,relief='flat',bd=0,padx=10,pady=6,cursor='hand2')
             b.pack(side=side,padx=3)
             self.buttons.append(b)
             return b
         top=frame(root)
-        top.pack(fill='x',padx=20,pady=14)
-        label(top,'RAINY  /  VIDEO STUDIO',ACCENT,15).pack(side='left')
+        top.pack(fill='x',padx=20,pady=10)
+        label(top,'▶   RAINY    /    STUDIO   2.0',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
@@ -60,58 +73,145 @@ class Studio:
         self.cancel=btn(bottom,'Цуцлах',self.stop.set,side='right')
         self.buttons.remove(self.cancel)
         self.cancel.configure(state='disabled')
-        btn(bottom,'MP4 + SRT гаргах',lambda:self.run(False),True,'right')
+        btn(bottom,'Видео гаргах  ↗',lambda:self.run(False),True,'right')
+        btn(bottom,'WAV гаргах',lambda:self.run(False,True),side='right')
         btn(bottom,'Файл нээх',self.open_output,side='right')
-        self.status=label(bottom,'Бэлэн   ·   1920 × 1080   /   24 кадр/сек',ACCENT)
+        self.status=label(bottom,'Бэлэн   ·   1920 × 1080   /   30 кадр/сек',ACCENT)
         self.status.pack(fill='x')
         self.bar=ttk.Progressbar(bottom)
         self.bar.pack(fill='x',pady=4)
+        self.strip=tk.Canvas(root,height=56,bg=BG,highlightthickness=0)
+        self.strip.pack(side='bottom',fill='x',padx=25,pady=(8,0))
+        self.strip.bind('<Configure>',lambda e:self.timeline())
+        self.strip.bind('<MouseWheel>',lambda e:self.strip.xview_scroll(-1 if e.delta>0 else 1,'units'))
         body=frame(root)
         body.pack(fill='both',expand=True,padx=20)
         body.grid_rowconfigure(0,weight=1)
-        for i in range(2):body.grid_columnconfigure(i,weight=1,uniform='panel')
+        body.grid_columnconfigure(0,weight=4,uniform='panel')
+        body.grid_columnconfigure(1,weight=6,uniform='panel')
         left,right=frame(body,PANEL),frame(body,PANEL)
         for i,p in enumerate([left,right]):p.grid(row=0,column=i,sticky='nsew',padx=5,ipadx=5)
         def heading(p,text):
             label(p,text,INK,11).pack(fill='x',padx=16,pady=(12,5))
-        heading(left,'01   Видеоны гарчиг')
+        heading(left,'01    ТӨСӨЛ')
         self.title=tk.Entry(left,bg=BG,fg=INK,insertbackground=INK,relief='flat',font=('Segoe UI',13))
         self.title.pack(fill='x',padx=16,ipady=8)
         self.title.insert(0,'Усны эргэлт')
-        heading(left,'02   Тайлбар   ·   Нэг мөр = нэг хэсэг')
-        self.text=tk.Text(left,height=7,width=25,wrap='word',undo=True,spacing3=8,bg=BG,fg=INK,insertbackground=ACCENT,padx=12,pady=12,relief='flat',font=('Segoe UI',12))
+        heading(left,'02    ЗОХИОЛ    /    Нэг мөр = нэг хэсэг')
+        self.text=tk.Text(left,height=4,width=25,wrap='word',undo=True,spacing3=8,bg=BG,fg=INK,insertbackground=ACCENT,padx=12,pady=12,relief='flat',font=('Segoe UI',12))
         self.text.insert('1.0','\n'.join(WATER))
         self.text.pack(fill='both',expand=True,padx=16)
-        heading(left,'03   Дуу оруулалт')
+        heading(left,'03    МОНГОЛ ДУУ')
         row=frame(left,PANEL);row.pack(fill='x',padx=16)
         self.voice=ttk.Combobox(row,values=VOICES,state='readonly',width=21)
-        self.voice.current(0);self.voice.pack(side='left',fill='x',expand=True)
+        self.voice.current(DEFAULT_VOICE);self.voice.pack(side='left',fill='x',expand=True)
         self.speed=ttk.Combobox(row,values=[f'{i}%' for i in range(75,131,5)],state='readonly',width=7)
         self.speed.set('100%');self.speed.pack(side='right',padx=5)
         self.info=label(left,'')
         self.info.pack(fill='x',padx=16,pady=(7,13))
-        heading(right,'04   Дүрслэл')
-        self.style=ttk.Combobox(right,values=list(STYLES),state='readonly')
-        self.style.current(0);self.style.pack(fill='x',padx=16)
+        row=frame(left,PANEL);row.pack(fill='x',padx=13,pady=(0,12))
+        self.musicbtn=btn(row,'+ Хөгжим',self.pick_music)
+        btn(row,'×',self.clear_music)
+        self.vol=tk.Scale(row,from_=0,to=40,variable=self.volume,orient='horizontal',length=110,
+                bg=PANEL,fg=INK,highlightthickness=0,troughcolor=BG,activebackground=ACCENT,bd=0)
+        self.vol.pack(side='right',fill='x',expand=True)
+        heading(right,'04    УРЬДЧИЛЖ ХАРАХ')
+        settings=frame(right,PANEL);settings.pack(fill='x',padx=16)
+        self.format=ttk.Combobox(settings,values=list(FORMATS),state='readonly',width=19)
+        self.format.current(0);self.format.pack(side='right')
+        self.style=ttk.Combobox(settings,values=list(STYLES),state='readonly',width=15)
+        self.style.current(0);self.style.pack(side='left',fill='x',expand=True,padx=(0,12))
         box=frame(right,BG)
         box.pack(fill='both',expand=True,padx=16,pady=10)
         self.preview=tk.Label(box,bg=BG,fg=INK)
         self.preview.place(relwidth=1,relheight=1)
         row=frame(right,PANEL);row.pack(fill='x',padx=14)
+        self.playbtn=btn(row,'▶',self.toggle)
+        self.scrub=tk.Scale(row,from_=0,to=100,variable=self.position,showvalue=False,orient='horizontal',length=90,
+                           command=lambda _:self.schedule() if not self.playing else None,
+                           bg=PANEL,bd=0,highlightthickness=0,troughcolor=BG,activebackground=ACCENT)
+        self.scrub.pack(side='left',fill='x',expand=True)
         btn(row,'‹',lambda:self.step(-1))
         self.count=label(row,'',INK);self.count.pack(side='left',padx=10)
         btn(row,'›',lambda:self.step(1))
         btn(row,'Сонсох',lambda:self.run(True),side='right')
         row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=12)
-        btn(row,'Бичлэг сонгох',self.attach)
+        btn(row,'+ Зураг',self.pick_image)
+        btn(row,'+ Бичлэг',self.attach)
+        btn(row,'Салгах',self.detach)
         self.file=label(row,'');self.file.pack(side='left',padx=5)
         self.index=0
         for obj,event in [(self.text,'<KeyRelease>'),(self.text,'<ButtonRelease-1>'),(self.title,'<KeyRelease>'),
-                          (self.style,'<<ComboboxSelected>>'),(self.voice,'<<ComboboxSelected>>'),(self.preview,'<Configure>')]:
+                          (self.format,'<<ComboboxSelected>>'),(self.style,'<<ComboboxSelected>>'),(self.voice,'<<ComboboxSelected>>'),(self.preview,'<Configure>')]:
             obj.bind(event,self.schedule)
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.schedule()
         root.after(100,self.poll)
+
+    def pick_image(self):
+        name=fd.askopenfilename(filetypes=[('Зураг','*.jpg *.jpeg *.png *.webp')])
+        if name:
+            try:
+                with Image.open(name) as image:image.verify()
+                self.pictures[self.index]=name;self.refresh()
+            except Exception:msg.showerror('Зураг','Зургийг нээж чадсангүй.')
+
+    def detach(self):
+        self.records.pop(self.index,None);self.pictures.pop(self.index,None);self.refresh()
+
+    def pick_music(self):
+        name=fd.askopenfilename(filetypes=[('Хөгжим','*.mp3 *.wav *.m4a *.ogg *.flac')])
+        if name:self.music=name;self.musicbtn.config(text='♫ '+Path(name).stem[:12])
+
+    def clear_music(self):
+        self.music='';self.musicbtn.config(text='+ Хөгжим')
+
+    def toggle(self):
+        self.playing=not self.playing
+        self.playbtn.config(text='Ⅱ' if self.playing else '▶')
+        if self.playing:
+            import time
+            self.started=time.monotonic()
+            self.tick()
+
+    def tick(self):
+        import time
+        if not self.playing:return
+        pos=(time.monotonic()-self.started)*25
+        self.position.set(min(100,pos));self.refresh()
+        if pos>=100:self.toggle()
+        else:self.root.after(45,self.tick)
+
+    def jump(self,i):
+        if self.busy:return
+        self.index=i
+        rows=[j for j,line in enumerate(self.text.get('1.0','end').splitlines(),1) if line.strip()]
+        if i<len(rows):
+            self.text.mark_set('insert',str(rows[i])+'.0')
+            self.text.see('insert')
+        self.refresh()
+
+    def timeline(self):
+        lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
+        width=max(1,self.strip.winfo_width())
+        key=(lines,self.index,width,tuple(self.pictures),tuple(self.records))
+        if key==self.timeline_key:return
+        self.timeline_key=key
+        self.strip.delete('all')
+        step=max(185,width//max(1,len(lines)))
+        for i,line in enumerate(lines):
+            x=i*step
+            tag='clip'+str(i)
+            color=ACCENT if i==self.index else MUTED
+            self.strip.create_rectangle(x+1,2,x+step-7,54,fill='#173b3a' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
+            title=f'{i+1:02d}   '+('Зураг' if i in self.pictures else 'Дүрслэл')+('  •  WAV' if i in self.records else '')
+            self.strip.create_text(x+12,16,text=title,fill=color,font=('Segoe UI',9,'bold'),anchor='w',tags=tag)
+            limit=max(8,(step-32)//10)
+            self.strip.create_text(x+12,36,text=line[:limit]+('…' if len(line)>limit else ''),fill=INK,anchor='w',tags=tag)
+            self.strip.tag_bind(tag,'<Button-1>',lambda e,j=i:self.jump(j))
+        length=max(1,len(lines)*step)
+        self.strip.configure(scrollregion=(0,0,length,56))
+        self.strip.xview_moveto(max(0,(self.index*step-width*.42)/length))
 
     def schedule(self,event=None):
         if event and event.widget is self.text:
@@ -130,13 +230,18 @@ class Studio:
 
     def refresh(self):
         self.pending=None
-        self.info.config(text=['Интернэтгүй ажиллана.','Текстийг Microsoft руу илгээнэ.','Текстийг Microsoft руу илгээнэ.','Хэсэг бүрд 80 секунд хүртэлх бичлэг сонгоно.'][self.voice.current()])
+        self.info.config(text={0:'Дотоод энгийн дуу',1:'Текстийг Microsoft руу илгээнэ.',2:'Текстийг Microsoft руу илгээнэ.',3:'Хэсэг бүрд бичлэг сонгоно.'}.get(self.voice.current(),'VITS   •   Интернэтгүй монгол дуу'))
+        self.timeline()
         try:
             title,lines,style,*_=self.values()
             i=self.index=min(max(0,self.index),len(lines)-1)
             self.count.config(text=f'{i+1} / {len(lines)}')
-            self.file.config(text=Path(self.records.get(i,'')).name[:24] or 'Бичлэггүй')
-            pic=scene(title,lines,i,style)(.78,1)
+            self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
+            size=FORMATS[self.format.get()]
+            key=(title,lines,i,style,size,self.pictures.get(i))
+            if getattr(self,'frame_key',None)!=key:
+                self.draw=compose(title,lines,i,style,size,self.pictures.get(i));self.frame_key=key
+            pic=self.draw(self.position.get()/100,1)
             pic.thumbnail((max(80,self.preview.winfo_width()-4),max(45,self.preview.winfo_height()-4)),Image.Resampling.LANCZOS)
             self.img=ImageTk.PhotoImage(pic)
             self.preview.config(image=self.img,text='')
@@ -149,10 +254,14 @@ class Studio:
             self.records[self.index]=name
             self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=0,speed=100,style='Автомат',records=None):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None):
         self.title.delete(0,'end');self.title.insert(0,title)
         self.text.delete('1.0','end');self.text.insert('1.0',text);self.text.edit_reset()
         self.records=records or {}
+        self.pictures=pictures or {}
+        self.clear_music();self.volume.set(volume)
+        if music:self.music=music;self.musicbtn.config(text='♫ '+Path(music).stem[:12])
+        self.format.set(aspect if aspect in FORMATS else next(iter(FORMATS)))
         self.index=0
         self.voice.current(voice);self.speed.set(f'{speed}%');self.style.set(style);self.refresh()
 
@@ -164,7 +273,7 @@ class Studio:
         if name:
             try:
                 data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=self.voice.current(),
-                          speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records)
+                          speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get())
                 Path(name).write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
                 self.status.config(text='Төсөл хадгалагдлаа.')
             except Exception as e:msg.showerror('Хадгалах',str(e))
@@ -176,8 +285,11 @@ class Studio:
             raw=Path(name).read_text(encoding='utf-8-sig')
             if name.lower().endswith('.txt'):self.replace(Path(name).stem,raw);return
             data=json.loads(raw)
-            if data['style'] not in STYLES or data['voice'] not in range(4) or data['speed'] not in range(75,131,5):raise ValueError()
+            if data['style'] not in STYLES or data['voice'] not in range(len(VOICES)) or data['speed'] not in range(75,131,5):raise ValueError()
             data['records']={int(i):v for i,v in data['records'].items() if Path(v).drive and not str(v).startswith(('\\\\','//'))}
+            def local(v):return isinstance(v,str) and len(v)>3 and v[1:3] in (':/',':'+chr(92)) and v[0].isalpha()
+            data['pictures']={int(i):v for i,v in data.get('pictures',{}).items() if local(v)}
+            if not local(data.get('music')):data['music']=''
             self.replace(**data)
         except Exception:msg.showerror('Нээх','Төслийн файл эсвэл UTF-8 текст сонгоно уу.')
 
@@ -188,10 +300,11 @@ class Studio:
     def state(self,busy):
         self.busy=busy
         for b in self.buttons+[self.text,self.title]:b.config(state='disabled' if busy else 'normal')
-        for box in (self.voice,self.style,self.speed):box.config(state='disabled' if busy else 'readonly')
+        for box in (self.voice,self.style,self.speed,self.format):box.config(state='disabled' if busy else 'readonly')
         self.cancel.config(state='normal' if busy else 'disabled')
 
-    def run(self,listen):
+    def run(self,listen,wavonly=False):
+        if self.playing:self.toggle()
         self.refresh()
         try:title,lines,style,voice,speed=self.values()
         except ValueError as e:msg.showwarning('Тайлбар',str(e));return
@@ -204,14 +317,19 @@ class Studio:
                 if not Path(records.get(j,'')).is_file():
                     msg.showwarning('Бичлэг',f'{j+1}-р хэсгийн дууг сонгоно уу.');return
         if not listen:
-            name=fd.asksaveasfilename(defaultextension='.mp4',filetypes=[('Видео','*.mp4')])
+            ext='.wav' if wavonly else '.mp4'
+            name=fd.asksaveasfilename(defaultextension=ext,filetypes=[('WAV' if wavonly else 'Видео','*'+ext)])
             if not name:return
             target=Path(name)
-            if target.suffix.lower()!='.mp4':msg.showwarning('Файл','MP4 өргөтгөл сонгоно уу.');return
-            if target.with_suffix('.srt').exists() and not msg.askyesno('Хадмал','Өмнөх SRT файлыг солих уу?'):return
+            if target.suffix.lower()!=ext:msg.showwarning('Файл',ext+' өргөтгөл сонгоно уу.');return
+            related=[target.with_suffix('.srt'),target.with_suffix('.wav')]
+            if any(Path(f).resolve() in [target.resolve(),*(p.resolve() for p in related)] for f in [*records.values(),self.music] if f):
+                msg.showwarning('Файл','Эх бичлэгээ дарж хадгалахгүйгээр өөр нэр сонгоно уу.');return
+            if any(p.exists() and p!=target for p in related) and not msg.askyesno('Хадгалах','Ижил нэртэй WAV эсвэл SRT файлыг солих уу?'):return
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Монгол дуу үүсгэж байна…')
+        params=dict(size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
@@ -219,7 +337,7 @@ class Studio:
                     if self.stop.is_set():raise InterruptedError()
                     self.events.put(('sound',path))
                 else:
-                    render(target,title,lines,style,voice,speed,records,lambda v:self.events.put(('progress',v)),self.stop.is_set)
+                    render(target,title,lines,style,voice,speed,records,lambda v:self.events.put(('progress',v)),self.stop.is_set,**params)
                     self.events.put(('video',target))
             except InterruptedError:self.events.put(('stop',None))
             except Exception as e:self.events.put(('error',str(e)))
@@ -229,9 +347,9 @@ class Studio:
         while not self.events.empty():
             tag,v=self.events.get()
             if tag=='progress':
-                self.bar['value']=v;self.status.config(text=f'Видео боловсруулж байна   {int(v)}%');continue
+                self.bar['value']=v;self.status.config(text=('Дуу боловсруулж байна' if v<=24 else 'Дүрс боловсруулж байна')+f'   {int(v)}%');continue
             self.state(False)
-            self.status.config(text={'video':'MP4 болон SRT хадгалагдлаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
+            self.status.config(text={'video':'Экспорт дууслаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
             if tag=='video':self.last=v
             if tag=='sound':winsound.PlaySound(str(v),winsound.SND_FILENAME|winsound.SND_ASYNC)
             if tag=='error':msg.showerror('Дуу, дүрс боловсруулах',v[:450])
@@ -246,8 +364,21 @@ if __name__=='__main__':
         try:
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
+            assert DEFAULT_VOICE==4 and len(VOICES)==82
+            app.jump(1)
+            app.format.current(1);app.refresh()
+            assert app.img.height()>app.img.width()
+            app.format.current(0);app.refresh()
+            root.update()
+            try:
+                from PIL import ImageGrab
+                im=ImageGrab.grab(window=root.winfo_id())
+                if im.getextrema()[0][1]>100:im.save('studio-screen.png')
+            except Exception:pass
             root.destroy()
-            render('sample.mp4','Усны эргэлт',['Нарны дулаанаар ус ууршина.','Уур хөрөхөд үүл үүснэ.'],'auto',0,100,{})
+            render('sample.mp4','Усны эргэлт',WATER,'auto',DEFAULT_VOICE,100,{})
+            render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
+            assert Path('voice-test.wav').stat().st_size>5000
             subprocess.run([encoder(),'-v','error','-i','sample.mp4','-map','0:v','-map','0:a','-f','null','-'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             assert Path('sample.srt').stat().st_size>50
             Path('passed.txt').write_text('ok')

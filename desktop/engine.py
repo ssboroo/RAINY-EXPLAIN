@@ -3,7 +3,7 @@ import asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
-from scenes import main_scene
+from neural import PACK, synthesize
 from narration import spoken, master
 from movie import stamp
 
@@ -11,6 +11,9 @@ if sys.platform=='win32':
     os.environ.setdefault('FONT',str(Path(os.environ['WINDIR'])/'Fonts'/'arialbd.ttf'))
 
 VOICES=['Монгол · Дотоод','Есүй · Онлайн','Бат · Онлайн','Өөрийн бичлэг']
+if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
+    VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
+DEFAULT_VOICE=4 if len(VOICES)>4 else 0
 STYLES={'Автомат':'auto','Нарны аймаг':'solar','Ургамал':'plant','Үгийн зураглал':'map','Эргэлдэх шоо':'cube','Гол санаа':'focus'}
 
 @lru_cache
@@ -30,6 +33,7 @@ def local_wav(line,file):
 def audio(folder,i,line,voice,speed,record):
     raw=folder/f'raw{i}.wav'
     if voice==0:local_wav(line,raw)
+    elif voice>=4:synthesize(line,voice-4,raw)
     elif voice in (1,2):
         import edge_tts
         raw=raw.with_suffix('.mp3')
@@ -52,57 +56,97 @@ def check_lines(text):
             raise ValueError(f'{i+1}-р мөрийг шалгана уу. Нэг мөрөнд 155 хүртэл тэмдэгт бичнэ.')
     return lines
 
-def scene(title,lines,i,style):
-    return main_scene(title,lines[i],i,len(lines),style)
 
-def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False):
-    target=Path(target)
-    ff=encoder()
-    n=len(lines)
-    fps=24
+from frames import compose, FORMATS
+FPS=30
+
+def assemble(folder,lines,voice,speed,records,progress,check):
+    durations=[]
+    captions=[]
+    elapsed=0
+    track=folder/'dub.wav'
+    with wave.open(str(track),'wb') as mix:
+        mix.setparams((1,2,48000,0,'NONE',''))
+        for i,line in enumerate(lines):
+            check()
+            part=audio(folder,i,line,voice,speed,records.get(i,''))
+            with wave.open(str(part),'rb') as w:
+                count=w.getnframes()
+                frames=(count+1599)//1600+10
+                mix.writeframes(w.readframes(count))
+                mix.writeframes(bytes(2*(1600*frames-count)))
+            start=elapsed
+            elapsed+=frames
+            durations.append(frames)
+            captions.append(f'{i+1}\n{stamp(start/FPS)} --> {stamp(elapsed/FPS)}\n{line}\n\n')
+            progress(24*(i+1)/len(lines))
+    (folder/'dub.srt').write_text(''.join(captions),encoding='utf-8-sig')
+    return durations
+
+def install(files,root):
+    changed=[]
+    try:
+        for src,dest in files:
+            backup=root/('previous'+dest.suffix)
+            if dest.exists():
+                if not dest.is_file():raise ValueError('Хадгалах замыг шалгана уу.')
+                os.replace(dest,backup)
+            changed.append((backup,dest))
+            os.replace(src,dest)
+    except Exception:
+        for backup,dest in reversed(changed):
+            if backup.exists():os.replace(backup,dest)
+            else:dest.unlink(missing_ok=True)
+        raise
+
+def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
+           size=(1920,1080),pictures=None,music=None,volume=14):
+    target=Path(target).resolve()
+    pictures=pictures or {}
     def check():
         if cancel():raise InterruptedError()
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         root=Path(tmp)
-        elapsed=0
-        subs=[]
-        parts=[]
+        lengths=assemble(root,lines,voice,speed,records,progress,check)
+        total=sum(lengths)
+        files=[(root/'dub.wav',target.with_suffix('.wav')),(root/'dub.srt',target.with_suffix('.srt'))]
+        check()
+        if target.suffix.lower()=='.wav':
+            install(files,root);progress(100);return
+        w,h=size
+        cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
+        if music and volume:
+            if not Path(music).is_file():raise ValueError('Хөгжмийн файл олдсонгүй.')
+            graph=(f'[2:a]atrim=duration={total/FPS},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
+                   f'afade=t=out:st={max(0,total/FPS-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
+                   '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
+                   '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
+            cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
+        cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
+              '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(root/'final.mp4')]
         prev=None
-        for i,line in enumerate(lines):
-            check()
-            wav=audio(root,i,line,voice,speed,records.get(i,''))
-            with wave.open(str(wav),'rb') as w:
-                frames=round((w.getnframes()/w.getframerate()+.42)*fps)
-            start=elapsed
-            elapsed+=frames
-            subs.append(f'{i+1}\n{stamp(start/fps)} --> {stamp(elapsed/fps)}\n{line}\n\n')
-            out=root/f'{i}.mp4'
-            draw=scene(title,lines,i,style)
-            cmd=[ff,'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-r','24','-i','-',
-                '-i',str(wav),'-af','apad','-t',str(frames/fps),'-c:v','libx264','-preset','veryfast','-crf','18',
-                '-threads','4','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',str(out)]
-            with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
-                try:
+        done=0
+        with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
+            try:
+                for i,frames in enumerate(lengths):
+                    check()
+                    draw=compose(title,lines,i,style,size,pictures.get(i))
                     for f in range(frames):
                         check()
                         t=f/frames
                         im=draw(t,1-(1-min(1,5*t))**3)
-                        if prev is not None and f<8:im=Image.blend(prev,im,(f+1)/8)
+                        if prev is not None and f<12:
+                            u=(f+1)/12
+                            im=Image.blend(prev,im,u*u*(3-2*u))
                         proc.stdin.write(im.tobytes())
-                        if f%6==0:progress(98*(i+t)/n)
+                        done+=1
+                        if f%6==0:progress(24+74*done/total)
                     prev=im
-                    proc.stdin.close()
-                    if proc.wait(120):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
-                except BaseException:
-                    proc.kill()
-                    raise
-            parts.append(f"file '{i}.mp4'")
+                proc.stdin.close()
+                if proc.wait(180):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
+            except BaseException:
+                proc.kill()
+                raise
         check()
-        (root/'parts.txt').write_text('\n'.join(parts),encoding='ascii')
-        sp.run([ff,'-loglevel','error','-nostdin','-f','concat','-i','parts.txt','-c','copy','-movflags','+faststart','final.mp4'],
-            cwd=root,timeout=180,check=True,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
-        (root/'final.srt').write_text(''.join(subs),encoding='utf-8-sig')
-        check()
-        os.replace(root/'final.mp4',target)
-        os.replace(root/'final.srt',target.with_suffix('.srt'))
+        install(files+[(root/'final.mp4',target)],root)
         progress(100)
