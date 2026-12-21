@@ -1,0 +1,43 @@
+name: Mongolian voice comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/voice-studio']
+    paths: ['voice_benchmark.py', '.github/workflows/voice-benchmark.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ssboroo/BoroDUB
+          ref: 74b04168f2e3f10501c77ac85566e9e598e19e27
+          path: upstream-dub
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Compare VITS speakers using Mongolian speech recognition
+        env:
+          BORODUB_WORKER: upstream-dub/engine/borodub_worker.py
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libsndfile1 espeak-ng fonts-dejavu-core
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install 'setuptools<81' 'numpy==1.26.4' 'TTS==0.22.0' 'transformers==4.41.2' 'huggingface-hub<1' 'pandas<3'
+          python -c "from TTS.utils.synthesizer import Synthesizer"
+          python voice_benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-comparison
+          path: data/voices
+          if-no-files-found: error
+          retention-days: 7
