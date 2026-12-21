@@ -107,8 +107,57 @@ def panel(d,txt):
     for j,row in enumerate(rows[:2]):
         label(d,(960,958+(j-(len(rows)-1)/2)*(size+12)),row.strip(),size,'#f8fafc','mm',1600)
 
-def main_scene(title,line,index,total):
-    cycle='усны эргэлт' in title.casefold()
+def detail(d,t,phase):
+    # Magnified view of the current stage, with a small animated particle model.
+    x,y=1570,575
+    d.circle((x,y),198,fill='#0a263d',outline='#96e7df',width=5)
+    for r in (154,176):
+        d.arc((x-r,y-r,x+r,y+r),195,345,fill='#23536b',width=2)
+    if phase==0:
+        for j in range(4):
+            d.line([(x+i,y+67+16*j+6*sin(i/23+t*8)) for i in range(-113,114)],'#45d5dc',5)
+        for j in range(16):
+            u=(j*.37+t*1.5)%1
+            d.circle((x+85*sin(j*27+u),y+54-178*u),9-6*u,fill='#ffd694')
+    elif phase==1:
+        for j in range(28):
+            a=j*2.4+t
+            r=(113-73*t)*(1+(j%3)*.09)
+            d.circle((x+r*cos(a),y+r*sin(a)),5+6*t,fill='#a6e7ff')
+        d.circle((x,y),10+31*t,fill='#6cc9ff')
+        d.circle((x-11*t,y-14*t),4+5*t,fill='white')
+    elif phase==2:
+        cloud(d,x,y-42,.53,'#d7e7fc')
+        for j in range(5):
+            u=(j*.37+3*t)%1
+            xx=x-70+j*35
+            yy=y-10+u*116
+            d.line((xx,yy,xx-5,yy+18),fill='#6ddbef',width=6)
+    else:
+        for j in range(3):
+            d.line([(x+i,y+i*.59+22*sin(i/38)+j*21-20) for i in range(-115,116)],'#306780',14)
+        for j in range(10):
+            i=((t*1.65+j*.1)%1)*230-115
+            d.circle((x+i,y+i*.59+22*sin(i/38)),9,fill='#85f7e1')
+    d.rounded_rectangle((1320,751,1820,821),35,fill='#96e7df')
+    label(d,(1570,786),['Шингэн → Уур','Уур → Дусал','Дусал → Бороо','Гол → Нуур'][phase],31,'#092c43','mm',450)
+
+def orbit(d,t):
+    x,y=1430,505
+    for r in range(90,57,-4):
+        d.circle((x,y),r,fill=(115+3*(90-r),77+3*(90-r),48))
+    d.circle((x,y),58,fill='#ffda78')
+    for j,col in enumerate(['#baaea3','#e5b568','#5fceff','#e97f61']):
+        r=145+j*69
+        d.ellipse((x-r,y-.67*r,x+r,y+.67*r),outline='#436786',width=3)
+        a=t*2*pi*(1.3-.29*j)+j*1.9
+        xx,yy=x+r*cos(a),y+.67*r*sin(a)
+        d.circle((xx,yy),[10,17,20,13][j],fill=col)
+        if j==2:
+            d.circle((xx+36*cos(t*32),yy+31*sin(t*32)),6,fill='white')
+
+def main_scene(title,line,index,total,style='auto'):
+    cycle=style=='auto' and 'усны эргэлт' in title.casefold()
     phase=index%4
     if cycle:
         for key,pat in [(2,'бороо|цас|тунадас'),(3,'урса|шингэ'),(1,'үүл|хөрө'),(0,'уурш')]:
@@ -120,6 +169,10 @@ def main_scene(title,line,index,total):
     formula=re.fullmatch(r'(\d+) ([+×*−-]) (\d+) = (-?\d+)',line)
     year=re.search(r'\b[12]\d{3}\b',line)
     pair=line.split(' — ',1)
+    if style!='auto':
+        formula=year=None
+        pair=[]
+    solar=style=='solar' or (style=='auto' and re.search('нарны аймаг|гариг|гараг эрхэс|дэлхийн тойрог',title.casefold()))
     if not cycle:
         if formula:
             label(d,(110,286),'БОДООД ҮЗЭЭРЭЙ',35,'#83edd5')
@@ -134,7 +187,9 @@ def main_scene(title,line,index,total):
     def frame(t,enter):
         img=base.copy()
         d=ImageDraw.Draw(img)
-        if cycle:hydrology(d,t,phase)
+        if cycle:
+            hydrology(d,t,phase)
+            detail(d,t,phase)
         elif formula:
             a,op,b,result=formula.groups()
             label(d,(110,445),a+' '+op+' '+b+' = '+(result if t>.57 else '?'),126,width=1350)
@@ -154,8 +209,20 @@ def main_scene(title,line,index,total):
         elif len(pair)==2:
             label(d,(110,395),pair[0],100)
             if t>.38:label(d,(110,615),pair[1],98,'#ffce82')
+        elif solar:orbit(d,t)
+        elif style=='focus':
+            for j in range(3):
+                y=369+76*j
+                d.rounded_rectangle((1250,y,1750,y+28),14,fill='#30516d')
+                d.rounded_rectangle((1250,y,1250+max(28,(480-j*87)*min(1,max(0,t*3-j*.38))),y+28),14,fill='#7be5cf')
         else:geometry(d,t,'#85eddb')
         if enter>.08:panel(d,line)
-        d.rectangle((0,1068,1920*(index+t)/total,1080),fill='#76efd0')
+        for j in range(total):
+            w=1696/total
+            x=110+j*w
+            d.rounded_rectangle((x,128,x+w-10,136),4,fill='#70dfcf' if j<index else '#456579')
+            if j==index:
+                d.rounded_rectangle((x,128,x+max(8,(w-10)*t),136),4,fill='#ffcb78')
+
         return img
     return frame

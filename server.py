@@ -1,6 +1,9 @@
 import hashlib, logging, time, shutil, tempfile
 from fastapi.responses import Response
 from narration import voices, synthesize
+from scenes import main_scene
+from typing import Literal
+import io
 import os, secrets, sqlite3, json, random
 from pathlib import Path
 from contextlib import closing
@@ -42,7 +45,7 @@ with closing(db()) as c:
         c.execute("ALTER TABLE lesson ADD COLUMN owner TEXT DEFAULT 'root'")
 
     c.execute('BEGIN IMMEDIATE')
-    for column,spec in [('speaker','TEXT'),('speed','INTEGER DEFAULT 100'),('media',"TEXT DEFAULT ''"),('voice_failed','INTEGER DEFAULT 0')]:
+    for column,spec in [('studio','TEXT'),('speaker','TEXT'),('speed','INTEGER DEFAULT 100'),('media',"TEXT DEFAULT ''"),('voice_failed','INTEGER DEFAULT 0')]:
         if column not in [r[1] for r in c.execute('PRAGMA table_info(lesson)')]:
             c.execute(f'ALTER TABLE lesson ADD COLUMN {column} {spec}')
     if 'student_key' not in [r[1] for r in c.execute('PRAGMA table_info(pupil)')]:
@@ -132,12 +135,33 @@ def available_voices(x_key:str=Header()):
     teacher(x_key)
     return dict(names=voices(),neural=bool(os.getenv('BORODUB_WORKER')))
 
+class SceneOptions(BaseModel):
+    speech:str=Field(default='',max_length=240)
+    style:Literal['auto','focus','solar','cube']='auto'
+
+class Studio(BaseModel):
+    scenes:list[SceneOptions]=Field(min_length=1,max_length=10)
+
+@app.get('/api/{lid}/frame/{idx}')
+def frame(lid:str,idx:int,style:Literal['auto','focus','solar','cube']='auto',x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        item=one(c,'SELECT title,cards FROM lesson WHERE id=?',lid)
+    cards=json.loads(item['cards'])
+    if not 0<=idx<len(cards):raise HTTPException(404)
+    image=main_scene(item['title'],cards[idx]['line'],idx,len(cards),style)(.7,1)
+    buf=io.BytesIO()
+    image.thumbnail((960,540))
+    image.save(buf,'JPEG',quality=90)
+    return Response(buf.getvalue(),media_type='image/jpeg')
+
 @app.post('/api/preview')
-def preview(speed:int=100,speaker:str='',x_key:str=Header()):
+def preview(body:SceneOptions|None=None,speed:int=100,speaker:str='',x_key:str=Header()):
     teacher(x_key)
     voice_options(speaker,speed)
     with tempfile.TemporaryDirectory() as temp:
-        files=synthesize(Path(temp),['Сайн байна уу? Өнөөдөр бид усны эргэлтийн тухай хамтдаа судалъя.'],speaker,speed)
+        text=body.speech.strip() if body else ''
+        files=synthesize(Path(temp),[text or 'Сайн байна уу? Өнөөдөр бид усны эргэлтийн тухай хамтдаа судалъя.'],speaker,speed)
         if not files:raise HTTPException(409,'Хоолой тохируулаагүй байна.')
         return Response(files[0].read_bytes(),media_type='audio/wav')
 
@@ -227,6 +251,8 @@ def lesson(lid:str,x_key:str=Header()):
         d=one(c,'SELECT * FROM lesson WHERE id=?',lid)
         if not p:teacher(x_key,lid)
         d.pop('owner')
+        studio=d.pop('studio')
+        if not p:d['studio']=json.loads(studio) if studio else []
         if p:d.pop('speaker')
         raw=d.pop('cards')
         if not p:d['revision']=hashlib.sha256(raw.encode()).hexdigest()
@@ -383,34 +409,41 @@ def rotate(lid:str,name:Name,x_key:str=Header()):
         c.execute('UPDATE pupil SET student_key=?,parent_key=? WHERE student_key=?',(token,secrets.token_urlsafe(24),row[0]))
         c.commit()
 
-def replace_voice(lid,title,lines,speaker,speed):
+def replace_voice(lid,title,lines,speaker,speed,studio=None):
     try:
         with closing(db()) as c:
             current=one(c,'SELECT media FROM lesson WHERE id=?',lid)['media']
         slot='voice-b' if current=='voice-a' else 'voice-a'
         stage=ROOT/lid/slot
         if stage.exists():shutil.rmtree(stage)
-        render(stage,title,lines,speaker,speed)
+        render(stage,title,lines,speaker,speed,studio)
         if not all((stage/name).stat().st_size for name in ('lesson.mp4','lesson.srt','cues.json')):
             raise ValueError('Incomplete video')
         with closing(db()) as c:
-            c.execute("UPDATE lesson SET state='ready',media=?,speaker=?,speed=?,voice_failed=0 WHERE id=?",(slot,speaker,speed,lid))
+            c.execute("UPDATE lesson SET state='ready',media=?,speaker=?,speed=?,studio=?,voice_failed=0 WHERE id=?",(slot,speaker,speed,json.dumps(studio) if studio else None,lid))
     except Exception:
         logging.exception('Voice replacement failed for %s',lid)
         with closing(db()) as c:
             c.execute("UPDATE lesson SET state='ready',voice_failed=1 WHERE id=?",(lid,))
 
 @app.post('/api/{lid}/voice')
-def revoice(lid:str,x_key:str=Header(),speaker:str='',speed:int=100):
+def revoice(lid:str,body:Studio|None=None,x_key:str=Header(),speaker:str='',speed:int=100):
     teacher(x_key,lid)
-    if not (os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')):
+    if not (os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')) and (not body or any(s.speech.strip() for s in body.scenes)):
         raise HTTPException(409,'Хоолой тохируулаагүй байна.')
     voice_options(speaker,speed)
     with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        item=one(c,'SELECT title,cards,studio FROM lesson WHERE id=?',lid)
+        lines=[card['line'] for card in json.loads(item['cards'])]
+        studio=json.loads(item['studio']) if item['studio'] else None
+        if body:
+            if len(body.scenes)!=len(lines):raise HTTPException(422)
+            studio=[dict(style=s.style,speech=s.speech.strip()) for s in body.scenes]
         if not c.execute("UPDATE lesson SET state='revoicing' WHERE id=? AND state='ready'",(lid,)).rowcount:
             raise HTTPException(409,'Видео бэлэн болоогүй байна.')
-        item=one(c,'SELECT title,cards FROM lesson WHERE id=?',lid)
-    worker.submit(replace_voice,lid,item['title'],[card['line'] for card in json.loads(item['cards'])],speaker or None,speed)
+        c.commit()
+    worker.submit(replace_voice,lid,item['title'],lines,speaker or None,speed,studio)
 
 @app.post('/api/{lid}/retry')
 def retry(lid:str,x_key:str=Header()):

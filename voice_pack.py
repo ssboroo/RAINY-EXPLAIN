@@ -13,6 +13,10 @@ def prepare(source,dest):
     for obj in (cfg,cfg['model_args']):
         obj['speakers_file']=str(dest/'speakers.pth')
         obj['d_vector_file']=None
+        # Reduce random duration drift when a lesson is regenerated.
+        for name,limit in [('inference_noise_scale_dp',0.45),('inference_noise_scale',0.55)]:
+            if isinstance(obj.get(name),(int,float)):
+                obj[name]=min(obj[name],limit)
     (dest/'config.json').write_text(json.dumps(cfg,ensure_ascii=False))
     return str(dest)
 

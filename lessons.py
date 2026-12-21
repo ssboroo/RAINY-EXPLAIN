@@ -3,7 +3,7 @@ import json, os, random, re, subprocess
 import httpx
 from fastapi import HTTPException
 
-MODES = ["Математикийн адал явдал", "Зөв бичих тэмцээн", "Түүхийн стратеги", "Англи үг", "ЭЕШ бэлтгэл"]
+MODES = ["Математикийн адал явдал", "Зөв бичих тэмцээн", "Түүхийн стратеги", "Англи үг", "ЭЕШ бэлтгэл", "Байгалийн ухаан"]
 
 from scan import read_pdf as extract
 from subjects import math_cards,vocabulary

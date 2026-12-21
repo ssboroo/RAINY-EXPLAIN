@@ -1,7 +1,8 @@
 from pathlib import Path
 from scenes import main_scene
 from narration import synthesize
-import json, subprocess as sp, tempfile, math, io
+import json, subprocess as sp, tempfile, math
+from PIL import Image
 
 def stamp(t):
     ms=round(t*1000)
@@ -10,11 +11,13 @@ def stamp(t):
 def run(*args):
     return sp.check_output(args,timeout=900)
 
-def render(folder,title,lines,speaker=None,speed=100):
+def render(folder,title,lines,speaker=None,speed=100,studio=None):
     folder.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path=Path(tmp)
-        files=synthesize(path,lines,speaker,speed)
+        studio=studio or [{} for _ in lines]
+        files=synthesize(path,[s.get('speech') or line for s,line in zip(studio,lines)],speaker,speed)
+        previous=None
         fps=24
         subtitles=[]
         parts=[]
@@ -30,15 +33,17 @@ def render(folder,title,lines,speaker=None,speed=100):
             cues.append(round(elapsed,3))
             output=path/f'{i}.mp4'
             args=['-i',wav,'-af','apad','-c:a','aac','-b:a','160k'] if files else []
-            with sp.Popen(['ffmpeg','-loglevel','error','-f','image2pipe','-framerate',str(fps),'-vcodec','mjpeg','-i','-',*args,
-                '-t',str(frames/fps),'-c:v','libx264','-threads','3','-preset','veryfast','-pix_fmt','yuv420p',output],stdin=sp.PIPE) as proc:
-                scene=main_scene(title,line,i,len(lines))
+            with sp.Popen(['ffmpeg','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','1920x1080','-framerate',str(fps),'-i','-',*args,
+                '-t',str(frames/fps),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',output],stdin=sp.PIPE) as proc:
+                scene=main_scene(title,line,i,len(lines),studio[i].get('style','auto'))
                 timeline=json.loads(run('node','static/scene.mjs',str(frames)))
                 for f,(enter,*_) in enumerate(timeline):
                     img=scene(f/frames,enter)
-                    buf=io.BytesIO()
-                    img.save(buf,format='JPEG',quality=91)
-                    proc.stdin.write(buf.getvalue())
+                    if previous is not None and f<8:
+                        u=(f+1)/8
+                        img=Image.blend(previous,img,u*u*(3-2*u))
+                    proc.stdin.write(img.tobytes())
+                previous=img
                 proc.stdin.close()
                 if proc.wait(timeout=120): raise RuntimeError('encode')
             parts.append(f"file '{i}.mp4'")

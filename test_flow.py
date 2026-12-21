@@ -12,6 +12,33 @@ def auth(token): return {'X-Key':token}
 admin=auth(server.KEY)
 
 class Flow(unittest.TestCase):
+    def test_studio(self):
+        with patch.object(server.worker,'submit') as submit, patch.dict(os.environ,ESPEAK_BIN='test'):
+            path='/api/'+client.post('/api?title=Lesson&mode=0',content='1+1, 2+2, 3+3',headers=admin).json()
+            lid=path.split('/')[-1]
+            with server.closing(server.db()) as c:
+                c.execute("UPDATE lesson SET state='ready' WHERE id=?",(lid,))
+            client.post(path+'/invite',headers=admin,json=dict(alias='Test'))
+            student=auth(client.get(path,headers=admin).json()['people'][0]['token'])
+            self.assertEqual(client.get(path+'/frame/0',headers=student).status_code,403)
+            self.assertEqual(client.get(path+'/frame/7',headers=admin).status_code,404)
+            for style in ['focus','solar','auto','cube']:
+                frame=client.get(path+'/frame/1?style='+style,headers=admin)
+                self.assertEqual(frame.content[:2],b'\xff\xd8')
+            config=[dict(style='solar',speech='Нарны аймаг.'),{},{}]
+            for items in [config[:2],[dict(style='unknown'),{},{}]]:
+                self.assertEqual(client.post(path+'/voice',headers=admin,json=dict(scenes=items)).status_code,422)
+            self.assertEqual(client.post(path+'/voice',headers=admin,json=dict(scenes=config)).status_code,200)
+            fn,*args=submit.call_args.args
+            def sample(folder,*params):
+                folder.mkdir(parents=True)
+                self.assertEqual(params[-1][0],config[0])
+                for name in ('lesson.srt','lesson.mp4','cues.json'):
+                    (folder/name).write_bytes(b'[1,2,3]')
+            with patch.object(server,'render',sample):fn(*args)
+            self.assertEqual(client.get(path,headers=admin).json()['studio'][0],config[0])
+            self.assertNotIn('studio',client.get(path,headers=student).json())
+
     def test_topic_retries_multiple_sentences(self):
         import json
         from demo import WATER

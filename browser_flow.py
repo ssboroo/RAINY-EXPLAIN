@@ -70,6 +70,12 @@ def check():
         }""")
         assert header[0]>10000 and header[1]=='ftyp',header
         teacher.on('dialog',lambda dialog:dialog.accept())
+        teacher.click('#changeVoice')
+        teacher.wait_for_selector('#still')
+        teacher.click('#steps button:nth-child(2)')
+        teacher.select_option('#style','focus')
+        teacher.wait_for_selector('#still')
+        teacher.click('#return')
         teacher.click('#delete')
         teacher.wait_for_selector('#title')
         assert not errors,errors

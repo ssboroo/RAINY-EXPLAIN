@@ -23,6 +23,10 @@ def number(n,attr=False):
             return number(a,True)+' '+(joined if b or attr else plain)+(' '+number(b,attr) if b else '')
 
 def spoken(text):
+    text=re.sub(r'(?<!\w)НҮБ(?!\w)','Нэгдсэн Үндэстний Байгууллага',text)
+    text=re.sub(r'(?<!\w)УБ(?!\w)','Улаанбаатар',text)
+    text=re.sub(r'(?<=\d)\s*м²',' квадрат метр',text)
+    text=re.sub(r'(?<=\d)\s*м³',' шоо метр',text)
     text=text.replace('MP4','эм пи дөрөв').replace('°С','°C')
     text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*км/ц(?:аг)?(?!\w)',r'цагт \1 километр',text)
     text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*м/с(?!\w)',r'секундэд \1 метр',text)
@@ -50,7 +54,7 @@ def spoken(text):
         raw=m[0]
         if len(raw)>12 or (len(raw)>1 and raw.startswith('0')):
             return ' '.join(DIGITS[int(x)] for x in raw)
-        units=r'\s*(?:он|жил|сар|өдөр|хүн|хэм|километр|метр|минут|цаг|секунд|төгрөг|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
+        units=r'\s*(?:он|жил|сар|өдөр|хүн|хэм|километр|метр|квадрат|шоо|минут|цаг|секунд|төгрөг|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
         return number(int(raw),bool(re.match(units,text[m.end():])))
     text=re.sub(r'(?<!\w)([0-9]{1,12})\.([0-9]+)',lambda m:number(int(m[1]))+' бүхэл '+ ' '.join(DIGITS[int(x)] for x in m[2]),text)
     text=re.sub('[0-9]+',convert,text)
@@ -80,12 +84,38 @@ def check_audio(file):
         if max(array('h',wav.readframes(frames)),default=0)<300:
             raise ValueError('Silent speech')
 
+def phrases_for(line):
+    # Keep short clauses together. Long sentences break at punctuation or a word boundary.
+    text=spoken(line)
+    parts=[]
+    while len(text)>115:
+        end=max(text.rfind(c,42,112) for c in (',',';','.',':','?','!'))
+        cut=end+1 if end>=0 else text.rfind(' ',40,110)
+        if cut<=0:cut=110
+        parts.append(text[:cut].strip())
+        text=text[cut:].strip()
+    return parts+[text] if text else parts
+
+def master(raws,dest,speed):
+    args=['ffmpeg','-nostdin','-loglevel','error','-y']
+    filters=[]
+    for j,raw in enumerate(raws):
+        args.extend(['-i',raw])
+        gap=',apad=pad_dur=0.19' if j<len(raws)-1 else ''
+        filters.append(f'[{j}:a]aresample=48000,aformat=channel_layouts=mono,asetpts=PTS-STARTPTS{gap}[v{j}]')
+    join=''.join(f'[v{j}]' for j in range(len(raws)))
+    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=65,lowpass=f=10000,adeclick,atempo={speed/100},acompressor=threshold=0.14:ratio=2:attack=10:release=120,loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,afade=t=in:d=0.012,adelay=210:all=1[out]')
+    sp.run([*args,'-filter_complex',';'.join(filters),'-map','[out]','-c:a','pcm_s16le',dest],check=True,timeout=90)
+    check_audio(dest)
+
 def synthesize(folder,lines,speaker=None,speed=100):
     engine=os.getenv('VOICE_ENGINE','oron')
     worker=os.getenv('BORODUB_WORKER')
     fallback=os.getenv('ESPEAK_BIN')
     if not worker and not fallback:return []
-    phrases=[spoken(s) for s in lines]
+    groups=[phrases_for(line) for line in lines]
+    phrases=[part for group in groups for part in group]
+    if any(not group for group in groups):raise ValueError('Empty speech')
     if worker:
         runtime=os.getenv('BORODUB_PYTHON','python')
         model=os.environ['VOICE_MODEL']
@@ -99,15 +129,18 @@ def synthesize(folder,lines,speaker=None,speed=100):
         script.write_text(json.dumps([dict(id=i,text=s) for i,s in enumerate(phrases)]))
         sp.run([runtime,worker,'synthesize-batch',engine,script,folder,model,'--speaker',speaker or 'female'],
                check=True,timeout=900,stdout=sp.DEVNULL)
-    files=[]
+    sources=[]
     for i,phrase in enumerate(phrases):
         raw=folder/f'line_{i:05d}.wav'
         if not worker:
             sp.run([fallback,'-v','mn','-s','142','-p','44','-g','3','-w',raw,'--stdin'],
                    input=phrase.encode(),check=True,timeout=30)
+        sources.append(raw)
+    files=[]
+    offset=0
+    for i,group in enumerate(groups):
         mastered=folder/f'voice{i}.wav'
-        filters=f'highpass=f=65,lowpass=f=10000,adeclick,atempo={speed/100},acompressor=threshold=0.14:ratio=2:attack=10:release=120,loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,adelay=240:all=1'
-        sp.run(['ffmpeg','-loglevel','error','-y','-i',raw,'-af',filters,'-ac','1',mastered],check=True,timeout=60)
-        check_audio(mastered)
+        master(sources[offset:offset+len(group)],mastered,speed)
+        offset+=len(group)
         files.append(mastered)
     return files
