@@ -41,8 +41,23 @@ def synthesize(line,speaker,out):
             ids=encode(phrase,meta)
             inputs={'input':np.array([ids],np.int64),'input_lengths':np.array([len(ids)],np.int64),
                     'scales':np.array([.48,1,.34],np.float32),'sid':np.array([meta['speakers'][speaker]],np.int64)}
-            y=session.run(None,inputs)[0].reshape(-1)
-            if len(y)<1000 or not np.isfinite(y).all() or abs(y).max()<.002:raise ValueError('Өөр хоолой сонгож дахин оролдоно уу.')
+            # Compare two independent duration/prosody samples for the same speaker.
+            candidates=[]
+            for scales in ((.48,1,.34),(.54,.96,.48)):
+                inputs['scales']=np.array(scales,np.float32)
+                y=session.run(None,inputs)[0].reshape(-1)
+                if not 1000<len(y)<rate*70 or not np.isfinite(y).all() or abs(y).max()<.002:continue
+                block=round(rate*.02)
+                peaks=np.max(np.abs(y[:len(y)//block*block].reshape(-1,block)),axis=1)
+                nonzero=np.flatnonzero(peaks>max(.002,peaks.max()*.012))
+                if len(nonzero)<5:continue
+                y=y[max(0,nonzero[0]-4)*block:(nonzero[-1]+8)*block].copy()
+                longest=max(0,np.diff(nonzero).max()-1)*.02
+                pace=sum(c.isalnum() for c in phrase)*rate/len(y)
+                penalty=abs(np.log(max(.01,pace)/11.5))+max(0,longest-.45)*1.45
+                candidates.append((penalty,y))
+            if not candidates:raise ValueError('Өөр хоолой сонгож дахин оролдоно уу.')
+            y=min(candidates,key=lambda item:item[0])[1]
             if i:w.writeframes(bytes(2*int(rate*.18)))
             ramp=np.linspace(0,1,int(rate*.008))
             y[:len(ramp)]*=ramp

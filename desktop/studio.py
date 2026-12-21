@@ -20,7 +20,8 @@ INK='#e7f1ff'
 MUTED='#a5b8d4'
 BG='#0b0f18'
 PANEL='#171e2e'
-ACCENT='#70edc7'
+ACCENT='#62efd1'
+FADES={'Шууд':0,'0.2 сек':6,'0.4 сек':12,'0.8 сек':24}
 
 class Studio:
     def __init__(self,root):
@@ -39,7 +40,7 @@ class Studio:
         self.music=''
         self.position=tk.DoubleVar(value=62)
         self.volume=tk.IntVar(value=14)
-        self.timeline_key=None
+        self.timeline_key=None;self.overrides={};self.thumbs={}
         self.playing=False
         root.minsize(960,640)
         root.option_add('*Font','{Segoe UI} 10')
@@ -58,18 +59,18 @@ class Studio:
             return tk.Label(parent,text=text,bg=parent['bg'],fg=color,font=('Segoe UI',size,'bold'),anchor='w')
         def btn(parent,text,cmd,accent=False,side='left'):
             b=tk.Button(parent,text=text,command=cmd,bg=ACCENT if accent else '#233853',fg=BG if accent else INK,
-                       activebackground='#a2f7e6',activeforeground=BG,relief='flat',bd=0,padx=10,pady=6,cursor='hand2')
+                       activebackground='#a2f7e6',activeforeground=BG,relief='flat',bd=0,padx=8,pady=4,cursor='hand2')
             b.pack(side=side,padx=3)
             self.buttons.append(b)
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY    /    STUDIO   2.0',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY    /    STUDIO   2.1',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
         bottom=frame(root)
-        bottom.pack(side='bottom',fill='x',padx=20,pady=15)
+        bottom.pack(side='bottom',fill='x',padx=20,pady=7)
         self.cancel=btn(bottom,'Цуцлах',self.stop.set,side='right')
         self.buttons.remove(self.cancel)
         self.cancel.configure(state='disabled')
@@ -80,7 +81,7 @@ class Studio:
         self.status.pack(fill='x')
         self.bar=ttk.Progressbar(bottom)
         self.bar.pack(fill='x',pady=4)
-        self.strip=tk.Canvas(root,height=56,bg=BG,highlightthickness=0)
+        self.strip=tk.Canvas(root,height=66,bg=BG,cursor='hand2',highlightthickness=0)
         self.strip.pack(side='bottom',fill='x',padx=25,pady=(8,0))
         self.strip.bind('<Configure>',lambda e:self.timeline())
         self.strip.bind('<MouseWheel>',lambda e:self.strip.xview_scroll(-1 if e.delta>0 else 1,'units'))
@@ -92,7 +93,7 @@ class Studio:
         left,right=frame(body,PANEL),frame(body,PANEL)
         for i,p in enumerate([left,right]):p.grid(row=0,column=i,sticky='nsew',padx=5,ipadx=5)
         def heading(p,text):
-            label(p,text,INK,11).pack(fill='x',padx=16,pady=(12,5))
+            label(p,text,INK,11).pack(fill='x',padx=16,pady=(7,4))
         heading(left,'01    ТӨСӨЛ')
         self.title=tk.Entry(left,bg=BG,fg=INK,insertbackground=INK,relief='flat',font=('Segoe UI',13))
         self.title.pack(fill='x',padx=16,ipady=8)
@@ -108,7 +109,7 @@ class Studio:
         self.speed=ttk.Combobox(row,values=[f'{i}%' for i in range(75,131,5)],state='readonly',width=7)
         self.speed.set('100%');self.speed.pack(side='right',padx=5)
         self.info=label(left,'')
-        self.info.pack(fill='x',padx=16,pady=(7,13))
+        self.info.pack(fill='x',padx=16,pady=(4,5))
         row=frame(left,PANEL);row.pack(fill='x',padx=13,pady=(0,12))
         self.musicbtn=btn(row,'+ Хөгжим',self.pick_music)
         btn(row,'×',self.clear_music)
@@ -135,11 +136,22 @@ class Studio:
         self.count=label(row,'',INK);self.count.pack(side='left',padx=10)
         btn(row,'›',lambda:self.step(1))
         btn(row,'Сонсох',lambda:self.run(True),side='right')
-        row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=12)
+        row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=6)
         btn(row,'+ Зураг',self.pick_image)
         btn(row,'+ Бичлэг',self.attach)
         btn(row,'Салгах',self.detach)
         self.file=label(row,'');self.file.pack(side='left',padx=5)
+        row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=(0,9))
+        label(row,'Энэ хэсэг').pack(side='left')
+        self.local=ttk.Combobox(row,values=['Нийтлэг',*STYLES],state='readonly',width=13)
+        self.local.pack(side='left',fill='x',expand=True,padx=6)
+        self.local.bind('<<ComboboxSelected>>',self.set_style)
+        label(row,'Шилжилт').pack(side='left')
+        self.fade=ttk.Combobox(row,values=list(FADES),state='readonly',width=8)
+        self.fade.current(2);self.fade.pack(side='left',padx=4)
+        row=frame(left,PANEL);row.pack(before=self.text,fill='x',padx=12,pady=(0,4))
+        for name,op in [('↑',-1),('↓',1),('Хувилах','copy'),('Устгах','delete')]:
+            btn(row,name,lambda action=op:self.edit_scene(action))
         self.index=0
         for obj,event in [(self.text,'<KeyRelease>'),(self.text,'<ButtonRelease-1>'),(self.title,'<KeyRelease>'),
                           (self.format,'<<ComboboxSelected>>'),(self.style,'<<ComboboxSelected>>'),(self.voice,'<<ComboboxSelected>>'),(self.preview,'<Configure>')]:
@@ -150,6 +162,34 @@ class Studio:
         root.bind('<Control-o>',lambda event:None if self.busy else self.load())
         self.schedule()
         root.after(100,self.poll)
+
+    def set_style(self,event=None):
+        if self.local.current()==0:self.overrides.pop(self.index,None)
+        else:self.overrides[self.index]=STYLES[self.local.get()]
+        self.refresh()
+
+    def edit_scene(self,action):
+        lines=[l for l in self.text.get('1.0','end').splitlines() if l.strip()]
+        i=self.index
+        if self.busy or i>=len(lines):return
+        order=list(range(len(lines)))
+        if action=='copy':
+            if len(lines)>=60:return
+            order.insert(i+1,i);i+=1
+        elif action=='delete':
+            if not msg.askyesno('Устгах',f'{i+1}-р хэсгийг устгах уу?'):return
+            order.pop(i);i=max(0,min(i,len(order)-1))
+        else:
+            j=i+action
+            if not 0<=j<len(order):return
+            order[i],order[j]=order[j],order[i];i=j
+        for field in ('records','pictures','overrides'):
+            data=getattr(self,field)
+            setattr(self,field,{k:data[n] for k,n in enumerate(order) if n in data})
+        self.text.delete('1.0','end')
+        self.text.insert('1.0',chr(10).join(lines[n] for n in order))
+        self.text.edit_reset()
+        self.jump(i)
 
     def pick_image(self):
         name=fd.askopenfilename(filetypes=[('Зураг','*.jpg *.jpeg *.png *.webp')])
@@ -197,23 +237,36 @@ class Studio:
     def timeline(self):
         lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
         width=max(1,self.strip.winfo_width())
-        key=(lines,self.index,width,tuple(self.pictures),tuple(self.records))
+        title_text=self.title.get()
+        key=(lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
+
         if key==self.timeline_key:return
         self.timeline_key=key
         self.strip.delete('all')
-        step=max(185,width//max(1,len(lines)))
+        step=max(232,min(340,width//max(1,len(lines))))
         for i,line in enumerate(lines):
             x=i*step
             tag='clip'+str(i)
             color=ACCENT if i==self.index else MUTED
-            self.strip.create_rectangle(x+1,2,x+step-7,54,fill='#173b3a' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
+            self.strip.create_rectangle(x+1,2,x+step-7,63,fill='#203d48' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
+            if abs(i-self.index)<=4:
+                mode=self.overrides.get(i,STYLES[self.style.get()])
+                ident=(title_text,line,len(lines),mode,self.pictures.get(i),self.format.get())
+                try:
+                    if self.thumbs.get(i,(None,))[0]!=ident:
+                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i))(.55,1)
+                        image.thumbnail((78,52))
+                        self.thumbs[i]=(ident,ImageTk.PhotoImage(image))
+                    self.strip.create_image(x+46,32,image=self.thumbs[i][1],tags=tag)
+                except (OSError,ValueError,IndexError):pass
+            else:self.strip.create_text(x+46,32,text='▶',fill=MUTED,tags=tag)
             title=f'{i+1:02d}   '+('Зураг' if i in self.pictures else 'Дүрслэл')+('  •  WAV' if i in self.records else '')
-            self.strip.create_text(x+12,16,text=title,fill=color,font=('Segoe UI',9,'bold'),anchor='w',tags=tag)
-            limit=max(8,(step-32)//10)
-            self.strip.create_text(x+12,36,text=line[:limit]+('…' if len(line)>limit else ''),fill=INK,anchor='w',tags=tag)
+            self.strip.create_text(x+94,19,text=title,fill=color,font=('Segoe UI',9,'bold'),anchor='w',tags=tag)
+            limit=max(8,(step-104)//10)
+            self.strip.create_text(x+94,43,text=line[:limit]+('…' if len(line)>limit else ''),fill=INK,anchor='w',tags=tag)
             self.strip.tag_bind(tag,'<Button-1>',lambda e,j=i:self.jump(j))
         length=max(1,len(lines)*step)
-        self.strip.configure(scrollregion=(0,0,length,56))
+        self.strip.configure(scrollregion=(0,0,length,66))
         self.strip.xview_moveto(max(0,(self.index*step-width*.42)/length))
 
     def schedule(self,event=None):
@@ -236,6 +289,8 @@ class Studio:
         try:
             title,lines,style,*_=self.values()
             i=self.index=min(max(0,self.index),len(lines)-1)
+            style=self.overrides.get(i,style)
+            self.local.set(next((k for k,v in STYLES.items() if v==self.overrides.get(i)),'Нийтлэг'))
             self.timeline()
             self.count.config(text=f'{i+1} / {len(lines)}')
             self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
@@ -258,7 +313,9 @@ class Studio:
             self.records[self.index]=name
             self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12):
+        self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
+        self.fade.set(next(k for k,v in FADES.items() if v==transition))
         self.title.delete(0,'end');self.title.insert(0,title)
         self.text.delete('1.0','end');self.text.insert('1.0',text);self.text.edit_reset()
         self.records=records or {}
@@ -272,7 +329,7 @@ class Studio:
     def snapshot(self):
         data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=self.voice.current(),
                   speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
-                  pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get())
+                  pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
         return json.dumps(data,ensure_ascii=False)
 
     def leave(self):
@@ -312,6 +369,8 @@ class Studio:
             def local(v):return isinstance(v,str) and len(v)>3 and v[1:3] in (':/',':'+chr(92)) and v[0].isalpha()
             data['pictures']={int(i):v for i,v in data.get('pictures',{}).items() if local(v)}
             if not local(data.get('music')):data['music']=''
+            data['overrides']={int(k):v for k,v in data.get('overrides',{}).items() if v in STYLES.values() and 0<=int(k)<60}
+            if data.get('transition',12) not in FADES.values():raise ValueError()
             self.replace(**data)
         except Exception:msg.showerror('Нээх','Төслийн файл эсвэл UTF-8 текст сонгоно уу.')
 
@@ -322,7 +381,7 @@ class Studio:
     def state(self,busy):
         self.busy=busy
         for b in self.buttons+[self.text,self.title]:b.config(state='disabled' if busy else 'normal')
-        for box in (self.voice,self.style,self.speed,self.format):box.config(state='disabled' if busy else 'readonly')
+        for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade):box.config(state='disabled' if busy else 'readonly')
         self.cancel.config(state='normal' if busy else 'disabled')
 
     def run(self,listen,wavonly=False):
@@ -351,7 +410,7 @@ class Studio:
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Монгол дуу үүсгэж байна…')
-        params=dict(size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
@@ -389,7 +448,11 @@ if __name__=='__main__':
         try:
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
-            assert DEFAULT_VOICE==4 and len(VOICES)==82
+            assert DEFAULT_VOICE==70 and len(VOICES)==82
+            app.local.set('Дэлхий ба Сар');app.set_style()
+            app.edit_scene('copy');app.edit_scene(1)
+            assert app.overrides=={0:'earth',2:'earth'}
+            app.replace('Усны эргэлт',chr(10).join(WATER))
             app.jump(1)
             app.format.current(1);app.refresh()
             assert app.img.height()>app.img.width()

@@ -1,4 +1,5 @@
 """Compose each frame at its delivery resolution."""
+from illustrations import illustrate
 from math import cos,pi,sin
 from PIL import Image,ImageOps,ImageDraw
 from scenes import main_scene,font,gradient,label,landscape,hydrology
@@ -34,7 +35,11 @@ def compose(title,lines,i,style,size,picture=None):
             photo=ImageOps.exif_transpose(src).convert('RGB')
         photo.thumbnail((3400,3400),Image.Resampling.LANCZOS)
     else:
-        art=main_scene(title,line,i,len(lines),style)
+        visual=style
+        if visual=='auto':
+            if 'атомын бүтэц' in line.casefold():visual='atoms'
+            elif 'дэлхий ба сар' in title.casefold():visual='earth'
+        art=illustrate(visual,title,line,i,len(lines)) if visual in ('atoms','earth') else main_scene(title,line,i,len(lines),style)
     if not narrow and not picture:return art
     base=gradient((12,28,55),(20,71,86)).resize(size)
     pad=int(w*.056)
