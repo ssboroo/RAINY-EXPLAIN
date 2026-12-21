@@ -122,3 +122,11 @@ class Flow(unittest.TestCase):
         self.assertEqual(client.get(b,headers=parent).status_code,404)
         new=client.get(a,headers=admin).json()['people'][0]
         self.assertEqual(client.get(b,headers=auth(new['parent'])).json()['marks']['test'],3)
+
+    def test_draft_review(self):
+        response=client.post('/api/draft',params={'title':'Усны эргэлт','mode':4},headers=admin)
+        self.assertEqual(len(response.json()['lines']),4)
+        self.assertEqual(response.json()['source'],'library')
+        with patch('server.generate',return_value=[{'line':'Нэг санаа дахин давтагдаж байна.'}]*3):
+            self.assertTrue(client.post('/api/draft?mode=1&title=Other',headers=admin).json()['warning'])
+        self.assertEqual(client.post('/api?mode=1&title=Test&topic=true',headers=admin).status_code,422)

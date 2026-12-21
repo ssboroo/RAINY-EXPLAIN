@@ -16,3 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
         with wave.open(str(file)) as wav:
             assert wav.getframerate()==48000 and wav.getnframes()>24000
             print('Verified duration',wav.getnframes()/48000)
+    if os.getenv('RENDER_SAMPLE')=='1':
+        from movie import render
+        from demo import WATER
+        render(Path('data/neural-demo'),'Усны эргэлт',WATER)

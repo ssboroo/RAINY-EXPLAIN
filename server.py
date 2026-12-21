@@ -114,6 +114,22 @@ def film(lid,title,cards):
     finally:
         with closing(db()) as c: c.execute('UPDATE lesson SET state=? WHERE id=?',(state,lid))
 
+@app.post('/api/draft')
+def draft(title:str,mode:int,x_key:str=Header()):
+    owner=teacher(x_key)
+    if billing.enabled() and owner!='root':
+        with closing(db()) as c:
+            if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
+    if not title.strip() or len(title)>70 or not 0<=mode<len(MODES):raise HTTPException(422)
+    if title.strip().casefold()=='усны эргэлт':
+        from demo import WATER
+        return dict(lines=WATER,source='library',warning=False)
+    cards=generate(title,mode,topic=True)
+    lines=[c['line'] for c in cards]
+    sets=[set(s.lower().split()) for s in lines]
+    repeated=any(len(a&b)/max(1,len(a|b))>.45 for i,a in enumerate(sets) for b in sets[i+1:])
+    return dict(lines=lines,source='model',warning=repeated or any('...' in s for s in lines))
+
 @app.post('/api')
 async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False):
     owner=teacher(x_key)
@@ -121,6 +137,7 @@ async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:boo
         with closing(db()) as c:
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
     if not 0<=mode<len(MODES) or not 1<=len(title.strip())<=70: raise HTTPException(422,'Гарчиг эсвэл төрөл буруу.')
+    if topic:raise HTTPException(422,'Нооргоо эхлээд шалгаж батална уу.')
     raw=bytearray()
     async for part in request.stream():
         if len(raw)+len(part)>10_000_000: raise HTTPException(413,'10 МБ хүртэл файл сонгоно уу.')

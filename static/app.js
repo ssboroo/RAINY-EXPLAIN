@@ -39,17 +39,37 @@ async function home(){
  <form><input required maxlength="70" placeholder="Хичээлийн нэр" id="title">
  <select id="mode">${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select>
  <label>PDF • 10 МБ хүртэл, эхний 40 хуудас • скан 12 хүртэл<input type="file" accept=".pdf"></label>
- <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Зөвхөн гарчгаар хичээл үүсгэх</label>':''}<button>Хичээл үүсгэх →</button></form></section>
+ <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button></form></section>
  <h2>Миний хичээлүүд</h2>${user.lessons.map(l=>'<button data-id="'+l.id+'">'+esc(l.title)+'</button>').join('')||'Хичээл алга.'}`)
  management()
+ const topic=$('#topic')
+ if(topic)topic.onchange=()=>{
+   $('form button').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
+   $('[type=file]').disabled=topic.checked
+   $('textarea').disabled=topic.checked
+ }
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
  $('form').onsubmit=async e=>{
    e.preventDefault()
    const f=$('[type=file]').files[0],b=$('form button')
    b.disabled=true;b.textContent='Бэлтгэж байна…'
    try{
-     await openLesson(await api('?'+new URLSearchParams({title:$('#title').value,mode:$('#mode').value,topic:!!$('#topic')?.checked}),f||$('textarea').value,f?'application/pdf':'text/plain'))
-   }finally{b.disabled=false;b.textContent='Хичээл үүсгэх →'}
+     const query=new URLSearchParams({title:$('#title').value,mode:$('#mode').value})
+     if(topic?.checked){
+       if((f||$('textarea').value.trim())&&!confirm('Одоогийн эхийг шинэ нооргоор солих уу?'))return
+       const result=await api('/draft?'+query,'{}')
+       topic.checked=false
+       topic.onchange()
+       $('[type=file]').value=''
+       $('textarea').value=result.lines.join('\n')
+       $('textarea').rows=10
+       $('textarea').focus()
+       notice.textContent=(result.source==='library'?'Бэлтгэсэн хичээл. ':'AI ноорог. ')+(result.warning?'Давхардсан эсвэл дутуу өгүүлбэр байж болзошгүй. ':'')+'Баримт, найруулгыг засаж шалгаад хичээлээ үүсгэнэ үү.'
+       b.dataset.review='true'
+       return
+     }
+     await openLesson(await api('?'+query,f||$('textarea').value,f?'application/pdf':'text/plain'))
+   }finally{b.disabled=false;b.textContent=topic?.checked?'Ноорог гаргах':b.dataset.review?'Эхийг баталж хичээл үүсгэх':'Хичээл үүсгэх →'}
  }
 }
 async function openLesson(id){

@@ -76,8 +76,16 @@ jobs:
           HF_HUB_DISABLE_XET: '1'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg libsndfile1 espeak-ng
+          sudo apt-get install -y ffmpeg libsndfile1 espeak-ng fonts-dejavu-core
           pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install 'setuptools<81' 'numpy==1.26.4' 'TTS==0.22.0' 'transformers==4.41.2' 'huggingface-hub<1' 'pandas<3'
           python -c "from TTS.utils.synthesizer import Synthesizer"
-          python neural_check.py
+          RENDER_SAMPLE=1 python neural_check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-BoroDUB-Mongolian-Demo
+          path: |
+            data/neural-demo/lesson.mp4
+            data/neural-demo/lesson.srt
+          retention-days: 7
+          if-no-files-found: error
