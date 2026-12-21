@@ -9,6 +9,8 @@ on:
       - 'scenes.py'
       - 'shapes.py'
       - 'narration.py'
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/studio.yml','scenes.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -81,18 +83,35 @@ jobs:
           path: dist/voice
           run-id: ${{ needs.pack.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
-      - name: Open packaged editor and render MP4 with Mongolian audio
+      - name: Compile and install Rainy Video Studio
+        run: |
+          $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (!$iscc) {$iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"}
+          if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
+          & $iscc desktop/installer.iss
+          if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
+          $result=Start-Process .\release\Rainy-Video-Studio-2.1-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($result.ExitCode) {throw 'Installation failed'}
+          Get-FileHash release/*.exe
+      - name: Open installed editor and render MP4 with Mongolian audio
         run: |
           Remove-Item sample.mp4,sample.srt
-          $app=Start-Process -FilePath .\dist\RAINY-Video-Studio.exe -ArgumentList '--self-test' -Wait -PassThru
+          $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
           if (Test-Path failure.txt) { Get-Content failure.txt }
           if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
-          Copy-Item sample.mp4,sample.srt,sample.wav dist/
-          if (Test-Path studio-screen.png) { Copy-Item studio-screen.png dist/ }
+          mkdir samples
+          Copy-Item sample.mp4,sample.srt,sample.wav samples/
+          if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
           name: RAINY-Video-Studio-Win64
-          path: dist/
+          path: release/*.exe
           retention-days: 30
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Studio-Preview
+          path: samples/
+          retention-days: 14
