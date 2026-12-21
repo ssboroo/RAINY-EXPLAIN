@@ -46,3 +46,24 @@ jobs:
           python -c "import engine;engine.render('sample.mp4','Усны эргэлт',['Ус ууршина.','Бороо орно.'],'auto',0,100,{})"
           if ($LASTEXITCODE) { exit 1 }
           Get-Item sample.*
+      - name: Package Windows x64
+        run: |
+          python desktop/icon.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-data certifi desktop/studio.py
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item desktop/README.txt dist/
+          Copy-Item speech-src/COPYING dist/GPL-3.txt
+      - name: Open packaged editor and render MP4 with Mongolian audio
+        run: |
+          Remove-Item sample.mp4,sample.srt
+          $app=Start-Process -FilePath .\dist\RAINY-Video-Studio.exe -ArgumentList '--self-test' -Wait -PassThru
+          if (Test-Path failure.txt) { Get-Content failure.txt }
+          if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
+          Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
+          Copy-Item sample.mp4,sample.srt dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAINY-Video-Studio-Win64
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
