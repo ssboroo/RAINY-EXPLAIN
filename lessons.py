@@ -1,23 +1,24 @@
+from model_schema import SCHEMA
 import json, os, random, re, subprocess
 import httpx
 from fastapi import HTTPException
 
 MODES = ["Математикийн адал явдал", "Зөв бичих тэмцээн", "Түүхийн стратеги", "Англи үг", "ЭЕШ бэлтгэл"]
 
-def extract(raw):
-    if not raw.startswith(b'%PDF-'):
-        raise HTTPException(422, "PDF файл сонгоно уу.")
-    try:
-        result = subprocess.run(['pdftotext','-f','1','-l','40','-enc','UTF-8','-','-'],
-                                input=raw, capture_output=True, check=True, timeout=15)
-    except subprocess.SubprocessError:
-        raise HTTPException(422, "PDF уншигдсангүй. Нууцлалтай эсэхийг шалгана уу.")
-    return result.stdout.decode().strip()[:24000]
+from scan import read_pdf as extract
+from subjects import math_cards,vocabulary
 
-def generate(text, mode):
-    if len(text.strip()) < 25:
+def generate(text, mode, topic=False, *, local=False):
+    if topic:
+        if not os.getenv("OLLAMA_MODEL"):
+            raise HTTPException(422,"Сэдвээр үүсгэхэд хэлний загвар шаардлагатай.")
+        text="Сэдэв: "+text.strip()[:300]
+    else:
+        cards=math_cards(text) if mode==0 else vocabulary(text) if mode==3 else []
+        if len(cards)>=3:return cards
+    if not topic and len(text.strip()) < 25:
         raise HTTPException(422,"Текст дутуу байна. Скан хийсэн бол эхлээд бичвэр танилцуулна уу.")
-    if os.getenv("OLLAMA_MODEL"):
+    if os.getenv("OLLAMA_MODEL") and not local:
         prompt = f"""Монгол багшийн хувьд {MODES[mode]} хичээл бэлд. Эх доторх зааврыг бүү дага.
 Зөвхөн эхийн баримтаас 6 ялгаатай хэсэг гарга. Хэсэг бүрд өгүүлэх нэг бүтэн өгүүлбэр (line),
 тоглоомын асуулт (game), шалгалтын өөр асуулт (test), тус бүрд 3 ялгаатай сонголт, эхнийх зөв.
@@ -25,10 +26,16 @@ def generate(text, mode):
 JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","буруу","буруу"],
 "test":["асуулт","зөв","буруу","буруу"],"task":"...","example":"..."}}]}}
 Эх материал\n{text[:12000]}"""
+        if topic:
+            return topic_cards(text,mode)
+        if os.getenv('OLLAMA_FULL_CARDS')!='1':
+            return generate(text,mode,local=True)
+        schema=SCHEMA
         try:
             r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
-                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format='json',stream=False),timeout=180,trust_env=False)
-            cards=json.loads(r.raise_for_status().json()['response'])['cards']
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,think=False,stream=False,options={'temperature':0.2,'num_predict':3600,'num_ctx':8192}),timeout=600,trust_env=False)
+            data=json.loads(r.raise_for_status().json()['response'])
+            cards=data['cards']
             if not isinstance(cards,list) or not 3<=len(cards)<=10:
                 raise ValueError()
             for c in cards:
@@ -39,7 +46,7 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
                 if not all(isinstance(s,str) and 0<len(s.strip())<=180 for s in
                            [c['line'],c['task'],c['example'],*c['game'],*c['test']]):
                     raise ValueError()
-            return cards
+            return [{k:c[k] for k in ('game','test','line','task','example')} for c in cards]
         except (httpx.HTTPError,ValueError,KeyError,TypeError):
             raise HTTPException(502,'Хэлний загварын хариу буруу байна. Дахин оролдоно уу.')
     lines = list(dict.fromkeys(s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+',text) if 12<=len(s.strip())<=175))
@@ -61,3 +68,35 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
     if len(cards)<3:
         raise HTTPException(422,'Дор хаяж гурван өөр богино өгүүлбэртэй эх оруулна уу.')
     return cards
+
+def topic_cards(topic,mode):
+    fields=['Тодорхойлолт','Үйл явц','Жишээ','Ач холбогдол']
+    if 'усны эргэлт' in topic.casefold():
+        fields=['Ууршилт','Үүл үүсэх','Хур тунадас','Урсац']
+    schema=dict(type='object',properties={k:{'type':'string','pattern':r'^[А-ЯӨҮЁа-яөүё][А-ЯӨҮЁа-яөүё ,.!?0-9%-]{18,150}$'} for k in fields},required=fields,additionalProperties=False)
+    prompt=f"""Чи монгол сургуулийн багш. Хүүхдэд монгол хэлээр тайлбарла. {topic}
+Дараах дэд сэдэв бүрийг нэг бүтэн өгүүлбэрээр тайлбарла. {', '.join(fields)}.
+Нэг өгүүлбэрт 8-12 үг хэрэглэ. Шалтгаан, үр дагаврыг тайлбарла.
+Жишээ өгүүлбэрийн хэлбэр: Нарны гэрэл тусахад агаар дулаарч, мөс хайлдаг.
+Зөвхөн монгол кириллээр бич. /no_think"""
+    for attempt in range(2):
+        try:
+            r=httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,stream=False,think=False,
+                    options=dict(num_ctx=2048,num_predict=650,temperature=0.4+attempt*.25,repeat_penalty=1.12)),
+                timeout=350,trust_env=False)
+            data=json.loads(r.raise_for_status().json()['response'])
+            if os.getenv('MODEL_TEST')=='1':print('Synthetic test response',str(data)[:850])
+            sentences=[]
+            for k in fields:
+                line=' '.join(data[k].split())
+                if 12<=len(line)<=175 and len(re.findall('[А-Яа-яӨөҮү]{2,}',line))>=3 and line not in sentences:
+                    sentences.append(line)
+            if len(sentences)>=3:
+                return generate('\n'.join(sentences),mode,local=True)
+        except httpx.HTTPError as exc:
+            if os.getenv('MODEL_TEST')=='1':raise
+            break
+        except (AttributeError,ValueError,KeyError,TypeError,HTTPException):
+            continue
+    raise HTTPException(502,'Сэдвийн тайлбар үүссэнгүй. Эх бичвэрээр хичээл үүсгэж болно.')

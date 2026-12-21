@@ -17,34 +17,59 @@ async function api(path='',body,type='application/json'){
    const info=await res.json().catch(()=>({}))
    throw Error(typeof info.detail==='string'?info.detail:'Хүсэлт амжилтгүй боллоо.')
  }
- return path.endsWith('/movie')?res.blob():res.json()
+ return /\/(movie|subtitles)$/.test(path)?res.blob():res.json()
 }
 window.onunhandledrejection=e=>{notice.textContent=e.reason.message}
 $('#logout').onclick=()=>location.reload()
-show(`<section class="hero"><small>МОНГОЛ • ЦАХИМ АНГИ</small><h1>Тоглож суръя.<br>Мэдсэнээ сориё.</h1>
-<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p>
-<form><input type="password" required aria-label="Түлхүүр" placeholder="Нэвтрэх түлхүүр"><button>Нэвтрэх →</button></form></section>
-<section><h2>Сарын багцын санал</h2><div class="row">Сурагч 9,900₮　 ·　 Багш 29,900₮　 ·　 Сургууль 299,900₮</div></section>`)
+show(`<section class="hero welcome">
+<div><small>RAINY EXPLAIN　 /　 ЦАХИМ СУРГАЛТ</small><h1>Тоглож суръя.<br>Мэдсэнээ сориё.</h1>
+<p>Видео хичээлээ үзэж, тоглоомоор бататгаад ахицаа нэг дороос хянаарай.</p></div>
+<form><h2>Нэвтрэх</h2><label>Таны хувийн түлхүүр<input type="password" required aria-label="Түлхүүр" placeholder="Түлхүүрээ оруулна уу"></label><button>Миний самбар →</button>
+<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p></form></section>
+<div class="features"><section><small>01　 /　 БАГШ</small><h2>Хичээл бэлтгэх</h2>PDF болон бичвэрээс видео, тоглоом, шалгалт үүсгэнэ.</section>
+<section><small>02　 /　 СУРАГЧ</small><h2>Дасгал хийх</h2>Хичээлээ сонгож, мэдлэгээ сорьж, багшийн зөвлөгөөг авна.</section>
+<section><small>03　 /　 ЭЦЭГ ЭХ</small><h2>Ахиц харах</h2>Хүүхдийнхээ хичээл бүрийн дүн, үнэлгээг харна.</section></div>`)
 $('form').onsubmit=e=>{e.preventDefault();key=$('input').value.trim();home()}
 async function home(){
  user=await api()
  $('#logout').hidden=false
- if(user.role!=='teacher')return openLesson(user.lessons[0].id)
+ if(user.role!=='teacher')return user.lessons.length===1?openLesson(user.lessons[0].id):overview()
  show(`<section class="hero"><small>БАГШИЙН ӨРӨӨ</small><h1>Шинэ хичээл</h1>
- <p>${user.ai?'Хэлний загвар':'Эхээс үг нөхөх горим'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
+ <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
  <form><input required maxlength="70" placeholder="Хичээлийн нэр" id="title">
  <select id="mode">${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select>
- <label>PDF • 10 МБ хүртэл, эхний 40 хуудас<input type="file" accept=".pdf"></label>
- <textarea placeholder="Эсвэл хичээлийн эхээ бичнэ үү"></textarea><button>Хичээл үүсгэх →</button></form></section>
+ <label>PDF • 10 МБ хүртэл, эхний 40 хуудас • скан 12 хүртэл<input type="file" accept=".pdf"></label>
+ <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button></form></section>
  <h2>Миний хичээлүүд</h2>${user.lessons.map(l=>'<button data-id="'+l.id+'">'+esc(l.title)+'</button>').join('')||'Хичээл алга.'}`)
+ management()
+ const topic=$('#topic')
+ if(topic)topic.onchange=()=>{
+   $('form button').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
+   $('[type=file]').disabled=topic.checked
+   $('textarea').disabled=topic.checked
+ }
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
  $('form').onsubmit=async e=>{
    e.preventDefault()
    const f=$('[type=file]').files[0],b=$('form button')
    b.disabled=true;b.textContent='Бэлтгэж байна…'
    try{
-     await openLesson(await api('?'+new URLSearchParams({title:$('#title').value,mode:$('#mode').value}),f||$('textarea').value,f?'application/pdf':'text/plain'))
-   }finally{b.disabled=false;b.textContent='Хичээл үүсгэх →'}
+     const query=new URLSearchParams({title:$('#title').value,mode:$('#mode').value})
+     if(topic?.checked){
+       if((f||$('textarea').value.trim())&&!confirm('Одоогийн эхийг шинэ нооргоор солих уу?'))return
+       const result=await api('/draft?'+query,'{}')
+       topic.checked=false
+       topic.onchange()
+       $('[type=file]').value=''
+       $('textarea').value=result.lines.join('\n')
+       $('textarea').rows=10
+       $('textarea').focus()
+       notice.textContent=(result.source==='library'?'Бэлтгэсэн хичээл. ':'AI ноорог. ')+(result.warning?'Давхардсан эсвэл дутуу өгүүлбэр байж болзошгүй. ':'')+'Баримт, найруулгыг засаж шалгаад хичээлээ үүсгэнэ үү.'
+       b.dataset.review='true'
+       return
+     }
+     await openLesson(await api('?'+query,f||$('textarea').value,f?'application/pdf':'text/plain'))
+   }finally{b.disabled=false;b.textContent=topic?.checked?'Ноорог гаргах':b.dataset.review?'Эхийг баталж хичээл үүсгэх':'Хичээл үүсгэх →'}
  }
 }
 async function openLesson(id){
@@ -55,7 +80,7 @@ async function openLesson(id){
    const [q,a,b]=c[k]
    return esc(q)+'<br>'+esc(a)+(a===b?' ✓':' → Зөв хариу <strong>'+esc(b)+'</strong>')
  }))
- show((teacher?btn('back','← Хичээлүүд'):'')+`<section class="hero"><small>${user.modes[d.mode]}</small><h1>${esc(d.title)}</h1>
+ show(((teacher||user.lessons.length>1)?btn('back','← Хичээлүүд'):'')+`<section class="hero"><small>${user.modes[d.mode]}</small><h1>${esc(d.title)}</h1>
  ${teacher?'Сурагч урихаас өмнө асуулт, хариултаа шалгаарай.':esc(d.alias)+' · '+(parent?'Эцэг эхийн тайлан':'Миний үнэлгээ')+'<p>Тоглоом '+mark('game')+'　 Шалгалт '+mark('test')+'</p>'}</section>`+
  (parent?'':`<section id="video"></section>`)+
  (teacher?`<section><details><summary>Хичээлийн агуулга, хариултын түлхүүр</summary>${list(d.cards.map(c=>[c.line,c.game[0]+' → '+c.game[1],c.test[0]+' → '+c.test[1],c.task,c.example].map(esc).join('<br>')))}</details>
@@ -63,8 +88,10 @@ async function openLesson(id){
  ${d.people.map(p=>`<details><summary>${esc(p.alias)} · Тоглоом ${p.marks.game??'–'}/${n} · Тест ${p.marks.test??'–'}/${n}</summary>Сурагч <code>${p.token}</code><br>Эцэг эх <code>${p.parent}</code></details>`).join('')}</section>`:
  `<section><h2>Тоглоом</h2>${review('game')||(parent?'Хүлээгдэж байна':btn('play','Аяллаа эхлэх'))}
  <h2>Шалгалт</h2>${review('test')||(parent?'Хүлээгдэж байна':btn('test','Тест эхлэх'))}
- ${parent?'<p>'+('test' in d.marks?(d.marks.test===n?'Бүх асуултад зөв хариуллаа. Сэдвийг жишээгээр тайлбарлуулж бататгаарай.':'Алдсан асуултын зөв хариуг хамтдаа уншиж, шалтгааныг тайлбарлуулаарай.'):'Шалгалтын дүн хүлээгдэж байна.')+'</p>'+btn('print','Тайлан хэвлэх'):'<h2>Дасгал ажил</h2>'+list(d.cards.map(c=>esc(c.task)+'<textarea placeholder="Ноорог • хадгалагдахгүй"></textarea><details><summary>Өөрийгөө шалгах</summary>'+esc(c.example)+'</details>'))}</section>`)+
+ ${parent?'<p>'+('test' in d.marks?(d.marks.test===n?'Бүх асуултад зөв хариуллаа. Сэдвийг жишээгээр тайлбарлуулж бататгаарай.':'Алдсан асуултын зөв хариуг хамтдаа уншиж, шалтгааныг тайлбарлуулаарай.'):'Шалгалтын дүн хүлээгдэж байна.')+'</p>'+btn('print','Тайлан хэвлэх'):'<h2>Дасгал ажил</h2>'+list(d.cards.map(c=>esc(c.task)+'<textarea maxlength="1200" placeholder="Дасгалын хариулт"></textarea><details><summary>Өөрийгөө шалгах</summary>'+esc(c.example)+'</details>'))}</section>`)+
  (parent?'':'<section><h2>Ангийн онооны самбар</h2>'+list(d.people.filter(p=>'game' in p.marks).sort((a,b)=>b.marks.game-a.marks.game).map(p=>esc(p.alias)+' · '+p.marks.game+' / '+n))+'</section>')+btn('refresh','Шинэчлэх'))
+ if($('#back'))$('#back').onclick=home
+ classroom(id,teacher,parent)
  $('#refresh').onclick=()=>openLesson(id)
  if(parent){$('#print').onclick=()=>print();return}
  if(teacher){
@@ -79,7 +106,7 @@ async function openLesson(id){
    if(!target.isConnected)return
    if(state==='rendering'){
      target.textContent='Видео бэлтгэж байна…'
-     timer=setTimeout(async()=>poll((await api('/'+id)).state),5000)
+     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;d.subtitles=data.subtitles;poll(data.state)}},5000)
    }else if(state==='ready'){
      target.innerHTML=btn('watch','Видео үзэх')
      $('#watch').onclick=async()=>{
@@ -87,8 +114,25 @@ async function openLesson(id){
        if(!target.isConnected)return
        url=URL.createObjectURL(blob)
        target.innerHTML='<video controls autoplay src="'+url+'"></video><a download="lesson.mp4" href="'+url+'">MP4 татах</a>'
+       if(d.subtitles){
+         target.insertAdjacentHTML('beforeend',btn('subtitles','Хадмал татах'))
+         $('#subtitles').onclick=async()=>{
+           const link=document.createElement('a')
+           link.href=URL.createObjectURL(await api('/'+id+'/subtitles'))
+           link.download='lesson.srt'
+           link.click()
+           setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+         }
+       }
+       interactive(target)
      }
-   }else target.textContent='Видео үүссэнгүй. Серверийн тохиргоог шалгана уу.'
+   }else{
+     target.textContent='Видео үүссэнгүй. '
+     if(teacher){
+       target.insertAdjacentHTML('beforeend',btn('retry','Дахин боловсруулах'))
+       $('#retry').onclick=async()=>{await api('/'+id+'/retry','{}');await openLesson(id)}
+     }
+   }
  }
  poll(d.state)
 }
@@ -139,4 +183,119 @@ function play(){
    for(const a of game.legalActions())$('#a'+a.id).onclick=()=>{game.step(a.id);step()}
  }
  step()
+}
+
+function management(){
+ if(user.admin){
+   root.insertAdjacentHTML('beforeend',`<section><h2>Багшийн эрх</h2>
+    <input id="staffName" placeholder="Сургууль · Багшийн нэр" maxlength="25">${btn('issue','Эрх үүсгэх')}<p id="issued"></p>
+    ${user.staff.map((s,i)=>'<p>'+esc(s.label)+' '+btn('staff'+i,s.active?'Хаах':'Нээх')+'</p>').join('')}</section>`)
+   $('#issue').onclick=async()=>{
+     const token=await api('/staff',JSON.stringify({alias:$('#staffName').value.trim()}))
+     await home()
+     $('#issued').textContent='Нэг удаа харуулах түлхүүр • '+token
+     $('#issued').scrollIntoView()
+   }
+   user.staff.forEach((s,i)=>$('#staff'+i).onclick=async()=>{await api('/staff/'+s.id,'{}');await home()})
+ }
+ if(user.billing){
+   root.insertAdjacentHTML('afterbegin',`<section><h2>Багш • 29,900₮ / 30 хоног</h2>
+     ${user.expires?'Эрх дуусах өдөр '+new Date(user.expires*1000).toLocaleDateString('mn-MN'):'Идэвхтэй эрх алга'}
+     ${btn('pay','QPay нэхэмжлэх авах')}<div id="invoice"></div></section>`)
+   $('#pay').onclick=async()=>{
+      const qr=await api('/billing/start','{}')
+      $('#invoice').innerHTML='<img width="240" alt="Төлбөрийн код">'+btn('verify','Төлбөр шалгах')
+      $('#invoice img').src='data:image/png;base64,'+qr
+      $('#verify').onclick=async()=>{
+        if(await api('/billing/check','{}'))await home()
+        else notice.textContent='Төлбөр баталгаажаагүй байна.'
+      }
+   }
+ }
+}
+function classroom(id,teacher,parent){
+ const post=(action,data)=>api('/'+id+'/'+action,JSON.stringify(data))
+ if(teacher){
+   const sources=user.lessons.filter(item=>item.id!==id)
+   if(sources.length){
+     $('form').insertAdjacentHTML('beforebegin',`<div class="roster"><label>Өмнөх ангийн сурагчдыг ижил түлхүүрээр нэмэх<select id="source">${sources.map(item=>'<option value="'+item.id+'">'+esc(item.title)+'</option>').join('')}</select></label>${btn('enroll','Ангийг холбох')}</div>`)
+     $('#enroll').onclick=async()=>{
+       const added=await post('enroll',{source:$('#source').value})
+       await openLesson(id)
+       notice.textContent=added?added+' сурагч нэмэгдлээ.':'Нэмэх шинэ сурагч алга.'
+     }
+   }
+   const slots=root.querySelectorAll('section details')
+   d.people.forEach((p,i)=>{
+     const slot=slots[i+1]
+     slot.insertAdjacentHTML('beforeend','<p>'+btn('rotate'+i,'Түлхүүрүүдийг солих')+'</p>')
+     $('#rotate'+i).onclick=async()=>{
+       if(!confirm('Энэ сурагчийн холбогдсон бүх хичээлд хуучин хоёр түлхүүр хүчингүй болно. Үргэлжлүүлэх үү?'))return
+       await post('rotate',{alias:p.alias});await openLesson(id)
+     }
+     if(!p.work)return
+     slot.insertAdjacentHTML('beforeend',list(p.work.body.map((a,j)=>esc(d.cards[j].task)+'<br>'+esc(a)))+
+       '<textarea maxlength="1200" placeholder="Багшийн үнэлгээ">'+esc(p.work.feedback||'')+'</textarea>'+btn('review'+i,'Үнэлгээ хадгалах'))
+     $('#review'+i).onclick=async()=>{
+       await post('review',{alias:p.alias,feedback:slot.querySelector('textarea').value})
+       await openLesson(id)
+     }
+   })
+   root.insertAdjacentHTML('beforeend',btn('csv','Дүн татах')+btn('delete','Хичээл устгах'))
+   $('#delete').onclick=async()=>{
+     if(!confirm('Хичээл, видео, бүх дүнг бүрмөсөн устгах уу?'))return
+     await post('remove',{});await home()
+   }
+   $('#csv').onclick=()=>{
+     const rows=[['Сурагч','Тоглоом','Шалгалт','Нийт асуулт','Дасгал'],...d.people.map(p=>[p.alias,p.marks.game??'',p.marks.test??'',d.cards.length,p.work?'Илгээсэн':'Хүлээгдэж байна'])]
+     const csv=rows.map(row=>row.map(x=>'"'+String(x).replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"').join(',')).join('\r\n')
+     const a=document.createElement('a')
+     a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}))
+     a.download='grades.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+   }
+ }else{
+   const fields=[...root.querySelectorAll('textarea')]
+   if(d.work){
+     fields.forEach((f,i)=>{f.value=d.work.body[i];f.readOnly=true})
+     root.insertAdjacentHTML('beforeend','<section><h2>Дасгалын үнэлгээ</h2>'+esc(d.work.feedback||'Багшийн үнэлгээ хүлээгдэж байна.')+(parent?list(d.work.body.map(esc)):'')+'</section>')
+   }else if(!parent){
+     fields.at(-1).closest('section').insertAdjacentHTML('beforeend',btn('handin','Дасгалаа илгээх'))
+     $('#handin').onclick=async()=>{await post('work',{answers:fields.map(f=>f.value)});await openLesson(id)}
+   }
+ }
+}
+function interactive(target){
+ const video=target.querySelector('video')
+ if(!d.cues?.length)return
+ const panel=document.createElement('article')
+ panel.hidden=true
+ target.append(panel)
+ const seen=new Set()
+ video.ontimeupdate=()=>{
+    const i=d.cues.findIndex(t=>video.currentTime>=t-.25 && video.currentTime<t+.75)
+    if(i<0||seen.has(i))return
+    seen.add(i)
+    video.pause()
+    const c=d.cards[i]
+    panel.hidden=false
+    panel.innerHTML='<small>БАТАТГАЛ • '+(i+1)+'</small><h2>'+esc(c.task)+'</h2><details><summary>Жишиг хариулт</summary>'+esc(c.example)+'</details>'+btn('resume','Үргэлжлүүлэх')
+    $('#resume').onclick=()=>{panel.hidden=true;if(!video.ended)video.play()}
+ }
+}
+
+function overview(){
+ const parent=user.role==='parent'
+ const all=user.lessons
+ const done=all.filter(l=>'test' in l.marks)
+ const pct=done.length?Math.round(100*done.reduce((sum,l)=>sum+l.marks.test,0)/done.reduce((sum,l)=>sum+l.total,0))+'%':'—'
+ const grade=(l,k)=>k in l.marks?l.marks[k]+' / '+l.total:'Хүлээгдэж байна'
+ show(`<section class="hero"><small>${parent?'ЭЦЭГ ЭХИЙН ТАЙЛАН':'СУРАГЧИЙН САМБАР'}</small>
+ <h1>${esc(all[0].alias)}</h1><p>${all.length} хичээл　 ·　 ${done.length} шалгалт өгсөн　 ·　 Нийт гүйцэтгэл ${pct}</p></section>
+ <div class="row"><h2>Бүх хичээл</h2>${btn('reload','Шинэчлэх')}${parent?btn('print','Тайлан хэвлэх'):''}</div>
+ <div class="features">${all.map(l=>`<section><small>${user.modes[l.mode]}</small><h2>${esc(l.title)}</h2>
+ <p>Тоглоом　${grade(l,'game')}<br>Шалгалт　${grade(l,'test')}<br>Дасгал　${l.reviewed?'Үнэлсэн':l.done?'Илгээсэн':'Хүлээгдэж байна'}</p>
+ <button data-id="${l.id}">${parent?'Тайлан харах':'Хичээл нээх'} →</button></section>`).join('')}</div>`)
+ $('#reload').onclick=home
+ if(parent)$('#print').onclick=()=>print()
+ root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
 }

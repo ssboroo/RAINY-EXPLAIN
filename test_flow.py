@@ -46,4 +46,87 @@ class Flow(unittest.TestCase):
         self.assertEqual(client.get(path+'/movie',headers=parent).status_code,403)
         video=client.get(path+'/movie',headers=student)
         self.assertEqual(video.status_code,200)
+        self.assertIn('-->',client.get(path+'/subtitles',headers=student).text)
+        self.assertEqual(client.get(path+'/subtitles',headers=parent).status_code,403)
         print(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=width,height,duration',server.ROOT/data['id']/'lesson.mp4']).decode())
+
+    def test_teachers(self):
+        key=client.post('/api/staff',headers=admin,json={'alias':'8Б'}).json()
+        staff=auth(key)
+        with patch.object(server.worker,'submit'):
+            lid=client.post('/api?mode=0&title=Math',headers=staff,content='4+5, 7×3, 9−2'.encode()).json()
+        path='/api/'+lid
+        self.assertEqual(client.get(path,headers=admin).status_code,403)
+        self.assertEqual(client.get(path+'/movie',headers=admin).status_code,403)
+        self.assertEqual(client.post(path+'/invite',headers=admin,json={'alias':'A'}).status_code,403)
+        client.post(path+'/invite',headers=staff,json={'alias':'A'})
+        lesson=client.get(path,headers=staff).json()
+        self.assertEqual([a['game'][1] for a in lesson['cards']],['9','21','7'])
+        p=lesson['people'][0]
+        student=auth(p['token'])
+        self.assertEqual(client.post(path+'/work',headers=student,json={'answers':['a','b','c']}).status_code,200)
+        self.assertEqual(client.post(path+'/work',headers=student,json={'answers':['a','b','c']}).status_code,409)
+        self.assertEqual(client.post(path+'/review',headers=staff,json={'alias':'A','feedback':'Сайн'}).status_code,200)
+        self.assertEqual(client.get(path,headers=auth(p['parent'])).json()['work']['feedback'],'Сайн')
+        client.post(path+'/rotate',headers=staff,json={'alias':'A'})
+        self.assertEqual(client.get(path,headers=student).status_code,404)
+        self.assertEqual(client.get(path,headers=staff).json()['people'][0]['work']['feedback'],'Сайн')
+        with server.db() as c:c.execute("UPDATE lesson SET state='failed' WHERE id=?",(lid,))
+        self.assertEqual(client.post(path+'/remove',headers=staff).status_code,200)
+        self.assertEqual(client.get(path,headers=staff).status_code,404)
+        tid=client.get('/api',headers=admin).json()['staff'][-1]['id']
+        client.post('/api/staff/'+tid,headers=admin)
+        self.assertEqual(client.get('/api',headers=staff).status_code,404)
+
+    def test_billing(self):
+        key=client.post('/api/staff',headers=admin,json={'alias':'Багш'}).json()
+        staff=auth(key)
+        with patch.dict(os.environ,QPAY_ENABLED='1',QPAY_CODE='demo',PUBLIC_URL='https://example.org'),patch('billing.request') as gateway:
+            self.assertEqual(client.post('/api?title=A&mode=2',headers=staff,content=b'abc').status_code,402)
+            gateway.return_value={'invoice_id':'test','qr_image':'mock'}
+            self.assertEqual(client.post('/api/billing/start',headers=staff).json(),'mock')
+            ref=gateway.call_args.args[1]['sender_invoice_no']
+            for amount,expected in [(1,False),(29900,True)]:
+                gateway.return_value={'rows':[dict(payment_status='PAID',payment_currency='MNT',payment_amount=amount)]}
+                self.assertIs(client.post('/api/billing/check',headers=staff).json(),expected)
+            expires=client.get('/api',headers=staff).json()['expires']
+            self.assertGreater(expires,0)
+            self.assertTrue(client.post('/payment/'+ref).json())
+            self.assertEqual(client.get('/api',headers=staff).json()['expires'],expires)
+
+    def test_vocabulary(self):
+        cards=server.generate('apple — алим\nwater — ус\ntree — мод',3)
+        self.assertEqual(cards[1]['game'][1],'water')
+        self.assertEqual(cards[1]['test'][1],'ус')
+
+    def test_unified_class(self):
+        with patch.object(server.worker,'submit'):
+            paths=['/api/'+client.post('/api?mode=0&title='+title,headers=admin,content=b'4+5, 7+3, 9-2').json()
+                   for title in ('One','Two','Three')]
+        a,b,c=paths
+        for path in [a,c]:
+            client.post(path+'/invite',headers=admin,json={'alias':'A'})
+        first=client.get(a,headers=admin).json()['people'][0]
+        stud,parent=auth(first['token']),auth(first['parent'])
+        self.assertEqual(client.get(c,headers=stud).status_code,404)
+        src={'source':a.split('/')[-1]}
+        self.assertEqual(client.post(c+'/enroll',headers=admin,json=src).status_code,409)
+        self.assertEqual(client.post(b+'/enroll',headers=admin,json=src).json(),1)
+        self.assertEqual(client.post(b+'/enroll',headers=admin,json=src).json(),0)
+        for h in [stud,parent]:
+            self.assertEqual(len(client.get('/api',headers=h).json()['lessons']),2)
+        self.assertEqual(client.post(b+'/submit/test',headers=stud,json={'answers':['5','3','2']}).status_code,200)
+        self.assertEqual(client.get(a,headers=parent).json()['marks'],{})
+        self.assertEqual(client.get(b,headers=parent).json()['marks']['test'],3)
+        self.assertEqual(client.post(a+'/rotate',headers=admin,json={'alias':'A'}).status_code,200)
+        self.assertEqual(client.get(b,headers=parent).status_code,404)
+        new=client.get(a,headers=admin).json()['people'][0]
+        self.assertEqual(client.get(b,headers=auth(new['parent'])).json()['marks']['test'],3)
+
+    def test_draft_review(self):
+        response=client.post('/api/draft',params={'title':'Усны эргэлт','mode':4},headers=admin)
+        self.assertEqual(len(response.json()['lines']),4)
+        self.assertEqual(response.json()['source'],'library')
+        with patch('server.generate',return_value=[{'line':'Нэг санаа дахин давтагдаж байна.'}]*3):
+            self.assertTrue(client.post('/api/draft?mode=1&title=Other',headers=admin).json()['warning'])
+        self.assertEqual(client.post('/api?mode=1&title=Test&topic=true',headers=admin).status_code,422)

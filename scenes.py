@@ -1,0 +1,161 @@
+"""Offline illustrated classroom scenes. A frame depends only on its scene clock."""
+from math import sin,cos,pi
+from functools import lru_cache
+import re,os
+from PIL import Image,ImageDraw,ImageFont
+from shapes import geometry
+
+@lru_cache(maxsize=96)
+def font(n):
+    return ImageFont.truetype(os.getenv('FONT','DejaVuSans-Bold.ttf'),n)
+
+def label(d,xy,txt,size,color='white',anchor='lm',width=1600):
+    size=max(12,min(size,int(width*size/max(1,font(size).getlength(txt)))))
+    d.text(xy,txt,color,font(size),anchor=anchor)
+
+def gradient(top,bottom):
+    img=Image.new('RGB',(1920,1080))
+    d=ImageDraw.Draw(img)
+    for y in range(1080):
+        t=y/1080
+        d.line((0,y,1920,y),tuple(round(a+(b-a)*t) for a,b in zip(top,bottom)))
+    return img
+
+def cloud(d,x,y,k,col):
+    for dx,dy,r in [(-112,0,48),(-60,-31,66),(15,-52,88),(86,-19,61),(132,0,46)]:
+        d.circle((x+k*dx,y+k*dy),k*r,fill=col)
+    d.rounded_rectangle((x-129*k,y-14*k,x+146*k,y+44*k),28*k,fill=col)
+
+def landscape(phase):
+    img=gradient((10,44,76) if phase!=2 else (17,34,56),(108,213,222) if phase!=2 else (93,145,162))
+    d=ImageDraw.Draw(img)
+    for x,y,r in [(1570,287,114),(150,620,67)]:
+        if x<200:continue
+        for j in range(16,0,-1):
+            d.circle((x,y),r+j*7,fill=(46+int((16-j)*2),106+int((16-j)*2),142))
+        d.circle((x,y),r,fill='#ffe0a0')
+    for j in range(3):
+        low=550+82*j
+        pts=[(x,low+75*sin(x/161+2*j)+35*cos(x/78+j)+9*sin(x/17)) for x in range(0,1930,6)]
+        d.polygon(pts+[(1920,1080),(0,1080)],['#50859a','#366779','#224d61'][j])
+    for x,y,w in [(1720,421,420),(1240,322,510),(890,495,320)]:
+        d.polygon([(x-w,790),(x-w*.43,y+149),(x,y),(x+w*.41,y+176),(x+w,790)],fill='#356179')
+        d.polygon([(x,y),(x+36,y+170),(x-29,y+230),(x+170,790),(x+w,790),(x+w*.41,y+176)],fill='#25475f')
+        d.polygon([(x-w*.43,y+149),(x,y),(x+w*.41,y+176),(x+47,y+98),(x+10,y+131),(x-18,y+77),(x-113,y+141),(x-91,y+89)],fill='#e5f5f1')
+    for j in range(2):
+        def height(x):return 705+75*j+46*sin(x/226+j)+28*cos(x/104+j)
+        pts=[(x,height(x)) for x in range(0,1926,5)]
+        d.polygon(pts+[(1920,1080),(0,1080)],['#297575','#135055'][j])
+        for x in range(10,1920,19+j*13):
+            y=height(x)+10
+            h=24+int(31*(1+sin(x*13)))
+            for k in range(3):
+                d.polygon([(x,y-h+k*h*.2),(x-h*.23,y-h*.41+k*h*.2),(x+h*.23,y-h*.41+k*h*.2)],fill=['#205c60','#0d4248'][j])
+    for y in range(819,1080):
+        d.line((0,y,1920,y),(13,134-int((y-819)*.29),159-int((y-819)*.29)))
+    return img
+
+def hydrology(d,t,phase):
+    for j in range(26):
+        x=(j*391+100*t)%2000-60
+        y=830+(j*47)%190
+        d.line((x,y,x+35+45*sin(j)**2,y),'#58b7bd',3)
+    if phase in (0,1):
+        for i in range(17):
+            u=(i*.213+t*1.2)%1
+            x=92+39*i+27*sin(7*u+i)
+            y=845-u*(350+110*sin(i))
+            d.circle((x,y),3+5*(1-u),fill='#a1eee3')
+    if phase==0:
+        for i in range(3):
+            x=200+i*180
+            y=681-156*t+40*sin(i*3+t*5)
+            points=[(x+13*sin(k*.055),y+k) for k in range(143)]
+            d.line(points,'#fff0b2',7)
+            d.polygon([(x-14,y+9),(x+21,y+2),(x-6,y-24)],fill='#fff0b2')
+    if phase in (1,2):
+        for i in range(3):
+            x=300+335*i+115*t
+            y=344+55*cos(4*i+t)
+            cloud(d,x,y,(.52+.56*t if phase==1 else 1.07),['#cfecf0','#f0f5ef','#bbd6da'][i] if phase==1 else '#91afc0')
+    if phase==2:
+        for j in range(128):
+            u=(j*.394+t*4)%1
+            x=216+j*8+65*(1-u)
+            y=394+u*447
+            d.line((x,y,x-5,y+21),'#a7ebfa',3)
+            if u>.91:d.ellipse((x-12,837,x+12,844),outline='#b7f0ef',width=2)
+    if phase==3:
+        line=[(1250-475*u+100*sin(11*u)*u,511+345*u) for u in (j/140 for j in range(141))]
+        for j in range(140):d.line(line[j:j+2],'#59cfdb',int(6+j*.25))
+        for j in range(11):
+            d.circle(line[int(((t*1.7+j/11)%1)*140)],5,fill='white')
+    label(d,(112,210-13*min(t*5,1)),['Ууршилт','Үүл үүсэх','Хур тунадас','Урсац'][phase],68,width=808)
+
+def panel(d,txt):
+    words=txt.split()
+    rows=['']
+    size=48
+    while size>=26:
+        rows=['']
+        for w in words:
+            if font(size).getlength(rows[-1]+w)>1610 and rows[-1]:rows.append('')
+            rows[-1]+=w+' '
+        if len(rows)<=2:break
+        size-=2
+    d.rounded_rectangle((96,879,1824,1037),33,fill='#0c2038')
+    for j,row in enumerate(rows[:2]):
+        label(d,(960,958+(j-(len(rows)-1)/2)*(size+12)),row.strip(),size,'#f8fafc','mm',1600)
+
+def main_scene(title,line,index,total):
+    cycle='усны эргэлт' in title.casefold()
+    phase=index%4
+    if cycle:
+        for key,pat in [(2,'бороо|цас|тунадас'),(3,'урса|шингэ'),(1,'үүл|хөрө'),(0,'уурш')]:
+            if re.search(pat,line.casefold()):phase=key;break
+    base=landscape(phase) if cycle else gradient((11,25,53),(23,61,89))
+    d=ImageDraw.Draw(base)
+    label(d,(110,78),'ТОГЛООД СУР    /    '+title,36,'#acf2df',width=1420)
+    label(d,(1810,78),f'{index+1:02d}   /   {total:02d}',32,'#ebf7ff','rm')
+    formula=re.fullmatch(r'(\d+) ([+×*−-]) (\d+) = (-?\d+)',line)
+    year=re.search(r'\b[12]\d{3}\b',line)
+    pair=line.split(' — ',1)
+    if not cycle:
+        if formula:
+            label(d,(110,286),'БОДООД ҮЗЭЭРЭЙ',35,'#83edd5')
+        elif year:
+            label(d,(110,298),'ОН ЦАГИЙН ХЭЛХЭЭ',34,'#83edd5')
+        elif len(pair)==2:
+            label(d,(110,260),'ҮГИЙН САН',36,'#83edd5')
+        else:
+            label(d,(110,290),'ГОЛ САНАА',35,'#83edd5')
+            words=sorted(re.findall(r"[^\W_]{4,}",line),key=len,reverse=True)
+            label(d,(105,455),words[0] if words else title,110,width=1010)
+    def frame(t,enter):
+        img=base.copy()
+        d=ImageDraw.Draw(img)
+        if cycle:hydrology(d,t,phase)
+        elif formula:
+            a,op,b,result=formula.groups()
+            label(d,(110,445),a+' '+op+' '+b+' = '+(result if t>.57 else '?'),126,width=1350)
+            if op=='+' and int(a)+int(b)<=30:
+                for i in range(min(int(a)+int(b),int(t*2*(int(a)+int(b)+1)))):
+                    d.circle((150+i%15*105,637+i//15*96),32,fill='#7df4d2' if i<int(a) else '#ffca71')
+            else:
+                d.line((110,674,1740,674),'#3b5776',8)
+                d.circle((110+1630*min(t*1.6,1),674),23,fill='#ffca71')
+        elif year:
+            label(d,(110,475),year[0],149,'#ffd284')
+            d.line((110,681,1800,681),'#537393',8)
+            for j in range(17):
+                x=135+j*102
+                d.line((x,656,x,706),'#83edd5',4)
+            d.circle((135+1632*min(t*1.8,1),681),22,fill='#fff1ba')
+        elif len(pair)==2:
+            label(d,(110,395),pair[0],100)
+            if t>.38:label(d,(110,615),pair[1],98,'#ffce82')
+        else:geometry(d,t,'#85eddb')
+        if enter>.08:panel(d,line)
+        d.rectangle((0,1068,1920*(index+t)/total,1080),fill='#76efd0')
+        return img
+    return frame
