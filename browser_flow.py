@@ -17,8 +17,10 @@ def check():
         teacher.wait_for_selector('#title')
         if teacher.locator('#listen').count():
             teacher.select_option('#speed','95')
-            teacher.click('#listen')
-            teacher.wait_for_function("document.querySelector('audio').duration > 0")
+            with teacher.expect_response('**/api/preview*') as sample:
+                teacher.click('#listen')
+            assert sample.value.body()[:4]==b'RIFF'
+            teacher.wait_for_selector('audio[src^="blob:"]:not([hidden])')
         teacher.fill('#title','Математик '+secrets.token_hex(4))
         teacher.fill('textarea','4+5, 7×3, 9−2')
         teacher.click('form button')

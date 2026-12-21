@@ -12,6 +12,19 @@ def auth(token): return {'X-Key':token}
 admin=auth(server.KEY)
 
 class Flow(unittest.TestCase):
+    def test_topic_retries_multiple_sentences(self):
+        import json
+        from demo import WATER
+        from lessons import topic_cards
+        fields=['Ууршилт','Үүл үүсэх','Хур тунадас','Урсац']
+        def result(lines):
+            return {'response':json.dumps(dict(zip(fields,lines)))}
+        with patch.dict(os.environ,OLLAMA_MODEL='test'),patch('lessons.httpx.post') as post:
+            post.return_value.raise_for_status.return_value.json.side_effect=[
+                result([line+' Дахин тайлбарлаж байна.' for line in WATER]),result(WATER)]
+            self.assertEqual([c['line'] for c in topic_cards('Усны эргэлт',4)],WATER)
+            self.assertEqual(post.call_count,2)
+
     def test_voice_settings(self):
         with patch.object(server,'voices',return_value=('mn1','mn2')),patch.object(server.worker,'submit'):
             self.assertEqual(client.get('/api/voices',headers=admin).json()['names'],['mn1','mn2'])

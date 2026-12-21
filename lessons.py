@@ -72,14 +72,18 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
 def topic_cards(topic,mode):
     fields=['Тодорхойлолт','Үйл явц','Жишээ','Ач холбогдол']
     if 'усны эргэлт' in topic.casefold():
+        from demo import WATER
+        topic+='\nБаримт: '+' '.join(WATER)
         fields=['Ууршилт','Үүл үүсэх','Хур тунадас','Урсац']
-    schema=dict(type='object',properties={k:{'type':'string','pattern':r'^[А-ЯӨҮЁа-яөүё][А-ЯӨҮЁа-яөүё ,.!?0-9%-]{18,150}$'} for k in fields},required=fields,additionalProperties=False)
+    schema=dict(type='object',properties={k:{'type':'string','pattern':r'^[А-ЯӨҮЁа-яөүё][А-ЯӨҮЁа-яөүё ,0-9%-]{18,149}[.!?]$'} for k in fields},required=fields,additionalProperties=False)
     prompt=f"""Чи монгол сургуулийн багш. Хүүхдэд монгол хэлээр тайлбарла. {topic}
 Дараах дэд сэдэв бүрийг нэг бүтэн өгүүлбэрээр тайлбарла. {', '.join(fields)}.
 Нэг өгүүлбэрт 8-12 үг хэрэглэ. Шалтгаан, үр дагаврыг тайлбарла.
 Жишээ өгүүлбэрийн хэлбэр: Нарны гэрэл тусахад агаар дулаарч, мөс хайлдаг.
 Зөвхөн монгол кириллээр бич. /no_think"""
     for attempt in range(2):
+        if attempt:
+            prompt+='\nДавталтгүй, тус бүрд өөр үйл явц эсвэл жишээг ганц өгүүлбэрээр бич.'
         try:
             r=httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
                 json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=schema,stream=False,think=False,
@@ -90,9 +94,14 @@ def topic_cards(topic,mode):
             sentences=[]
             for k in fields:
                 line=' '.join(data[k].split())
+                if re.search(r'[.!?]\s+',line):
+                    raise ValueError('Multiple sentences in one topic field')
                 if 12<=len(line)<=175 and len(re.findall('[А-Яа-яӨөҮү]{2,}',line))>=3 and line not in sentences:
                     sentences.append(line)
             if len(sentences)>=3:
+                words=[set(line.casefold().strip('.!?').split()) for line in sentences]
+                repeated=any(len(a&b)/max(1,len(a|b))>.65 for i,a in enumerate(words) for b in words[i+1:])
+                if repeated and not attempt:continue
                 return generate('\n'.join(sentences),mode,local=True)
         except httpx.HTTPError as exc:
             if os.getenv('MODEL_TEST')=='1':raise
