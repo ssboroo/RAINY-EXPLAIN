@@ -199,7 +199,9 @@ def lesson(lid:str,x_key:str=Header()):
         d=one(c,'SELECT * FROM lesson WHERE id=?',lid)
         if not p:teacher(x_key,lid)
         d.pop('owner')
-        cards=json.loads(d.pop('cards'))
+        raw=d.pop('cards')
+        if not p:d['revision']=hashlib.sha256(raw.encode()).hexdigest()
+        cards=json.loads(raw)
         cue=ROOT/lid/'cues.json'
         if d['state']=='ready' and cue.exists():
             d['cues']=json.loads(cue.read_text())
@@ -232,6 +234,43 @@ def lesson(lid:str,x_key:str=Header()):
                         item[k]=[q,*choices]
                 d['cards'].append(item)
         return d
+
+class Exercise(BaseModel):
+    game:list[str]=Field(min_length=3,max_length=12)
+    test:list[str]=Field(min_length=3,max_length=12)
+    task:str
+    example:str
+
+class Assessment(BaseModel):
+    revision:str
+    cards:list[Exercise]=Field(min_length=1,max_length=10)
+
+@app.post('/api/{lid}/assessment')
+def edit_assessment(lid:str,body:Assessment,x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        raw=one(c,'SELECT cards FROM lesson WHERE id=?',lid)['cards']
+        if c.execute('SELECT 1 FROM pupil WHERE lid=?',(lid,)).fetchone():
+            raise HTTPException(409,'Сурагчтай хичээлийн даалгаврыг засах боломжгүй.')
+        if hashlib.sha256(raw.encode()).hexdigest()!=body.revision:
+            raise HTTPException(409,'Өөр цонхонд өөрчилсөн байна. Хичээлээ дахин нээнэ үү.')
+        cards=json.loads(raw)
+        if len(cards)!=len(body.cards):raise HTTPException(422)
+        for i,(card,edit) in enumerate(zip(cards,body.cards),1):
+            for kind in ('game','test'):
+                values=[v.strip() for v in getattr(edit,kind)]
+                if len(values)!=len(card[kind]) or any(not v or len(v)>1200 for v in values):
+                    raise HTTPException(422,f'{i}-р хэсгийн асуулт, сонголтоо шалгана уу.')
+                if len(set(values[1:]))!=len(values)-1:
+                    raise HTTPException(422,f'{i}-р хэсэгт хариулт давхардсан байна.')
+                card[kind]=values
+            for field in ('task','example'):
+                value=getattr(edit,field).strip()
+                if not 1<=len(value)<=1200:raise HTTPException(422,f'{i}-р дасгалаа шалгана уу.')
+                card[field]=value
+        c.execute('UPDATE lesson SET cards=? WHERE id=?',(json.dumps(cards),lid))
+        c.commit()
 
 class Attempt(BaseModel):
     answers:list[str]=Field(max_length=10)

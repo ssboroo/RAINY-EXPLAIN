@@ -65,3 +65,9 @@ Topic mode uses Ollama to write short narration and the classroom server to deri
 Review the [pinned voice model](https://huggingface.co/Bokhbat/mongolian-vits-tts/tree/61ec0fb022be472719954a2ee29949da33c32cfd), speaker permissions, dependencies and resource needs first. For a local trial, Windows users with Docker Desktop and recent Compose can run `./start.ps1 -AI -Dub`. Linux equivalent: `docker compose -f compose.yaml -f compose.ai.yaml -f compose.dub.yaml up --build --wait -d classroom`. This opt-in build fetches BoroDUB and the external model; requires several GB, Python packages and Docker BuildKit. It still serves a single URL. Use VOICE_INDEX in .env to select a voice from the installed speaker list. The default start keeps the smaller synthetic voice. Do not redistribute trained weights as part of the classroom package.
 
 The integrated topic UI now generates an editable draft first. A teacher must verify the text before generating media. Repetition detection is heuristic. The water cycle uses the reviewed lesson in demo.py. Generated examples may have incorrect Mongolian phrasing or facts even when the JSON structure is valid.
+
+### Даалгавар хянах
+
+Хичээлээ нээгээд «Асуулт, хариулт засах» товчийг дарна. Ногооноор тэмдэглэсэн талбарт зөв хариултыг бичнэ. Тоглоом, шалгалтын сонголт, дасгал, жишиг хариултыг засаж хадгалаад сурагчаа нэмнэ. Эх бичвэр болон видео өөрчлөгдөхгүй. Сурагч нэмсэн эсвэл сурагчтай анги холбосон хичээлийн даалгавар түгжигдэнэ.
+
+Сурагч тоглоом, шалгалт эсвэл өөр хичээл рүү шилжихэд илгээгээгүй дасгалын хариулт тухайн цонхны санах ойд үлдэнэ. Хөтчөө хаах, хуудсаа дахин ачаалах, системээс гарахад ноорог арилна.

@@ -12,6 +12,37 @@ def auth(token): return {'X-Key':token}
 admin=auth(server.KEY)
 
 class Flow(unittest.TestCase):
+    def test_assessment(self):
+        with patch.object(server.worker,'submit'):
+            path='/api/'+client.post('/api?title=Math&mode=0',content='4+5, 7×3, 9−2',headers=admin).json()
+        lesson=client.get(path,headers=admin).json()
+        body=dict(cards=lesson['cards'],revision=lesson['revision'])
+        card=body['cards'][0]
+        original=card['line']
+        card['line']='ignored'
+        card['task']='Тооцоогоо тайлбарла.'
+        card['game']=['5 + 6 = ?', '11','10','10']
+        def save(headers=admin):
+            return client.post(path+'/assessment',json=body,headers=headers).status_code
+        self.assertEqual(save(),422)
+        card['game'][-1]='12'
+        self.assertEqual(save(),200)
+        self.assertEqual(save(),409)
+        saved=client.get(path,headers=admin).json()
+        self.assertEqual(saved['cards'][0]['line'],original)
+        body['revision']=saved['revision']
+        client.post(path+'/invite',headers=admin,json=dict(alias='A'))
+        self.assertEqual(save(),409)
+        student=auth(client.get(path,headers=admin).json()['people'][0]['token'])
+        self.assertEqual(save(student),403)
+        data=client.get(path,headers=student).json()
+        self.assertNotIn('revision',data)
+        self.assertEqual(data['cards'][0]['task'],card['task'])
+        answers=[c['game'][1] for c in saved['cards']]
+        self.assertEqual(answers[0],'11')
+        self.assertEqual(client.post(path+'/submit/game',headers=student,json=dict(answers=answers)).status_code,200)
+        self.assertEqual(client.get(path,headers=student).json()['marks']['game'],3)
+
     def test_pdf(self):
         b=io.BytesIO()
         pdf=Canvas(b)

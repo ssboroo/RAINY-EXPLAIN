@@ -2,6 +2,7 @@ import {journey} from './game.js'
 const $=s=>document.querySelector(s), root=$('#root'), notice=$('#notice')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let key='',user,d,timer,url
+const homeworkDrafts=new Map()
 const btn=(id,text)=>'<button id="'+id+'">'+text+'</button>'
 const list=items=>'<ol>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
 function show(html){
@@ -216,6 +217,10 @@ function management(){
 function classroom(id,teacher,parent){
  const post=(action,data)=>api('/'+id+'/'+action,JSON.stringify(data))
  if(teacher){
+   if(!d.people.length){
+     $('section details').insertAdjacentHTML('afterend',btn('edit','Асуулт, хариулт засах'))
+     $('#edit').onclick=()=>editAssessment(id,d)
+   }
    const sources=user.lessons.filter(item=>item.id!==id)
    if(sources.length){
      $('form').insertAdjacentHTML('beforebegin',`<div class="roster"><label>Өмнөх ангийн сурагчдыг ижил түлхүүрээр нэмэх<select id="source">${sources.map(item=>'<option value="'+item.id+'">'+esc(item.title)+'</option>').join('')}</select></label>${btn('enroll','Ангийг холбох')}</div>`)
@@ -256,10 +261,16 @@ function classroom(id,teacher,parent){
  }else{
    const fields=[...root.querySelectorAll('textarea')]
    if(d.work){
+     homeworkDrafts.delete(id)
      fields.forEach((f,i)=>{f.value=d.work.body[i];f.readOnly=true})
      root.insertAdjacentHTML('beforeend','<section><h2>Дасгалын үнэлгээ</h2>'+esc(d.work.feedback||'Багшийн үнэлгээ хүлээгдэж байна.')+(parent?list(d.work.body.map(esc)):'')+'</section>')
    }else if(!parent){
-     fields.at(-1).closest('section').insertAdjacentHTML('beforeend',btn('handin','Дасгалаа илгээх'))
+     const draft=homeworkDrafts.get(id)
+     fields.forEach((field,i)=>{
+       field.value=draft?.[i]??''
+       field.oninput=()=>homeworkDrafts.set(id,fields.map(f=>f.value))
+     })
+     fields[fields.length-1].closest('section').insertAdjacentHTML('beforeend',btn('handin','Дасгалаа илгээх'))
      $('#handin').onclick=async()=>{await post('work',{answers:fields.map(f=>f.value)});await openLesson(id)}
    }
  }
@@ -298,4 +309,35 @@ function overview(){
  $('#reload').onclick=home
  if(parent)$('#print').onclick=()=>print()
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
+}
+
+function editAssessment(id,lesson){
+ const field=(name,label,value)=>`<label>${label}<textarea name="${name}" required maxlength="1200" rows="2">${esc(value)}</textarea></label>`
+ const group=(card,k,label)=>'<div class="questions"><h3>'+label+'</h3>'+card[k].map((v,j)=>
+   field(k,j===0?'Асуулт':j===1?'Зөв хариулт':'Буруу хариулт '+(j-1),v)).join('')+'</div>'
+ show(`<section class="hero"><small>ДААЛГАВАР ЗАСАХ</small><h1>${esc(lesson.title)}</h1>
+ <p>Видео болон эх бичвэр хэвээр үлдэнэ. Эхний сурагчийг нэмсний дараа даалгавар түгжигдэнэ.</p></section>
+ <form id="editor">${lesson.cards.map((c,i)=>`<section><h2>${i+1}. ${esc(c.line)}</h2>
+ ${group(c,'game','Тоглоом')}${group(c,'test','Шалгалт')}
+ <h3>Дасгал</h3>${field('task','Даалгавар',c.task)}${field('example','Жишиг хариулт',c.example)}</section>`).join('')}
+ <div class="savebar"><p role="alert"></p><button>Өөрчлөлт хадгалах</button> <button type="button" id="cancel">Буцах</button></div></form>`)
+ const form=$('#editor')
+ let dirty=false
+ form.oninput=()=>{dirty=true}
+ $('#cancel').onclick=()=>{if(!dirty||confirm('Засвараа хадгалахгүй гарах уу?'))openLesson(id)}
+ form.onsubmit=async e=>{
+   e.preventDefault()
+   const cards=Array.from(form.querySelectorAll('section'),section=>{
+     const values=k=>Array.from(section.querySelectorAll('[name='+k+']'),f=>f.value)
+     return {game:values('game'),test:values('test'),task:values('task')[0],example:values('example')[0]}
+   })
+   const buttons=form.querySelectorAll('button')
+   buttons.forEach(b=>b.disabled=true)
+   try{
+     await api('/'+id+'/assessment',JSON.stringify({revision:lesson.revision,cards}))
+     await openLesson(id)
+     notice.textContent='Даалгаврыг хадгаллаа.'
+   }catch(error){form.querySelector('[role=alert]').textContent=error.message}
+   finally{buttons.forEach(b=>b.disabled=false)}
+ }
 }
