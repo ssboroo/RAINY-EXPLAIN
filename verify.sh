@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 node --check static/app.js
+node --check static/arcade.js
+node --check static/activities.js
 node game.test.mjs
 python -m unittest -v
 if [ -n "${ESPEAK_BIN:-}" ]; then

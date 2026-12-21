@@ -2,7 +2,7 @@
 export function journey(mode,cards){
  const n=cards.length
  return window.GAKernel({
-   init:()=>({answers:[],route:[],remaining:cards.map((_,i)=>i),selected:mode===2?null:0}),
+   init:()=>({answers:[],route:[],remaining:cards.map((_,i)=>i),selected:[2,3].includes(mode)?null:0}),
    status:s=>s.remaining.length?'playing':'done',
    progress:s=>s.route.length/n,
    actions:s=>s.selected===null?s.remaining.map(i=>({id:'map'+i,i})):
@@ -12,7 +12,7 @@ export function journey(mode,cards){
      s.answers[s.selected]=a.v
      s.route.push(s.selected)
      s.remaining=s.remaining.filter(i=>i!==s.selected)
-     s.selected=mode===2?null:s.remaining[0]
+     s.selected=[2,3].includes(mode)?null:s.remaining[0]
    }
  }).api
 }

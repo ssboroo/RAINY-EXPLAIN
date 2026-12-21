@@ -1,4 +1,4 @@
-import {journey} from './game.js'
+import {mountGames,award} from './arcade.js'
 const $=s=>document.querySelector(s), root=$('#root'), notice=$('#notice')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let paymentTimer
@@ -57,7 +57,7 @@ async function home(){
  show(`<div class="workspace"><section class="composer"><small>БАГШИЙН ӨРӨӨ</small><h1>Хичээл бүтээх</h1><button id="demo">Жишээ · Усны эргэлт</button><button id="seeds">Жишээ · Үрийн соёололт</button>
  <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
  <form><label>Хичээлийн нэр<input required maxlength="70" placeholder="Хичээлийн нэр" id="title"></label>
- <label>Хичээлийн төрөл<select id="mode">${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select></label>
+ <label>Хичээлийн төрөл<select id="mode"><option value="-1">Тоглоомыг эхээс автоматаар сонгох</option>${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select></label>
  <label>PDF • 10 МБ хүртэл, эхний 40 хуудас • скан 12 хүртэл<input type="file" accept=".pdf"></label>
  <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button><button id="readPDF" type="button" hidden>PDF бичвэрийг хянах</button></form></section>
  <section id="library"><small>МИНИЙ САН　 /　 ${user.lessons.length}</small><h2>Хичээлүүд</h2>
@@ -168,14 +168,14 @@ async function openLesson(id){
  if($('#back'))$('#back').onclick=home
  classroom(id,teacher,parent)
  $('#refresh').onclick=()=>openLesson(id)
- if(parent){$('#print').onclick=()=>print();return}
+ if(parent){$('.hero').insertAdjacentHTML('beforeend',award(d.marks.game,n));$('#print').onclick=()=>print();return}
  if(teacher){
    $('#back').onclick=home
    $('form').onsubmit=async e=>{e.preventDefault();await api('/'+id+'/invite',JSON.stringify({alias:$('input').value}));await openLesson(id)}
  }else{
-   if($('#play'))$('#play').onclick=play
    if($('#test'))$('#test').onclick=exam
  }
+ mountGames({lesson:d,teacher,api,show,back:()=>openLesson(id),send})
  const target=$('#video')
  async function poll(state){
    if(!target.isConnected)return
@@ -230,43 +230,6 @@ function exam(){
    send('test',d.cards.map((c,i)=>c.test[1+Number(data.get('q'+i))]))
  }
 }
-function play(){
- const n=d.cards.length
- const game=window.__GA__=journey(d.mode,d.cards)
- game.reset(1)
- function step(){
-   const {route,answers,selected}=game.state(), turn=route.length
-   if(turn===n){
-     show('<section><h2>Барианд хүрлээ</h2>'+btn('submit','Оноогоо бүртгэх')+'</section>')
-     $('#submit').onclick=()=>send('game',answers)
-     return
-   }
-   if(selected===null){
-     show('<section class="hero"><h2>Дараагийн өртөөгөө сонго</h2><p>Бүх өртөөгөөр аялж асуултад хариулаарай.</p>'+game.legalActions().map(a=>btn(a.id,'Өртөө '+(a.i+1))).join('')+'</section>')
-     for(const a of game.legalActions())$('#'+a.id).onclick=()=>{game.step(a.id);step()}
-     return
-   }
-   show(`<section class="hero"><small>${user.modes[d.mode]}　 ${turn+1} / ${n}</small><div class="track">${d.cards.map((_,i)=>i===selected?'♞':route.includes(i)?'●':'○').join('　')}</div><progress value="${game.progress()}" max="1"></progress>
-   <h2>${esc(d.cards[selected].game[0])}</h2>${game.legalActions().map(a=>btn('a'+a.id,esc(a.v))).join('')}</section>`)
-   if([1,3].includes(d.mode)){
-     const actions=game.legalActions()
-     const form=document.createElement('form')
-     form.innerHTML='<input required autocomplete="off" placeholder="Хариултаа бичнэ үү"><button>Шалгах</button>'
-     $('.hero').append(form)
-     form.onsubmit=e=>{
-       e.preventDefault()
-       const a=actions.find(x=>x.v.trim()===form.querySelector('input').value.trim())
-       if(!a){notice.textContent='Сонголтоос нэгийг яг адил бичнэ үү.';return}
-       game.step(a.id);step()
-     }
-     for(const a of actions)$('#a'+a.id).disabled=true
-     return
-   }
-   for(const a of game.legalActions())$('#a'+a.id).onclick=()=>{game.step(a.id);step()}
- }
- step()
-}
-
 function management(){
  if(user.admin){
    root.insertAdjacentHTML('beforeend',`<section><h2>Багшийн эрх</h2>
@@ -425,7 +388,7 @@ function overview(){
  <h1>${esc(all[0].alias)}</h1><p>${all.length} хичээл　 ·　 ${done.length} шалгалт өгсөн　 ·　 Нийт гүйцэтгэл ${pct}</p></section>
  <div class="row"><h2>Бүх хичээл</h2>${btn('reload','Шинэчлэх')}${parent?btn('print','Тайлан хэвлэх'):''}</div>
  <div class="features">${all.map(l=>`<section><small>${user.modes[l.mode]}</small><h2>${esc(l.title)}</h2>
- <p>Тоглоом　${grade(l,'game')}<br>Шалгалт　${grade(l,'test')}<br>Дасгал　${l.reviewed?'Үнэлсэн':l.done?'Илгээсэн':'Хүлээгдэж байна'}</p>
+ <p>Тоглоом　${grade(l,'game')}<br>Шалгалт　${grade(l,'test')}<br>Дасгал　${l.reviewed?'Үнэлсэн':l.done?'Илгээсэн':'Хүлээгдэж байна'}</p>${award(l.marks.game,l.total)}
  <button data-id="${l.id}">${parent?'Тайлан харах':'Хичээл нээх'} →</button></section>`).join('')}</div>`)
  $('#reload').onclick=home
  if(parent)$('#print').onclick=()=>print()

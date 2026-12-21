@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from lessons import generate, extract, MODES
+from subjects import detect_mode
 from movie import render
 import billing
 import maintenance
@@ -55,6 +56,10 @@ with closing(db()) as c:
     CREATE TABLE IF NOT EXISTS work(token TEXT PRIMARY KEY,body TEXT,feedback TEXT);
     CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,owner TEXT,amount INTEGER,paid INTEGER,qr TEXT,invoice TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS races(lid TEXT PRIMARY KEY,round_id TEXT NOT NULL,deadline REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS moves(lid TEXT NOT NULL,round_id TEXT NOT NULL,token TEXT NOT NULL,
+        idx INTEGER NOT NULL,answer TEXT NOT NULL,at REAL NOT NULL,
+        PRIMARY KEY(lid,round_id,token,idx));
     CREATE TABLE IF NOT EXISTS plans(owner TEXT PRIMARY KEY,expires INTEGER);
 
     """)
@@ -243,6 +248,7 @@ def draft(title:str,mode:int,x_key:str=Header()):
     if billing.enabled() and owner!='root':
         with closing(db()) as c:
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
+    if mode==-1:mode=detect_mode(title,'')
     if not title.strip() or len(title)>70 or not 0<=mode<len(MODES):raise HTTPException(422)
     if title.strip().casefold()=='үрийн соёололт':
         from demo import SEEDS
@@ -277,9 +283,10 @@ async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:boo
     if billing.enabled() and owner!='root':
         with closing(db()) as c:
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
-    if not 0<=mode<len(MODES) or not 1<=len(title.strip())<=70: raise HTTPException(422,'Гарчиг эсвэл төрөл буруу.')
+    if not -1<=mode<len(MODES) or not 1<=len(title.strip())<=70: raise HTTPException(422,'Гарчиг эсвэл төрөл буруу.')
     if topic:raise HTTPException(422,'Нооргоо эхлээд шалгаж батална уу.')
     text=await read_material(request)
+    if mode==-1:mode=detect_mode(title,text)
     cards=await run_in_threadpool(generate,title if topic else text,mode,topic)
     lid=secrets.token_hex(10)
     with closing(db()) as c:
@@ -362,6 +369,8 @@ def lesson(lid:str,x_key:str=Header()):
         if p:
             d['alias']=p['alias']
             d['marks']=score(p,cards)
+            if role=='student' and 'game' not in d['marks']:
+                d['checkpoint']=saved_moves(c,lid,'solo',p['token'])
             answers=json.loads(p['answers'])
             for i,a in enumerate(cards):
                 item=dict(task=a['task'],example=a['example']) if role=='student' else {}
@@ -369,6 +378,8 @@ def lesson(lid:str,x_key:str=Header()):
                     q,correct,*others=a[k]
                     if k in answers:
                         item[k]=[q,answers[k][i],correct]
+                        if role=='student' and k=='game':
+                            item['practice']=[q,*random.sample(a[k][1:],len(a[k])-1)]
                     elif role=='student':
                         choices=[correct,*others]
                         random.shuffle(choices)
@@ -426,9 +437,113 @@ def submit(lid:str,kind:str,body:Attempt,x_key:str=Header()):
         a=json.loads(p['answers'])
         if kind in a: raise HTTPException(409,'Өмнө нь илгээсэн байна.')
         if len(cards)!=len(body.answers) or any(v not in card[kind][1:] for v,card in zip(body.answers,cards)): raise HTTPException(422)
+        if kind=='game':
+            moves=saved_moves(c,lid,'solo',p['token'])
+            if any(body.answers[m['idx']]!=m['answer'] for m in moves):
+                raise HTTPException(409,'Хадгалсан хариулт өөр байна. Хичээлээ дахин нээнэ үү.')
+            c.execute("DELETE FROM moves WHERE token=? AND round_id='solo'",(p['token'],))
         a[kind]=body.answers
         c.execute('UPDATE pupil SET answers=? WHERE token=?',(json.dumps(a),p['token']))
         c.commit()
+
+def saved_moves(c,lid,rid,token):
+    return [dict(r) for r in c.execute(
+        'SELECT idx,answer FROM moves WHERE lid=? AND round_id=? AND token=? ORDER BY at,rowid',
+        (lid,rid,token))]
+
+class Move(BaseModel):
+    round_id:str=Field(min_length=1,max_length=32)
+    idx:int=Field(ge=0,lt=10)
+    answer:str=Field(min_length=1,max_length=1200)
+
+@app.post('/api/{lid}/move')
+def move(lid:str,body:Move,x_key:str=Header()):
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        role,p=access(c,x_key,lid)
+        if role!='student':raise HTTPException(403)
+        rid=body.round_id
+        if rid=='solo':
+            if 'game' in json.loads(p['answers']):raise HTTPException(409,'Дүн бүртгэгдсэн байна.')
+        elif not c.execute('SELECT 1 FROM races WHERE lid=? AND round_id=? AND deadline>?',
+                           (lid,rid,time.time())).fetchone():
+            raise HTTPException(409,'Уралдаан дууссан байна.')
+        cards=json.loads(one(c,'SELECT cards FROM lesson WHERE id=?',lid)['cards'])
+        if body.idx>=len(cards) or body.answer not in cards[body.idx]['game'][1:]:
+            raise HTTPException(422,'Сонголт буруу байна.')
+        values=(lid,rid,p['token'],body.idx)
+        prev=c.execute('SELECT answer FROM moves WHERE lid=? AND round_id=? AND token=? AND idx=?',values).fetchone()
+        if prev and prev[0]!=body.answer:
+            raise HTTPException(409,'Энэ асуултад хариулсан байна. Дахин нээнэ үү.')
+        if not prev:
+            c.execute('INSERT INTO moves VALUES(?,?,?,?,?,?)',(*values,body.answer,time.time()))
+        c.commit()
+        return True
+
+class Race(BaseModel):
+    seconds:Literal[60,120,300]=120
+
+@app.post('/api/{lid}/race')
+def start_race(lid:str,body:Race,x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if not c.execute('SELECT 1 FROM pupil WHERE lid=?',(lid,)).fetchone():
+            raise HTTPException(409,'Эхлээд сурагч нэмнэ үү.')
+        if c.execute('SELECT 1 FROM races WHERE lid=? AND deadline>?',(lid,time.time())).fetchone():
+            raise HTTPException(409,'Уралдаан үргэлжилж байна.')
+        rid=secrets.token_hex(10)
+        c.execute("DELETE FROM moves WHERE lid=? AND round_id!='solo'",(lid,))
+        c.execute('INSERT OR REPLACE INTO races VALUES(?,?,?)',(lid,rid,time.time()+body.seconds))
+        c.commit()
+        return rid
+
+@app.post('/api/{lid}/race/{rid}/close')
+def close_race(lid:str,rid:str,x_key:str=Header()):
+    teacher(x_key,lid)
+    with closing(db()) as c:
+        if not c.execute('UPDATE races SET deadline=0 WHERE lid=? AND round_id=?',(lid,rid)).rowcount:
+            raise HTTPException(409)
+    return True
+
+@app.get('/api/{lid}/race')
+def leaderboard(lid:str,x_key:str=Header()):
+    with closing(db()) as c:
+        c.execute('BEGIN')
+        role,p=access(c,x_key,lid)
+        if role=='parent':raise HTTPException(403)
+        if not p:teacher(x_key,lid)
+        race=c.execute('SELECT * FROM races WHERE lid=?',(lid,)).fetchone()
+        if not race:return None
+        rid=race['round_id']
+        cards=json.loads(one(c,'SELECT cards FROM lesson WHERE id=?',lid)['cards'])
+        board={}
+        rows=c.execute("""SELECT p.alias,m.idx,m.answer,m.at FROM moves m JOIN pupil p
+          ON m.token=p.token AND m.lid=p.lid WHERE m.lid=? AND m.round_id=? ORDER BY m.at""",(lid,rid))
+        for row in rows:
+            entry=board.setdefault(row['alias'],dict(alias=row['alias'],points=0,count=0))
+            entry['points']+=int(row['answer']==cards[row['idx']]['game'][1])
+            entry['count']+=1
+            entry['last']=row['at']
+        ranking=sorted(board.values(),key=lambda r:(-r['points'],-r['count'],r['last']))
+        for item in ranking:item.pop('last')
+        return dict(id=rid,remaining=max(0,race['deadline']-time.time()),ranking=ranking,
+                    moves=saved_moves(c,lid,rid,p['token']) if p else [])
+
+@app.get('/api/{lid}/puzzle/{idx}')
+def puzzle(lid:str,idx:int,x_key:str=Header()):
+    with closing(db()) as c:
+        role,p=access(c,x_key,lid)
+        if role!='student' or 'game' not in json.loads(p['answers']):raise HTTPException(403)
+        item=one(c,'SELECT title,cards,studio FROM lesson WHERE id=?',lid)
+        cards=json.loads(item['cards'])
+        if not 0<=idx<len(cards):raise HTTPException(404)
+        studio=json.loads(item['studio']) if item['studio'] else None
+        style=studio[idx]['style'] if studio else 'auto'
+        img=main_scene(item['title'],cards[idx]['line'],idx,len(cards),style)(.82,1)
+        out=io.BytesIO()
+        img.resize((960,540)).save(out,'JPEG',quality=91)
+        return Response(out.getvalue(),media_type='image/jpeg')
 
 @app.get('/api/{lid}/movie')
 def movie(lid:str,x_key:str=Header()):
@@ -560,6 +675,8 @@ def remove(lid:str,x_key:str=Header()):
         if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state'] in ('rendering','revoicing'):raise HTTPException(409,'Видео боловсруулж байна.')
         c.execute('DELETE FROM work WHERE token IN (SELECT token FROM pupil WHERE lid=?)',(lid,))
         c.execute('DELETE FROM pupil WHERE lid=?',(lid,))
+        c.execute('DELETE FROM moves WHERE lid=?',(lid,))
+        c.execute('DELETE FROM races WHERE lid=?',(lid,))
         c.execute('DELETE FROM lesson WHERE id=?',(lid,))
         c.commit()
     if (ROOT/lid).exists():shutil.rmtree(ROOT/lid)

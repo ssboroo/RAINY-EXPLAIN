@@ -79,3 +79,64 @@ video{border-radius:15px;background:#071828}
 .welcome #signup{background:#e8f4f2;color:#0d5856}
 #signupBox{margin-top:12px;text-align:left}#signupBox code{display:block;background:#ecf3f7;padding:12px;user-select:all;border-radius:10px}
 #health{line-height:2}#invoice img{display:block;margin:12px auto}
+
+/* Interactive classroom */
+.arena{max-width:920px;margin:4px auto;color:#f1f9ff;background:radial-gradient(ellipse at 90% 5%,#215d75,transparent 68%),#10283e;isolation:isolate}
+.arena.mode1,.arena.mode4{background:radial-gradient(ellipse at 85% 0,#5b4483,transparent 66%),#222445}
+.arena.mode5{background:radial-gradient(ellipse at 85% 0,#266757,transparent 66%),#0b3040}
+.arena .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.arena small{color:#8ce6d4}
+.arena h1{font-size:clamp(26px,4vw,42px);margin-top:22px;letter-spacing:-.025em}
+.arena h2{font-size:clamp(22px,4vw,33px);margin-top:18px}
+.arena p{color:#d2e5ef}
+.arena button{background:#ccf3ea;color:#0a3542;min-height:44px}
+.arena .bar button,.arena .cut{background:#ffffff19;color:white;font-size:14px}
+.arena button:hover:not(:disabled),.arena .aim{background:#ffda89;color:#1f3246}
+.arena progress{display:block;accent-color:#7de0c7;margin:12px 0}
+.arena button:disabled{cursor:default}
+.arena output{display:block;font-weight:700;color:#ffdc91;margin:8px 0}
+.arena .land{display:block;background:linear-gradient(#235c89,#81dad2);width:100%;border-radius:16px;margin:10px 0}
+.arena [data-stop]{cursor:pointer}
+.arena .choices,.arena .lanes{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin:12px 0}
+.arena .lanes{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none}
+.lanes button,.choices button{margin:0;padding:12px 5px;font-size:clamp(17px,2.6vw,23px)}
+.arena .pairs,.arena .bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.arena .pairs button{display:block;width:100%;font-size:16px}
+.arena .tiles button{font-size:21px;min-width:42px;padding:6px}
+.arena .eliminate>div{display:flex;gap:10px}
+.eliminate .option{flex:1}
+.arena .eliminate .option:disabled{text-decoration:line-through}
+.arena .bench svg{width:100%}
+.arena input[type=range]{padding:0;accent-color:#84edc7}
+.medal{display:block;width:fit-content;border-radius:16px;padding:9px 14px;background:#fff0c7;color:#684317;font-size:15px;font-weight:700;margin:12px 0}
+.race-panel{background:#edf7f6}
+.race-panel select{width:auto;margin:6px}
+.raceTime{color:#076a62;font-weight:700}
+.standings li,.arena #liveRanks li{border-bottom:1px solid #87a6ac50;padding:9px}
+.mosaic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.mosaic button{padding:0;margin:0;border-radius:3px;min-height:0;overflow:hidden}
+.mosaic button.aim{outline:4px solid #ffd95f;z-index:1}
+.mosaic canvas{width:100%;display:block}
+.mosaic button:disabled{opacity:1}
+.arena.saving .task{pointer-events:none}
+@keyframes leap{50%{transform:translateY(-60px)}}
+@keyframes appear{from{opacity:.45;transform:translateY(5px)}}
+@media(prefers-reduced-motion:no-preference){
+ .saving .traveller{animation:leap .22s ease}
+ .arena #challenge,.medal{animation:appear .2s ease-out}
+ .arena .bench circle{transition:cx .25s,cy .25s,fill .25s}
+}
+@media(max-width:560px){
+ .arena{padding:14px}.arena .bar{gap:3px}.arena .bar button{padding:8px}
+ .arena .bar small{font-size:10px;letter-spacing:0}
+ .arena .bench{grid-template-columns:1fr}
+ .arena .pairs{gap:6px}.arena .pairs button{padding:11px 7px}
+ .race-panel select{margin:6px 0}
+}
+@media print{.race-panel{display:none}}
+.memory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.memory button{display:grid;place-items:center;background:linear-gradient(135deg,#17596b,#21687e);padding:0;margin:0;aspect-ratio:16/9;border:2px solid #41879a;border-radius:9px;color:#b3f7e0;font-size:23px}
+.memory button.turned{border-color:#ffc950;overflow:hidden}
+.memory button:disabled{opacity:1;border-color:#61e9b5}
+.memory canvas{display:block;width:100%}
+@media(max-width:560px){.memory{grid-template-columns:repeat(2,minmax(0,1fr))}}

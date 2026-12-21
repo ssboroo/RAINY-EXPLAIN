@@ -13,7 +13,7 @@ Open http://127.0.0.1:8000 and enter the value of TEACHER_KEY. Keep it private. 
 
 ## Integrations
 
-- [Game-Anything](https://github.com/HKUDS/Game-Anything/tree/4dcacbef446eb20dc23953ffb70c71d76c7805d0/harness/agent-api/examples/market/game) ga-kernel.js runs the quiz journey, route selection and typed choice modes. Five subject presets share mechanics. No arbitrary generated code execution.
+- [Game-Anything](https://github.com/HKUDS/Game-Anything/tree/4dcacbef446eb20dc23953ffb70c71d76c7805d0/harness/agent-api/examples/market/game) ga-kernel.js tracks moves for six classroom activities, with separate practice, race and graded sessions. No arbitrary generated code execution.
 - [Explainer Video](https://github.com/doorlessai/explainer-video/tree/54a75ec737d3f184998b5efeff1e823d6253c048/core/runtime) motion.js drives a custom animated text and orbit scene with burned-in Mongolian text. Pillow and FFmpeg produce H.264 1080p at 24 fps. The upstream template gallery is not bundled. See both MIT notices.
 - [BoroDUB](https://github.com/ssboroo/BoroDUB/tree/74b04168f2e3f10501c77ac85566e9e598e19e27) is external. In an environment with its dependencies and licensed weights, set BORODUB_WORKER to the absolute engine/borodub_worker.py path, BORODUB_PYTHON to its Python executable, VOICE_MODEL to the model directory, VOICE_ENGINE to oron or vits and SPEAKER to female, male or the exact VITS ID. Paths must exist inside the runtime. The base Docker image contains no speech packages or weights. Docker defaults to the eSpeak NG Mongolian voice when the BoroDUB worker is unset. Native runs without ESPEAK_BIN or BoroDUB are silent. A configured synthesis failure stops export.
 - For AI generation set OLLAMA_MODEL to an installed Mongolian-capable model and OLLAMA_URL to a trusted local Ollama origin reachable by the app (default http://127.0.0.1:11434). The first 12,000 characters are sent to that endpoint. Without it, three or more short distinct sentences produce extractive fill-in-the-blank questions. Check correctness before use.
@@ -109,3 +109,28 @@ python maintenance.py restore private-backups/ARCHIVE.zip restored
 ```
 
 Шинэ сангаа шалгахдаа тусдаа орчинд DATA_DIR-ийг restored хавтасны үнэмлэхүй замаар тохируулж, өмнөх TEACHER_KEY-гээ ашиглана. Docker ашиглавал шинэ хавтсыг /srv/data замд холбож, контейнерийн 10001 дугаартай хэрэглэгчид унших, бичих эрх өгнө. Сэргээсэн хувилбарын хичээл, дүн, видео нээгдэж байгааг шалгатал хуучин сангаа хадгална.
+
+## Тоглоомын сан
+
+Бичвэр эсвэл PDF оруулж «Тоглоомыг эхээс автоматаар сонгох» тохиргоог ашиглана. Үгийн хос, гарчиг, бодлого, он, түлхүүр үгээр тохирох төрлийг сонгоно. Тохирох шинж тэмдэг олдохгүй бол хугацаатай сорил сонгогдоно. Багш төрлийг гараар сонгож болно. Хичээлийн асуулт, сонголтуудыг ашиглан тоглоомын үе бүрийг үүсгэнэ. Сурагч урихаас өмнө «Багшийн туршилт» товчоор тоглож үзнэ.
+
+| Төрөл | Үйлдэл |
+|---|---|
+| Тооны арлууд | Сумтай товч ба Enter ашиглаж эсвэл шууд дарж зөв хариутай арал руу үсэрнэ. |
+| Үсгийн эвлүүлэг | Үсгийн хавтангаар үг бүтээнэ. Мөн гараас бичих, сонголт харах боломжтой. |
+| Цаг хугацааны аялал | Газрын зургаас өртөөгөө дурын дарааллаар сонгоно. |
+| Үгийн хос | Зүүн талын утгыг баруун талын үгтэй тааруулна. |
+| Сорилын цаг | Сонголтыг хасаж, буцааж сэргээнэ. Нэг асуултын 30 секунд нь дасгалын зорилт. |
+| Туршилтын өрөө | Усны төлөв эсвэл сорьцын хувийг өөрчилж ажиглалтаа тэмдэглээд асуултад хариулна. |
+
+Оноотой аяллын хариулт бүр серверт хадгалагдана. Хадгалсан сонголтыг өөрчлөхгүй. Бүх үеийг дуусгаад «Оноогоо бүртгэх» товчийг нэг удаа дарна. Зөв хариулт бүр 10 оноотой. Бүгд зөв бол гурван од, 65 хувиас дээш буюу тэнцүү бол хоёр од, бусад эерэг оноонд нэг од өгнө. Дараа нь дүнгээ өөрчлөхгүйгээр давтах, хичээлийн зургаар есөн хэсэгтэй эвлүүлэг тоглох, ижил зураг олох боломжтой.
+
+### Ангийн уралдаан
+
+Багш хичээлд сурагч нэмээд 1, 2 эсвэл 5 минутын хугацаа сонгон эхлүүлнэ. Сурагч тухайн хичээлдээ нэвтэрч «Уралдах» товч дарна. Бүгд нэг серверт холбогдоно. Серверийн цагаар хугацааг тооцож, ойролцоогоор гурван секунд тутам самбарыг шинэчилнэ. Зөв хариултын тоогоор эрэмбэлнэ. Тэнцвэл илүү олон асуултад хариулсан, дараа нь сүүлийн хариултаа эрт илгээсэн сурагч түрүүлнэ. Уралдаан ижил даалгаврыг ашигладаг учраас давтлагаар ашиглахад тохиромжтой. Шинэ уралдаан эхлэхэд өмнөх уралдааны самбар солигдоно. Сурагчийн албан ёсны дүн хэвээр үлдэнэ.
+
+### Туршилт, тараах жишээ
+
+Хамаарлууд болон Playwright Chromium суулгасан орчинд `python arcade_browser.py` ажиллуулахад тусдаа түр сан үүсгэн зургаан тоглоом, ахиц, зураг, хоёр сурагчийн уралдааныг шалгана. Энэ туршилтад видео кодлох ажлыг алгасна. `sh verify.sh` нь сервер, тоглоомын дүрэм, дүрс болон дууны шалгалтыг ажиллуулна.
+
+`python offline_demo.py RAINY-Games.html` тушаалаар интернэтгүй тоглох жишээ гаргана. Бэлтгэсэн асуулт, хариу, зургийг дотроо агуулсан тул зөвхөн дадлагад ашиглана. Бодит ангийн өгөгдөл, нэвтрэх түлхүүр орохгүй.
