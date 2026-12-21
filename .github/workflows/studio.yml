@@ -1,0 +1,26 @@
+name: Rainy Video Studio
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/studio.yml'
+      - 'scenes.py'
+      - 'shapes.py'
+      - 'narration.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install -r desktop/requirements.txt
+      - name: Check native voice and encoder
+        run: |
+          python -c "import espeakng_loader as e,imageio_ffmpeg as f;print(e.get_library_path(), e.get_data_path(), f.get_ffmpeg_exe())"
+          Get-ChildItem -Recurse (python -c "import espeakng_loader as e;print(e.get_data_path())") -Filter mn*
