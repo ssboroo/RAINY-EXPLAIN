@@ -5,6 +5,11 @@ from scenes import main_scene
 
 class Media(unittest.TestCase):
     def test_mongolian(self):
+        self.assertEqual(spoken("60км/ц"),"цагт жаран километр")
+        self.assertEqual(spoken("-5°С"),"хасах таван хэм")
+        self.assertEqual(spoken("3.14"),"гурав бүхэл зууны арван дөрөв")
+        self.assertEqual(spoken("4-р анги"),"дөрөвдүгээр анги")
+        self.assertEqual(spoken("12/3=4"),"арван хоёр хуваах гурав тэнцүү дөрөв")
         self.assertEqual(spoken('1206 онд'),'нэг мянган хоёр зуун зургаан онд')
         self.assertEqual(spoken('7км'),'долоон километр')
         self.assertEqual(spoken('20%'),'хорин хувь')

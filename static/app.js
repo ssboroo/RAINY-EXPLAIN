@@ -18,7 +18,7 @@ async function api(path='',body,type='application/json'){
    const info=await res.json().catch(()=>({}))
    throw Error(typeof info.detail==='string'?info.detail:'Хүсэлт амжилтгүй боллоо.')
  }
- return /\/(movie|subtitles)$/.test(path)?res.blob():res.json()
+ return /^(audio|video)\//.test(res.headers.get('content-type'))||path.endsWith('/subtitles')?res.blob():res.json()
 }
 window.onunhandledrejection=e=>{notice.textContent=e.reason.message}
 $('#logout').onclick=()=>location.reload()
@@ -43,6 +43,7 @@ async function home(){
  <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Гарчгаар ноорог гаргаж хянах</label>':''}<button>Хичээл үүсгэх →</button></form></section>
  <h2>Миний хичээлүүд</h2>${user.lessons.map(l=>'<button data-id="'+l.id+'">'+esc(l.title)+'</button>').join('')||'Хичээл алга.'}`)
  management()
+ if(user.voice)voicePanel()
  const topic=$('#topic')
  if(topic)topic.onchange=()=>{
    $('form button').textContent=topic.checked?'Ноорог гаргах':'Хичээл үүсгэх →'
@@ -68,6 +69,10 @@ async function home(){
        notice.textContent=(result.source==='library'?'Бэлтгэсэн хичээл. ':'AI ноорог. ')+(result.warning?'Давхардсан эсвэл дутуу өгүүлбэр байж болзошгүй. ':'')+'Баримт, найруулгыг засаж шалгаад хичээлээ үүсгэнэ үү.'
        b.dataset.review='true'
        return
+     }
+     if($('#speed')){
+       query.set('speed',$('#speed').value)
+       query.set('speaker',$('#speaker').value)
      }
      await openLesson(await api('?'+query,f||$('textarea').value,f?'application/pdf':'text/plain'))
    }finally{b.disabled=false;b.textContent=topic?.checked?'Ноорог гаргах':b.dataset.review?'Эхийг баталж хичээл үүсгэх':'Хичээл үүсгэх →'}
@@ -105,11 +110,16 @@ async function openLesson(id){
  const target=$('#video')
  async function poll(state){
    if(!target.isConnected)return
-   if(state==='rendering'){
+   if(state==='rendering'||state==='revoicing'){
      target.textContent='Видео бэлтгэж байна…'
-     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;d.subtitles=data.subtitles;poll(data.state)}},5000)
+     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.voice_failed=data.voice_failed;d.speaker=data.speaker;d.speed=data.speed;d.cues=data.cues;d.subtitles=data.subtitles;poll(data.state)}},5000)
    }else if(state==='ready'){
      target.innerHTML=btn('watch','Видео үзэх')
+     if(teacher&&user.voice){
+       if(d.voice_failed)notice.textContent='Шинэ дуу үүссэнгүй. Өмнөх бичлэгийг хэвээр үлдээлээ.'
+       target.insertAdjacentHTML('beforeend',btn('changeVoice','Дууг шинэчлэх'))
+       $('#changeVoice').onclick=()=>voicePanel(id)
+     }
      $('#watch').onclick=async()=>{
        const blob=await api('/'+id+'/movie')
        if(!target.isConnected)return
@@ -339,5 +349,59 @@ function editAssessment(id,lesson){
      notice.textContent='Даалгаврыг хадгаллаа.'
    }catch(error){form.querySelector('[role=alert]').textContent=error.message}
    finally{buttons.forEach(b=>b.disabled=false)}
+ }
+}
+
+async function voicePanel(id){
+ if(id){
+   show(btn('return','← Хичээл рүү буцах')+'<section class="hero"><h1>'+esc(d.title)+'</h1><p>Хичээлийн агуулга, сурагчдын дүн хэвээр үлдэнэ. Дууг шинэчлэх үед видео түр хаагдана.</p></section>')
+   $('#return').onclick=()=>openLesson(id)
+ }
+ const form=id?$('.hero'):$('form')
+ form.insertAdjacentHTML('afterend',`<section class="speech"><h2>Монгол дуу оруулга</h2>
+ <label>Хоолой<select id="speaker"><option value="">Үндсэн хоолой</option></select></label>
+ <label>Унших хурд<select id="speed">${[90,95,100,105,110].map(n=>'<option value="'+n+'" '+(n===100?'selected':'')+'>'+n+'%</option>').join('')}</select></label>
+ ${btn('listen','Жишээ сонсох')}<audio controls hidden></audio><p role="status">Хоолойг шалгаж байна…</p></section>`)
+ const panel=$('.speech'),select=$('#speaker'),speed=$('#speed'),audio=panel.querySelector('audio')
+ const status=panel.querySelector('p'),listen=$('#listen')
+ listen.disabled=true
+ try{
+   const result=await api('/voices')
+   if(!panel.isConnected)return
+   result.names.forEach((name,i)=>select.add(new Option('Хоолой '+(i+1)+' · '+name,name)))
+   status.textContent=result.neural?'BoroDUB · Монгол нейрон хоолой':'Монгол нийлэг хоолой'
+   if(id){
+     if(result.names.includes(d.speaker))select.value=d.speaker
+     speed.value=String(d.speed)
+     panel.insertAdjacentHTML('beforeend',btn('applyVoice','Энэ хоолойгоор дахин уншуулах'))
+     $('#applyVoice').onclick=async e=>{
+       const button=e.currentTarget
+       button.disabled=true
+       try{
+         const query=new URLSearchParams({speaker:select.value,speed:speed.value})
+         await api('/'+id+'/voice?'+query,'{}')
+         if(panel.isConnected)await openLesson(id)
+       }finally{button.disabled=false}
+     }
+   }
+   select.disabled=!result.names.length
+   listen.disabled=false
+ }catch(error){status.textContent='Хоолойн жагсаалт ачаалагдсангүй.';return}
+ speed.onchange=select.onchange=()=>{audio.pause();audio.hidden=true}
+ listen.onclick=async()=>{
+   const query=new URLSearchParams({speaker:select.value,speed:speed.value})
+   listen.disabled=true
+   listen.textContent='Дуу бэлтгэж байна…'
+   audio.pause()
+   audio.hidden=true
+   try{
+     const blob=await api('/preview?'+query,'{}')
+     if(!panel.isConnected||query.get('speaker')!==select.value||query.get('speed')!==speed.value)return
+     if(url)URL.revokeObjectURL(url)
+     audio.src=url=URL.createObjectURL(blob)
+     audio.hidden=false
+     await audio.play().catch(()=>{})
+   }catch(error){status.textContent='Жишээ дуу үүссэнгүй. Хоолойн тохиргоогоо шалгана уу.'}
+   finally{listen.disabled=false;listen.textContent='Жишээ сонсох'}
  }
 }

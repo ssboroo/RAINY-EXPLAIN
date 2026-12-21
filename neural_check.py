@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,tempfile,wave
 from huggingface_hub import snapshot_download
-from narration import synthesize
+from narration import synthesize, voices
 
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
@@ -10,7 +10,9 @@ with tempfile.TemporaryDirectory() as tmp:
              revision='61ec0fb022be472719954a2ee29949da33c32cfd',
              allow_patterns=['config.json','best_model.pth','speakers.pth'])
     os.environ.update(VOICE_MODEL=model,VOICE_ENGINE='vits')
-    files=synthesize(root,['Усны эргэлт хэрхэн явагддаг вэ?','Ус хөрөхөд жижиг дуслууд үүснэ.'])
+    names=voices()
+    assert names
+    files=synthesize(root,['Усны эргэлт хэрхэн явагддаг вэ?','Ус хөрөхөд жижиг дуслууд үүснэ.'],speaker=names[0],speed=95)
     assert len(files)==2
     for file in files:
         with wave.open(str(file)) as wav:

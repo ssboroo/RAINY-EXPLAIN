@@ -8,3 +8,4 @@ input[type=checkbox]{width:auto;margin:10px}#delete{background:#963752}#issued,c
 .questions label:nth-of-type(2){color:#08634f;font-weight:650}
 .savebar{position:sticky;bottom:0;background:#f1f4fa;padding:8px 0;border-top:1px solid #ccd6eb}
 .savebar p{margin:0;color:#963752}
+.hero+.speech{background:white;color:#17284d}.hero .speech{background:#ffffff12;border-color:#ffffff35;padding:16px}.speech audio{max-width:100%;vertical-align:middle}.speech p{margin-bottom:0}.speech select{background:white;color:#17284d}

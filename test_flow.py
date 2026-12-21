@@ -12,6 +12,43 @@ def auth(token): return {'X-Key':token}
 admin=auth(server.KEY)
 
 class Flow(unittest.TestCase):
+    def test_voice_settings(self):
+        with patch.object(server,'voices',return_value=('mn1','mn2')),patch.object(server.worker,'submit'):
+            self.assertEqual(client.get('/api/voices',headers=admin).json()['names'],['mn1','mn2'])
+            for query in ['speaker=bad','speed=0']:
+                self.assertEqual(client.post('/api/preview?'+query,headers=admin).status_code,422)
+            path='/api/'+client.post('/api?title=Voice&mode=0&speaker=mn2&speed=95',content='4+5, 7×3, 9−2',headers=admin).json()
+            lesson=client.get(path,headers=admin).json()
+            with patch.object(server,'render') as render:
+                server.film(lesson['id'],'Voice',lesson['cards'])
+                self.assertEqual(render.call_args.kwargs,dict(speaker='mn2',speed=95))
+            client.post(path+'/invite',headers=admin,json=dict(alias='Student'))
+            student=auth(client.get(path,headers=admin).json()['people'][0]['token'])
+            self.assertEqual(client.post('/api/preview',headers=student).status_code,403)
+            self.assertEqual(client.get('/api/voices',headers=student).status_code,403)
+            with patch.dict(os.environ,ESPEAK_BIN='test'):
+                self.assertEqual(client.post(path+'/voice',headers=student).status_code,403)
+                self.assertEqual(client.post(path+'/voice?speed=90',headers=admin).status_code,200)
+                self.assertEqual(client.post(path+'/voice',headers=admin).status_code,409)
+                def sample(folder,*args):
+                    folder.mkdir(parents=True)
+                    (folder/'lesson.mp4').write_bytes(b'video')
+                    (folder/'lesson.srt').write_bytes(b'captions')
+                    (folder/'cues.json').write_text('[1,2,3]')
+                with patch.object(server,'render',sample):
+                    server.replace_voice(lesson['id'],'Voice',[],None,90)
+                self.assertEqual(client.get(path+'/movie',headers=student).content,b'video')
+                self.assertEqual(client.get(path+'/subtitles',headers=student).content,b'captions')
+                self.assertEqual(client.post(path+'/voice',headers=admin).status_code,200)
+                with patch.object(server,'render',side_effect=ValueError),self.assertLogs(level='ERROR'):
+                    server.replace_voice(lesson['id'],'Voice',[],None,100)
+                saved=client.get(path,headers=admin).json()
+                self.assertEqual((saved['voice_failed'],saved['speed']),(1,90))
+                self.assertEqual(client.get(path+'/movie',headers=student).content,b'video')
+        if os.getenv('ESPEAK_BIN'):
+            sample=client.post('/api/preview?speed=95',headers=admin)
+            self.assertEqual(sample.content[:4],b'RIFF')
+
     def test_assessment(self):
         with patch.object(server.worker,'submit'):
             path='/api/'+client.post('/api?title=Math&mode=0',content='4+5, 7×3, 9−2',headers=admin).json()

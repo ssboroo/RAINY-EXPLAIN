@@ -1,4 +1,6 @@
-import hashlib, logging, time, shutil
+import hashlib, logging, time, shutil, tempfile
+from fastapi.responses import Response
+from narration import voices, synthesize
 import os, secrets, sqlite3, json, random
 from pathlib import Path
 from contextlib import closing
@@ -40,6 +42,9 @@ with closing(db()) as c:
         c.execute("ALTER TABLE lesson ADD COLUMN owner TEXT DEFAULT 'root'")
 
     c.execute('BEGIN IMMEDIATE')
+    for column,spec in [('speaker','TEXT'),('speed','INTEGER DEFAULT 100'),('media',"TEXT DEFAULT ''"),('voice_failed','INTEGER DEFAULT 0')]:
+        if column not in [r[1] for r in c.execute('PRAGMA table_info(lesson)')]:
+            c.execute(f'ALTER TABLE lesson ADD COLUMN {column} {spec}')
     if 'student_key' not in [r[1] for r in c.execute('PRAGMA table_info(pupil)')]:
         c.execute("ALTER TABLE pupil ADD COLUMN student_key TEXT")
         c.execute("ALTER TABLE pupil ADD COLUMN parent_key TEXT")
@@ -107,12 +112,34 @@ def index(x_key:str=Header()):
 def film(lid,title,cards):
     state='failed'
     try:
-        render(ROOT/lid,title,[a['line'] for a in cards])
+        with closing(db()) as c:
+            options=one(c,'SELECT speaker,speed FROM lesson WHERE id=?',lid)
+        render(ROOT/lid,title,[a['line'] for a in cards],**options)
         state='ready'
     except Exception as exc:
         logging.error('Export %s failed (%s)',lid,type(exc).__name__)
     finally:
         with closing(db()) as c: c.execute('UPDATE lesson SET state=? WHERE id=?',(state,lid))
+
+def voice_options(speaker,speed):
+    if speed not in (90,95,100,105,110):
+        raise HTTPException(422,'Унших хурд буруу.')
+    if speaker and speaker not in voices():
+        raise HTTPException(422,'Сонгосон хоолой олдсонгүй.')
+
+@app.get('/api/voices')
+def available_voices(x_key:str=Header()):
+    teacher(x_key)
+    return dict(names=voices(),neural=bool(os.getenv('BORODUB_WORKER')))
+
+@app.post('/api/preview')
+def preview(speed:int=100,speaker:str='',x_key:str=Header()):
+    teacher(x_key)
+    voice_options(speaker,speed)
+    with tempfile.TemporaryDirectory() as temp:
+        files=synthesize(Path(temp),['Сайн байна уу? Өнөөдөр бид усны эргэлтийн тухай хамтдаа судалъя.'],speaker,speed)
+        if not files:raise HTTPException(409,'Хоолой тохируулаагүй байна.')
+        return Response(files[0].read_bytes(),media_type='audio/wav')
 
 @app.post('/api/draft')
 def draft(title:str,mode:int,x_key:str=Header()):
@@ -131,8 +158,9 @@ def draft(title:str,mode:int,x_key:str=Header()):
     return dict(lines=lines,source='model',warning=repeated or any('...' in s for s in lines))
 
 @app.post('/api')
-async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False):
+async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:bool=False,speaker:str='',speed:int=100):
     owner=teacher(x_key)
+    await run_in_threadpool(voice_options,speaker,speed)
     if billing.enabled() and owner!='root':
         with closing(db()) as c:
             if billing.expiry(c,owner)<=time.time():raise HTTPException(402,'Багшийн эрх сунгана уу.')
@@ -146,7 +174,7 @@ async def create(request:Request,title:str,mode:int,x_key:str=Header(),topic:boo
     cards=await run_in_threadpool(generate,title if topic else text,mode,topic)
     lid=secrets.token_hex(10)
     with closing(db()) as c:
-        c.execute('INSERT INTO lesson(id,title,mode,cards,state,owner) VALUES(?,?,?,?,?,?)',(lid,title.strip(),mode,json.dumps(cards),'rendering',owner))
+        c.execute('INSERT INTO lesson(id,title,mode,cards,state,owner,speaker,speed) VALUES(?,?,?,?,?,?,?,?)',(lid,title.strip(),mode,json.dumps(cards),'rendering',owner,speaker or None,speed))
     worker.submit(film,lid,title,cards)
     return lid
 
@@ -199,13 +227,15 @@ def lesson(lid:str,x_key:str=Header()):
         d=one(c,'SELECT * FROM lesson WHERE id=?',lid)
         if not p:teacher(x_key,lid)
         d.pop('owner')
+        if p:d.pop('speaker')
         raw=d.pop('cards')
         if not p:d['revision']=hashlib.sha256(raw.encode()).hexdigest()
         cards=json.loads(raw)
-        cue=ROOT/lid/'cues.json'
+        folder=ROOT/lid/d.pop('media')
+        cue=folder/'cues.json'
         if d['state']=='ready' and cue.exists():
             d['cues']=json.loads(cue.read_text())
-            d['subtitles']=(ROOT/lid/'lesson.srt').exists()
+            d['subtitles']=(folder/'lesson.srt').exists()
         d['people']=[]
         for row in c.execute('SELECT * FROM pupil WHERE lid=?',(lid,)):
             if role=='parent' and row['parent_key']!=x_key: continue
@@ -295,13 +325,13 @@ def movie(lid:str,x_key:str=Header()):
         role,p=access(c,x_key,lid)
         if not p:teacher(x_key,lid)
         if p and (p['lid']!=lid or role=='parent'): raise HTTPException(403)
-        if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state']!='ready': raise HTTPException(409)
-    return FileResponse(ROOT/lid/'lesson.mp4',media_type='video/mp4')
+        item=one(c,'SELECT state,media FROM lesson WHERE id=?',lid)
+        if item['state']!='ready': raise HTTPException(409)
+    return FileResponse(ROOT/lid/item['media']/'lesson.mp4',media_type='video/mp4')
 
 @app.get('/api/{lid}/subtitles')
 def subtitles(lid:str,x_key:str=Header()):
-    movie(lid,x_key)
-    path=ROOT/lid/'lesson.srt'
+    path=Path(movie(lid,x_key).path).with_name('lesson.srt')
     if not path.is_file():raise HTTPException(404)
     return FileResponse(path,media_type='application/x-subrip',filename='lesson.srt')
 
@@ -353,6 +383,35 @@ def rotate(lid:str,name:Name,x_key:str=Header()):
         c.execute('UPDATE pupil SET student_key=?,parent_key=? WHERE student_key=?',(token,secrets.token_urlsafe(24),row[0]))
         c.commit()
 
+def replace_voice(lid,title,lines,speaker,speed):
+    try:
+        with closing(db()) as c:
+            current=one(c,'SELECT media FROM lesson WHERE id=?',lid)['media']
+        slot='voice-b' if current=='voice-a' else 'voice-a'
+        stage=ROOT/lid/slot
+        if stage.exists():shutil.rmtree(stage)
+        render(stage,title,lines,speaker,speed)
+        if not all((stage/name).stat().st_size for name in ('lesson.mp4','lesson.srt','cues.json')):
+            raise ValueError('Incomplete video')
+        with closing(db()) as c:
+            c.execute("UPDATE lesson SET state='ready',media=?,speaker=?,speed=?,voice_failed=0 WHERE id=?",(slot,speaker,speed,lid))
+    except Exception:
+        logging.exception('Voice replacement failed for %s',lid)
+        with closing(db()) as c:
+            c.execute("UPDATE lesson SET state='ready',voice_failed=1 WHERE id=?",(lid,))
+
+@app.post('/api/{lid}/voice')
+def revoice(lid:str,x_key:str=Header(),speaker:str='',speed:int=100):
+    teacher(x_key,lid)
+    if not (os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')):
+        raise HTTPException(409,'Хоолой тохируулаагүй байна.')
+    voice_options(speaker,speed)
+    with closing(db()) as c:
+        if not c.execute("UPDATE lesson SET state='revoicing' WHERE id=? AND state='ready'",(lid,)).rowcount:
+            raise HTTPException(409,'Видео бэлэн болоогүй байна.')
+        item=one(c,'SELECT title,cards FROM lesson WHERE id=?',lid)
+    worker.submit(replace_voice,lid,item['title'],[card['line'] for card in json.loads(item['cards'])],speaker or None,speed)
+
 @app.post('/api/{lid}/retry')
 def retry(lid:str,x_key:str=Header()):
     teacher(x_key,lid)
@@ -366,7 +425,7 @@ def remove(lid:str,x_key:str=Header()):
     teacher(x_key,lid)
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state']=='rendering':raise HTTPException(409,'Видео боловсруулж байна.')
+        if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state'] in ('rendering','revoicing'):raise HTTPException(409,'Видео боловсруулж байна.')
         c.execute('DELETE FROM work WHERE token IN (SELECT token FROM pupil WHERE lid=?)',(lid,))
         c.execute('DELETE FROM pupil WHERE lid=?',(lid,))
         c.execute('DELETE FROM lesson WHERE id=?',(lid,))
@@ -390,6 +449,7 @@ def callback(reference:str):
 
 def resume():
     with closing(db()) as c:
+        c.execute("UPDATE lesson SET state='ready',voice_failed=1 WHERE state='revoicing'")
         for row in c.execute("SELECT * FROM lesson WHERE state='rendering'"):
             worker.submit(film,row['id'],row['title'],json.loads(row['cards']))
 resume()

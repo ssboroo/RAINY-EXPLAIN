@@ -10,11 +10,11 @@ def stamp(t):
 def run(*args):
     return sp.check_output(args,timeout=900)
 
-def render(folder,title,lines):
+def render(folder,title,lines,speaker=None,speed=100):
     folder.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path=Path(tmp)
-        files=synthesize(path,lines)
+        files=synthesize(path,lines,speaker,speed)
         fps=24
         subtitles=[]
         parts=[]

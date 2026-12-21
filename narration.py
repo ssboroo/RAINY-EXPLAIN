@@ -1,5 +1,7 @@
 """Mongolian spoken forms, scene-level synthesis and mastering."""
-import json, os, re, subprocess as sp
+import json, os, re, subprocess as sp, tempfile, wave
+from array import array
+from functools import lru_cache
 
 
 DIGITS='тэг нэг хоёр гурав дөрөв тав зургаа долоо найм ес'.split()
@@ -21,8 +23,25 @@ def number(n,attr=False):
             return number(a,True)+' '+(joined if b or attr else plain)+(' '+number(b,attr) if b else '')
 
 def spoken(text):
-    text=text.replace('MP4','эм пи дөрөв')
+    text=text.replace('MP4','эм пи дөрөв').replace('°С','°C')
+    text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*км/ц(?:аг)?(?!\w)',r'цагт \1 километр',text)
+    text=re.sub(r'([0-9]+(?:\.[0-9]+)?)\s*м/с(?!\w)',r'секундэд \1 метр',text)
+    text=re.sub(r'(?<=\d)\s*°C', ' хэм',text)
+    if '=' in text:
+        text=re.sub(r'(?<=\d)\s*([*/])\s*(?=\d)',lambda m:' үржих ' if m[1]=='*' else ' хуваах ',text)
+    def ordinal(m):
+        n=int(m[1])
+        suffix=m[2]
+        if suffix=='р':
+            suffix='дүгээр' if n%10 in (1,4,9) or n%100==40 else 'дугаар'
+        return number(n)+suffix
+    text=re.sub(r'\b([0-9]{1,4})\s*-\s*(р|дугаар|дүгээр)\b',ordinal,text)
+    text=re.sub(r'(?<!\w)[-−](?=\d)','хасах ',text)
     text=re.sub(r'(?<=\d)\s*(?=кг|км|см|мм|мл|м\b)',' ',text)
+    def fraction(m):
+        denominator=['аравны','зууны','мянганы'][len(m[2])-1]
+        return number(int(m[1]))+' бүхэл '+denominator+' '+number(int(m[2]))
+    text=re.sub(r'(?<![\w.])([0-9]{1,12})\.([0-9]{1,3})(?![\d.]\d|\d)',fraction,text)
     text=re.sub(r'(?<=\d)\s*−\s*(?=\d)',' хасах ',text)
     text=re.sub(r'(?<=\d)\s*-\s*(?=\d)',' хасах ' if '=' in text else ' болон ',text)
     text=re.sub(r'(?<!\w)[-−](?=\d)','хасах ',text)
@@ -31,7 +50,7 @@ def spoken(text):
         raw=m[0]
         if len(raw)>12 or (len(raw)>1 and raw.startswith('0')):
             return ' '.join(DIGITS[int(x)] for x in raw)
-        units=r'\s*(?:он|жил|сар|өдөр|хүн|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
+        units=r'\s*(?:он|жил|сар|өдөр|хүн|хэм|километр|метр|минут|цаг|секунд|төгрөг|кг|км|см|мм|мл|м\b|%|₮|°C|ширхэг|удаа|сурагч)'
         return number(int(raw),bool(re.match(units,text[m.end():])))
     text=re.sub(r'(?<!\w)([0-9]{1,12})\.([0-9]+)',lambda m:number(int(m[1]))+' бүхэл '+ ' '.join(DIGITS[int(x)] for x in m[2]),text)
     text=re.sub('[0-9]+',convert,text)
@@ -40,7 +59,28 @@ def spoken(text):
         text=re.sub(pattern,' '+value+' ',text)
     return re.sub(r'\s+([.,!?])',r'\1',' '.join(text.split()))
 
-def synthesize(folder,lines):
+@lru_cache(maxsize=1)
+def voices():
+    if not os.getenv('BORODUB_WORKER') or os.getenv('VOICE_ENGINE')!='vits':
+        return ()
+    from voice_pack import prepare
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        model=prepare(os.environ['VOICE_MODEL'],Path(tmp)/'vits')
+        data=sp.check_output([os.getenv('BORODUB_PYTHON','python'),os.environ['BORODUB_WORKER'],'list-voices',model],timeout=240)
+        names=json.loads(data.decode().splitlines()[-1])['result']['voices']
+        if not names:raise ValueError('No Mongolian voices installed')
+        return tuple(names)
+
+def check_audio(file):
+    with wave.open(str(file)) as wav:
+        frames=wav.getnframes()
+        if wav.getframerate()!=48000 or wav.getnchannels()!=1 or not 4800<frames<=89*48000:
+            raise ValueError('Invalid speech duration or format')
+        if max(array('h',wav.readframes(frames)),default=0)<300:
+            raise ValueError('Silent speech')
+
+def synthesize(folder,lines,speaker=None,speed=100):
     engine=os.getenv('VOICE_ENGINE','oron')
     worker=os.getenv('BORODUB_WORKER')
     fallback=os.getenv('ESPEAK_BIN')
@@ -52,11 +92,9 @@ def synthesize(folder,lines):
         if engine=="vits":
             from voice_pack import prepare
             model=prepare(model,folder/"vits")
-        speaker=os.getenv('SPEAKER')
+        speaker=speaker or os.getenv('SPEAKER')
         if engine=='vits' and not speaker:
-            data=sp.check_output([runtime,worker,'list-voices',model],timeout=240)
-            names=json.loads(data.decode().splitlines()[-1])['result']['voices']
-            speaker=names[int(os.getenv('VOICE_INDEX','0'))]
+            speaker=voices()[int(os.getenv('VOICE_INDEX','0'))]
         script=folder/'script.json'
         script.write_text(json.dumps([dict(id=i,text=s) for i,s in enumerate(phrases)]))
         sp.run([runtime,worker,'synthesize-batch',engine,script,folder,model,'--speaker',speaker or 'female'],
@@ -68,7 +106,8 @@ def synthesize(folder,lines):
             sp.run([fallback,'-v','mn','-s','142','-p','44','-g','3','-w',raw,'--stdin'],
                    input=phrase.encode(),check=True,timeout=30)
         mastered=folder/f'voice{i}.wav'
-        filters='highpass=f=70,lowpass=f=10000,adeclick,acompressor=threshold=0.14:ratio=2:attack=10:release=120,loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,adelay=240:all=1'
+        filters=f'highpass=f=65,lowpass=f=10000,adeclick,atempo={speed/100},acompressor=threshold=0.14:ratio=2:attack=10:release=120,loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,adelay=240:all=1'
         sp.run(['ffmpeg','-loglevel','error','-y','-i',raw,'-af',filters,'-ac','1',mastered],check=True,timeout=60)
+        check_audio(mastered)
         files.append(mastered)
     return files
