@@ -42,3 +42,14 @@ jobs:
           if ($first -notmatch '^TEACHER_KEY=.{40,}$') {throw 'Key missing'}
           ./start.ps1
           if ((Get-Content .env) -ne $first) {throw 'Key changed'}
+  language-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise local topic generation
+        run: |
+          touch .env
+          docker compose -f compose.yaml -f compose.ai.yaml up -d --wait ollama
+          docker compose -f compose.yaml -f compose.ai.yaml run --rm model
+          docker run --rm --network container:$(docker compose -f compose.yaml -f compose.ai.yaml ps -q ollama) -v "$PWD:/src:ro" -w /src -e OLLAMA_MODEL=qwen3:4b python:3.12-slim sh -ec 'pip install -r requirements.txt && python check_model.py'

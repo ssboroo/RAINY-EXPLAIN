@@ -21,15 +21,19 @@ async function api(path='',body,type='application/json'){
 }
 window.onunhandledrejection=e=>{notice.textContent=e.reason.message}
 $('#logout').onclick=()=>location.reload()
-show(`<section class="hero"><small>МОНГОЛ • ЦАХИМ АНГИ</small><h1>Тоглож суръя.<br>Мэдсэнээ сориё.</h1>
-<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p>
-<form><input type="password" required aria-label="Түлхүүр" placeholder="Нэвтрэх түлхүүр"><button>Нэвтрэх →</button></form></section>
-<section><h2>Сарын багцын санал</h2><div class="row">Сурагч 9,900₮　 ·　 Багш 29,900₮　 ·　 Сургууль 299,900₮</div></section>`)
+show(`<section class="hero welcome">
+<div><small>RAINY EXPLAIN　 /　 ЦАХИМ СУРГАЛТ</small><h1>Тоглож суръя.<br>Мэдсэнээ сориё.</h1>
+<p>Видео хичээлээ үзэж, тоглоомоор бататгаад ахицаа нэг дороос хянаарай.</p></div>
+<form><h2>Нэвтрэх</h2><label>Таны хувийн түлхүүр<input type="password" required aria-label="Түлхүүр" placeholder="Түлхүүрээ оруулна уу"></label><button>Миний самбар →</button>
+<p>Багш, сурагч, эцэг эх өөрийн түлхүүрээр нэвтэрнэ.</p></form></section>
+<div class="features"><section><small>01　 /　 БАГШ</small><h2>Хичээл бэлтгэх</h2>PDF болон бичвэрээс видео, тоглоом, шалгалт үүсгэнэ.</section>
+<section><small>02　 /　 СУРАГЧ</small><h2>Дасгал хийх</h2>Хичээлээ сонгож, мэдлэгээ сорьж, багшийн зөвлөгөөг авна.</section>
+<section><small>03　 /　 ЭЦЭГ ЭХ</small><h2>Ахиц харах</h2>Хүүхдийнхээ хичээл бүрийн дүн, үнэлгээг харна.</section></div>`)
 $('form').onsubmit=e=>{e.preventDefault();key=$('input').value.trim();home()}
 async function home(){
  user=await api()
  $('#logout').hidden=false
- if(user.role!=='teacher')return openLesson(user.lessons[0].id)
+ if(user.role!=='teacher')return user.lessons.length===1?openLesson(user.lessons[0].id):overview()
  show(`<section class="hero"><small>БАГШИЙН ӨРӨӨ</small><h1>Шинэ хичээл</h1>
  <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
  <form><input required maxlength="70" placeholder="Хичээлийн нэр" id="title">
@@ -56,7 +60,7 @@ async function openLesson(id){
    const [q,a,b]=c[k]
    return esc(q)+'<br>'+esc(a)+(a===b?' ✓':' → Зөв хариу <strong>'+esc(b)+'</strong>')
  }))
- show((teacher?btn('back','← Хичээлүүд'):'')+`<section class="hero"><small>${user.modes[d.mode]}</small><h1>${esc(d.title)}</h1>
+ show(((teacher||user.lessons.length>1)?btn('back','← Хичээлүүд'):'')+`<section class="hero"><small>${user.modes[d.mode]}</small><h1>${esc(d.title)}</h1>
  ${teacher?'Сурагч урихаас өмнө асуулт, хариултаа шалгаарай.':esc(d.alias)+' · '+(parent?'Эцэг эхийн тайлан':'Миний үнэлгээ')+'<p>Тоглоом '+mark('game')+'　 Шалгалт '+mark('test')+'</p>'}</section>`+
  (parent?'':`<section id="video"></section>`)+
  (teacher?`<section><details><summary>Хичээлийн агуулга, хариултын түлхүүр</summary>${list(d.cards.map(c=>[c.line,c.game[0]+' → '+c.game[1],c.test[0]+' → '+c.test[1],c.task,c.example].map(esc).join('<br>')))}</details>
@@ -66,6 +70,7 @@ async function openLesson(id){
  <h2>Шалгалт</h2>${review('test')||(parent?'Хүлээгдэж байна':btn('test','Тест эхлэх'))}
  ${parent?'<p>'+('test' in d.marks?(d.marks.test===n?'Бүх асуултад зөв хариуллаа. Сэдвийг жишээгээр тайлбарлуулж бататгаарай.':'Алдсан асуултын зөв хариуг хамтдаа уншиж, шалтгааныг тайлбарлуулаарай.'):'Шалгалтын дүн хүлээгдэж байна.')+'</p>'+btn('print','Тайлан хэвлэх'):'<h2>Дасгал ажил</h2>'+list(d.cards.map(c=>esc(c.task)+'<textarea maxlength="1200" placeholder="Дасгалын хариулт"></textarea><details><summary>Өөрийгөө шалгах</summary>'+esc(c.example)+'</details>'))}</section>`)+
  (parent?'':'<section><h2>Ангийн онооны самбар</h2>'+list(d.people.filter(p=>'game' in p.marks).sort((a,b)=>b.marks.game-a.marks.game).map(p=>esc(p.alias)+' · '+p.marks.game+' / '+n))+'</section>')+btn('refresh','Шинэчлэх'))
+ if($('#back'))$('#back').onclick=home
  classroom(id,teacher,parent)
  $('#refresh').onclick=()=>openLesson(id)
  if(parent){$('#print').onclick=()=>print();return}
@@ -181,12 +186,21 @@ function management(){
 function classroom(id,teacher,parent){
  const post=(action,data)=>api('/'+id+'/'+action,JSON.stringify(data))
  if(teacher){
+   const sources=user.lessons.filter(item=>item.id!==id)
+   if(sources.length){
+     $('form').insertAdjacentHTML('beforebegin',`<div class="roster"><label>Өмнөх ангийн сурагчдыг ижил түлхүүрээр нэмэх<select id="source">${sources.map(item=>'<option value="'+item.id+'">'+esc(item.title)+'</option>').join('')}</select></label>${btn('enroll','Ангийг холбох')}</div>`)
+     $('#enroll').onclick=async()=>{
+       const added=await post('enroll',{source:$('#source').value})
+       await openLesson(id)
+       notice.textContent=added?added+' сурагч нэмэгдлээ.':'Нэмэх шинэ сурагч алга.'
+     }
+   }
    const slots=root.querySelectorAll('section details')
    d.people.forEach((p,i)=>{
      const slot=slots[i+1]
      slot.insertAdjacentHTML('beforeend','<p>'+btn('rotate'+i,'Түлхүүрүүдийг солих')+'</p>')
      $('#rotate'+i).onclick=async()=>{
-       if(!confirm('Хуучин хоёр түлхүүр хүчингүй болно. Үргэлжлүүлэх үү?'))return
+       if(!confirm('Энэ сурагчийн холбогдсон бүх хичээлд хуучин хоёр түлхүүр хүчингүй болно. Үргэлжлүүлэх үү?'))return
        await post('rotate',{alias:p.alias});await openLesson(id)
      }
      if(!p.work)return
@@ -237,4 +251,21 @@ function interactive(target){
     panel.innerHTML='<small>БАТАТГАЛ • '+(i+1)+'</small><h2>'+esc(c.task)+'</h2><details><summary>Жишиг хариулт</summary>'+esc(c.example)+'</details>'+btn('resume','Үргэлжлүүлэх')
     $('#resume').onclick=()=>{panel.hidden=true;if(!video.ended)video.play()}
  }
+}
+
+function overview(){
+ const parent=user.role==='parent'
+ const all=user.lessons
+ const done=all.filter(l=>'test' in l.marks)
+ const pct=done.length?Math.round(100*done.reduce((sum,l)=>sum+l.marks.test,0)/done.reduce((sum,l)=>sum+l.total,0))+'%':'—'
+ const grade=(l,k)=>k in l.marks?l.marks[k]+' / '+l.total:'Хүлээгдэж байна'
+ show(`<section class="hero"><small>${parent?'ЭЦЭГ ЭХИЙН ТАЙЛАН':'СУРАГЧИЙН САМБАР'}</small>
+ <h1>${esc(all[0].alias)}</h1><p>${all.length} хичээл　 ·　 ${done.length} шалгалт өгсөн　 ·　 Нийт гүйцэтгэл ${pct}</p></section>
+ <div class="row"><h2>Бүх хичээл</h2>${btn('reload','Шинэчлэх')}${parent?btn('print','Тайлан хэвлэх'):''}</div>
+ <div class="features">${all.map(l=>`<section><small>${user.modes[l.mode]}</small><h2>${esc(l.title)}</h2>
+ <p>Тоглоом　${grade(l,'game')}<br>Шалгалт　${grade(l,'test')}<br>Дасгал　${l.reviewed?'Үнэлсэн':l.done?'Илгээсэн':'Хүлээгдэж байна'}</p>
+ <button data-id="${l.id}">${parent?'Тайлан харах':'Хичээл нээх'} →</button></section>`).join('')}</div>`)
+ $('#reload').onclick=home
+ if(parent)$('#print').onclick=()=>print()
+ root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
 }

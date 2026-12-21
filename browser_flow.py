@@ -47,7 +47,14 @@ def check():
         assert report.locator('#play, #test, code').count()==0
         teacher.wait_for_selector('#watch',timeout=150000)
         with teacher.expect_response('**/movie') as response:teacher.click('#watch')
-        assert response.value.status==200 and response.value.body()[4:8]==b'ftyp'
+        assert response.value.status==200
+        teacher.wait_for_selector('a[download]')
+        header=teacher.evaluate("""async () => {
+            const response = await fetch(document.querySelector('a[download]').href)
+            const bytes = new Uint8Array(await response.arrayBuffer())
+            return [bytes.length, String.fromCharCode(...bytes.slice(4,8))]
+        }""")
+        assert header[0]>10000 and header[1]=='ftyp',header
         teacher.on('dialog',lambda dialog:dialog.accept())
         teacher.click('#delete')
         teacher.wait_for_selector('#title')

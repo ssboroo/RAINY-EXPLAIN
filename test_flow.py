@@ -96,3 +96,27 @@ class Flow(unittest.TestCase):
         cards=server.generate('apple — алим\nwater — ус\ntree — мод',3)
         self.assertEqual(cards[1]['game'][1],'water')
         self.assertEqual(cards[1]['test'][1],'ус')
+
+    def test_unified_class(self):
+        with patch.object(server.worker,'submit'):
+            paths=['/api/'+client.post('/api?mode=0&title='+title,headers=admin,content=b'4+5, 7+3, 9-2').json()
+                   for title in ('One','Two','Three')]
+        a,b,c=paths
+        for path in [a,c]:
+            client.post(path+'/invite',headers=admin,json={'alias':'A'})
+        first=client.get(a,headers=admin).json()['people'][0]
+        stud,parent=auth(first['token']),auth(first['parent'])
+        self.assertEqual(client.get(c,headers=stud).status_code,404)
+        src={'source':a.split('/')[-1]}
+        self.assertEqual(client.post(c+'/enroll',headers=admin,json=src).status_code,409)
+        self.assertEqual(client.post(b+'/enroll',headers=admin,json=src).json(),1)
+        self.assertEqual(client.post(b+'/enroll',headers=admin,json=src).json(),0)
+        for h in [stud,parent]:
+            self.assertEqual(len(client.get('/api',headers=h).json()['lessons']),2)
+        self.assertEqual(client.post(b+'/submit/test',headers=stud,json={'answers':['5','3','2']}).status_code,200)
+        self.assertEqual(client.get(a,headers=parent).json()['marks'],{})
+        self.assertEqual(client.get(b,headers=parent).json()['marks']['test'],3)
+        self.assertEqual(client.post(a+'/rotate',headers=admin,json={'alias':'A'}).status_code,200)
+        self.assertEqual(client.get(b,headers=parent).status_code,404)
+        new=client.get(a,headers=admin).json()['people'][0]
+        self.assertEqual(client.get(b,headers=auth(new['parent'])).json()['marks']['test'],3)

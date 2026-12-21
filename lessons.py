@@ -1,3 +1,4 @@
+from model_schema import SCHEMA
 import json, os, random, re, subprocess
 import httpx
 from fastapi import HTTPException
@@ -29,7 +30,7 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
             prompt=prompt.replace("Зөвхөн эхийн баримтаас","Өгсөн сэдвээр анхан шатны мэдлэг тайлбарлах")
         try:
             r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
-                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format='json',stream=False),timeout=180,trust_env=False)
+                json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=SCHEMA,think=False,stream=False,options={'temperature':0.2,'num_ctx':8192}),timeout=600,trust_env=False)
             cards=json.loads(r.raise_for_status().json()['response'])['cards']
             if not isinstance(cards,list) or not 3<=len(cards)<=10:
                 raise ValueError()

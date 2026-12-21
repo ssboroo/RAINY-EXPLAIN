@@ -1,6 +1,6 @@
 # ТОГЛООД СУР · RAINY EXPLAIN
 
-Private multi-teacher pilot with a Mongolian interface. Each lesson is a separate roster. Run on a private machine with Docker and a persistent volume.
+Private multi-teacher pilot with a Mongolian interface. Lessons can share one student and parent login via explicit roster enrollment. Run on a private machine with Docker and a persistent volume.
 
 ```sh
 umask 077
@@ -47,3 +47,9 @@ The administrator issues teacher keys once. Teachers have isolated libraries. Di
 ## Optional teacher billing
 
 Off by default. Set QPAY_ENABLED=1, QPAY_URL to the merchant HTTPS base including /v2, QPAY_USER, QPAY_PASSWORD, QPAY_CODE and PUBLIC_URL (HTTPS origin). Validate with a merchant test account first. [QPay documentation](https://developer.qpay.mn/mn/docs/merchant). A verified exact 29,900 MNT invoice gives 30 days of new lesson creation. Existing lessons stay accessible. The administrator is exempt. Student and school prices remain proposals. The current adapter supports one exact payment per invoice. No partial payments, refunds, recurring charges or automatic expired-invoice replacement. Do not enable live payments before merchant acceptance testing.
+
+## Unified website
+
+One URL serves the full classroom. Use the login on the home page for all roles. To teach an existing group another lesson, create the new lesson and choose the previous lesson under “Ангийг холбох”. This links the roster and keeps previous keys without sharing scores, exercises or answers between lessons. Two users with the same nickname are never merged automatically. Existing independent classes remain separate. Key rotation applies to every linked lesson. A student or parent with multiple lessons sees an overview at login.
+
+For local AI on the same website use `./start.ps1 -AI` or `docker compose -f compose.yaml -f compose.ai.yaml up --build -d --wait` after creating .env. The first start downloads Qwen3 4B and caches it in a private volume. Only the website port is exposed. In this configuration test generation with `docker compose exec classroom python check_model.py`. The teacher should check the generated material and sequence before sharing. The ordinary start runs without the model download.

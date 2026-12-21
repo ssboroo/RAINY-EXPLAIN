@@ -39,6 +39,15 @@ with closing(db()) as c:
     if 'owner' not in [r[1] for r in c.execute('PRAGMA table_info(lesson)')]:
         c.execute("ALTER TABLE lesson ADD COLUMN owner TEXT DEFAULT 'root'")
 
+    c.execute('BEGIN IMMEDIATE')
+    if 'student_key' not in [r[1] for r in c.execute('PRAGMA table_info(pupil)')]:
+        c.execute("ALTER TABLE pupil ADD COLUMN student_key TEXT")
+        c.execute("ALTER TABLE pupil ADD COLUMN parent_key TEXT")
+        c.execute("UPDATE pupil SET student_key=token,parent_key=parent")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS student_enrollment ON pupil(student_key,lid)")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS parent_enrollment ON pupil(parent_key,lid)")
+    c.commit()
+
 def identity(c,key):
     if key.isascii() and secrets.compare_digest(key,KEY): return 'root'
     digest=hashlib.sha256(key.encode()).hexdigest()
@@ -57,16 +66,17 @@ def one(c,sql,arg):
     if not row: raise HTTPException(404,'Олдсонгүй.')
     return dict(row)
 
-def access(c,key):
+def access(c,key,lid=None):
     if identity(c,key): return 'teacher',None
-    p=one(c,'SELECT * FROM pupil WHERE token=?1 OR parent=?1',key)
-    return ('parent' if key==p['parent'] else 'student'),p
+    p=c.execute('SELECT * FROM pupil WHERE (student_key=?1 OR parent_key=?1) AND (?2 IS NULL OR lid=?2)',(key,lid)).fetchone()
+    if not p:raise HTTPException(404,'Түлхүүр эсвэл хичээл олдсонгүй.')
+    return ('parent' if key==p['parent_key'] else 'student'),dict(p)
 
 @app.middleware('http')
 async def headers(request,call_next):
     r=await call_next(request)
     r.headers.update({'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
-        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; media-src blob: 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+        'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data:; media-src blob: 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
         'X-Content-Type-Options':'nosniff'})
     return r
 
@@ -78,7 +88,19 @@ def index(x_key:str=Header()):
     with closing(db()) as c:
         role,p=access(c,x_key)
         owner=identity(c,x_key)
-        rows=c.execute('SELECT id,title,state FROM lesson WHERE owner=? ORDER BY rowid DESC',(owner,)) if not p else c.execute('SELECT id,title,state FROM lesson WHERE id=?',(p['lid'],))
+        if p:
+            lessons=[]
+            for item in c.execute("""SELECT l.id,l.title,l.state,l.mode,l.cards,p.answers,p.alias,
+                 w.token IS NOT NULL AS done,w.feedback IS NOT NULL AS reviewed
+                 FROM pupil p JOIN lesson l ON l.id=p.lid LEFT JOIN work w ON p.token=w.token
+                 WHERE p.student_key=?1 OR p.parent_key=?1 ORDER BY l.rowid DESC""",(x_key,)):
+                record=dict(item)
+                cards=json.loads(record.pop('cards'))
+                record.update(total=len(cards),marks=score(record,cards))
+                record.pop('answers')
+                lessons.append(record)
+            return dict(role=role,lessons=lessons,modes=MODES)
+        rows=c.execute('SELECT id,title,state,mode FROM lesson WHERE owner=? ORDER BY rowid DESC',(owner,))
         return dict(role=role,admin=owner=='root',billing=billing.enabled() and role=='teacher' and owner!='root',
                     expires=billing.expiry(c,owner),staff=[dict(r) for r in c.execute('SELECT * FROM teachers')] if owner=='root' else [],lessons=[dict(r) for r in rows],modes=MODES,ai=bool(os.getenv('OLLAMA_MODEL')),voice=bool(os.getenv('BORODUB_WORKER') or os.getenv('ESPEAK_BIN')))
 
@@ -121,8 +143,32 @@ def invite(lid:str,name:Name,x_key:str=Header()):
     with closing(db()) as c:
         one(c,'SELECT id FROM lesson WHERE id=?',lid)
         try:
-            c.execute('INSERT INTO pupil VALUES(?,?,?,?,?)',(secrets.token_urlsafe(24),secrets.token_urlsafe(24),lid,name.alias.strip(),'{}'))
+            c.execute('INSERT INTO pupil VALUES(?,?,?,?,?,?,?)',(secrets.token_urlsafe(24),secrets.token_urlsafe(24),lid,name.alias.strip(),'{}',secrets.token_urlsafe(24),secrets.token_urlsafe(24)))
         except sqlite3.IntegrityError: raise HTTPException(409,'Нэр давхардлаа.')
+
+class Roster(BaseModel):
+    source:str=Field(min_length=20,max_length=20)
+
+@app.post('/api/{lid}/enroll')
+def enroll(lid:str,body:Roster,x_key:str=Header()):
+    teacher(x_key,lid)
+    teacher(x_key,body.source)
+    if body.source==lid:raise HTTPException(422)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        one(c,'SELECT id FROM lesson WHERE id=?',lid)
+        added=0
+        for row in c.execute('SELECT * FROM pupil WHERE lid=?',(body.source,)).fetchall():
+            if c.execute('SELECT 1 FROM pupil WHERE lid=? AND student_key=?',(lid,row['student_key'])).fetchone():
+                continue
+            try:
+                c.execute('INSERT INTO pupil VALUES(?,?,?,?,?,?,?)',(secrets.token_urlsafe(24),secrets.token_urlsafe(24),
+                    lid,row['alias'],'{}',row['student_key'],row['parent_key']))
+                added+=1
+            except sqlite3.IntegrityError:
+                raise HTTPException(409,'Ижил хочтой өөр сурагч байна. Ангийг хуулсангүй.')
+        c.commit()
+        return added
 
 def score(p,cards):
     answers=json.loads(p['answers'])
@@ -131,7 +177,7 @@ def score(p,cards):
 @app.get('/api/{lid}')
 def lesson(lid:str,x_key:str=Header()):
     with closing(db()) as c:
-        role,p=access(c,x_key)
+        role,p=access(c,x_key,lid)
         if p and p['lid']!=lid: raise HTTPException(403)
         d=one(c,'SELECT * FROM lesson WHERE id=?',lid)
         if not p:teacher(x_key,lid)
@@ -141,7 +187,7 @@ def lesson(lid:str,x_key:str=Header()):
         if d['state']=='ready' and cue.exists():d['cues']=json.loads(cue.read_text())
         d['people']=[]
         for row in c.execute('SELECT * FROM pupil WHERE lid=?',(lid,)):
-            if role=='parent' and row['token']!=x_key and row['parent']!=x_key: continue
+            if role=='parent' and row['parent_key']!=x_key: continue
             work=None
             if role!='student' or p['token']==row['token']:
                 data=c.execute('SELECT * FROM work WHERE token=?',(row['token'],)).fetchone()
@@ -149,7 +195,7 @@ def lesson(lid:str,x_key:str=Header()):
                 if p:d['work']=work
             marks=score(row,cards)
             d['people'].append(dict(alias=row['alias'],marks=marks if role!='student' else {k:v for k,v in marks.items() if k=='game'},
-                                   **(dict(token=row['token'],parent=row['parent'],work=work) if not p else {})))
+                                   **(dict(token=row['student_key'],parent=row['parent_key'],work=work) if not p else {})))
         d['cards']=cards if not p else []
         if p:
             d['alias']=p['alias']
@@ -175,20 +221,20 @@ class Attempt(BaseModel):
 def submit(lid:str,kind:str,body:Attempt,x_key:str=Header()):
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        role,p=access(c,x_key)
+        role,p=access(c,x_key,lid)
         if role!='student' or p['lid']!=lid or kind not in ('game','test'): raise HTTPException(403)
         cards=json.loads(one(c,'SELECT cards FROM lesson WHERE id=?',lid)['cards'])
         a=json.loads(p['answers'])
         if kind in a: raise HTTPException(409,'Өмнө нь илгээсэн байна.')
         if len(cards)!=len(body.answers) or any(v not in card[kind][1:] for v,card in zip(body.answers,cards)): raise HTTPException(422)
         a[kind]=body.answers
-        c.execute('UPDATE pupil SET answers=? WHERE token=?',(json.dumps(a),x_key))
+        c.execute('UPDATE pupil SET answers=? WHERE token=?',(json.dumps(a),p['token']))
         c.commit()
 
 @app.get('/api/{lid}/movie')
 def movie(lid:str,x_key:str=Header()):
     with closing(db()) as c:
-        role,p=access(c,x_key)
+        role,p=access(c,x_key,lid)
         if not p:teacher(x_key,lid)
         if p and (p['lid']!=lid or role=='parent'): raise HTTPException(403)
         if one(c,'SELECT state FROM lesson WHERE id=?',lid)['state']!='ready': raise HTTPException(409)
@@ -212,11 +258,11 @@ def toggle(tid:str,x_key:str=Header()):
 def homework(lid:str,body:Attempt,x_key:str=Header()):
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        role,p=access(c,x_key)
+        role,p=access(c,x_key,lid)
         if role!='student' or p['lid']!=lid:raise HTTPException(403)
         cards=json.loads(one(c,'SELECT cards FROM lesson WHERE id=?',lid)['cards'])
         if len(body.answers)!=len(cards) or any(not a.strip() or len(a)>1200 for a in body.answers):raise HTTPException(422,'Дасгал бүрд хариулна уу.')
-        if not c.execute('INSERT OR IGNORE INTO work VALUES(?,?,NULL)',(x_key,json.dumps(body.answers))).rowcount:
+        if not c.execute('INSERT OR IGNORE INTO work VALUES(?,?,NULL)',(p['token'],json.dumps(body.answers))).rowcount:
             raise HTTPException(409,'Дасгалыг өмнө нь илгээсэн.')
         c.commit()
 
@@ -236,11 +282,10 @@ def rotate(lid:str,name:Name,x_key:str=Header()):
     teacher(x_key,lid)
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        row=c.execute('SELECT token FROM pupil WHERE lid=? AND alias=?',(lid,name.alias)).fetchone()
+        row=c.execute('SELECT student_key FROM pupil WHERE lid=? AND alias=?',(lid,name.alias)).fetchone()
         if not row:raise HTTPException(404)
         token=secrets.token_urlsafe(24)
-        c.execute('UPDATE pupil SET token=?,parent=? WHERE token=?',(token,secrets.token_urlsafe(24),row[0]))
-        c.execute('UPDATE work SET token=? WHERE token=?',(token,row[0]))
+        c.execute('UPDATE pupil SET student_key=?,parent_key=? WHERE student_key=?',(token,secrets.token_urlsafe(24),row[0]))
         c.commit()
 
 @app.post('/api/{lid}/retry')
