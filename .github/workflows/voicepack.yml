@@ -1,0 +1,36 @@
+name: Mongolian desktop voice
+on:
+  push:
+    paths: ['tools/export_mn.py','.github/workflows/voicepack.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  neural-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Verify isolated Mongolian speech synthesis
+        env:
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libsndfile1 espeak-ng fonts-dejavu-core
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install 'setuptools<81' 'numpy==1.26.4' 'TTS==0.22.0' 'transformers==4.41.2' 'huggingface-hub<1' 'pandas<3'
+          python -c "from TTS.utils.synthesizer import Synthesizer"
+          pip install onnx==1.17.0 onnxruntime==1.22.1
+          python tools/export_mn.py
+          cp /usr/share/common-licenses/Apache-2.0 voice/LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAINY-MN-ONNX
+          path: voice/
+          retention-days: 14
