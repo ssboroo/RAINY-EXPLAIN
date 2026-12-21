@@ -12,6 +12,10 @@ class Operations(unittest.TestCase):
         from demo import SEEDS
         data=client.post("/api/draft",headers=admin,params=dict(title="Үрийн соёололт",mode=5)).json()
         self.assertEqual(server.generate("\n".join(data["lines"]),5),SEEDS)
+        from scenes import main_scene
+        frame=main_scene("Үрийн соёололт",SEEDS[2]["line"],2,5)(.8,1)
+        bare=sum(frame.getpixel((1120+140*(n%5),326+145*(n//5)))==(255,207,117) for n in range(20))
+        self.assertEqual(bare,5)
         self.assertTrue(all(len(set(c[k][1:]))==3 for c in SEEDS for k in ("game","test")))
 
     def test_application_denial(self):

@@ -208,7 +208,36 @@ def array_scene(d,t,a,op,b):
         return True
     return False
 
+def experiment(d,t,after):
+    # Each tray has five positions. The example has 15 sprouts and five bare seeds.
+    for row in range(4):
+        y=272+row*145
+        d.rounded_rectangle((1030,y,1770,y+113),40,fill='#ad6848')
+        d.rounded_rectangle((1040,y+9,1760,y+101),34,fill='#623f39')
+        for col in range(5):
+            k=row*5+col
+            x=1120+col*140
+            if not after and t<(k+1)*.029:continue
+            if after and k not in (2,6,12,14,18):
+                h=max(0,min(1,4*t-.035*k))
+                d.ellipse((x-20,y+65,x+20,y+87),fill='#372c2d')
+                d.line((x,y+74,x,y+74-49*h),fill='#a7e7a7',width=6)
+                for sign in (-1,1):
+                    cx=x+sign*h*19
+                    cy=y+74-h*(44+sign*6)
+                    d.ellipse((cx-h*20,cy-h*10,cx+h*20,cy+h*10),fill='#6ee2a5')
+            else:
+                d.ellipse((x-19,y+40,x+19,y+68),fill='#ffcf75')
+                d.arc((x-13,y+45,x+10,y+64),175,340,fill='#ad6848',width=3)
+    if after:
+        d.circle((167,590),14,fill='#6ee2a5')
+        label(d,(205,590),'Соёолсон',36)
+        d.circle((167,663),14,fill='#ffcf75')
+        label(d,(205,663),'Соёолоогүй',36)
+
 def main_scene(title,line,index,total,style='auto'):
+    from demo import SEEDS
+    seed=next((i for i,c in enumerate(SEEDS) if c['line']==line),None) if style=='auto' and total==5 and title.strip().casefold()=='үрийн соёололт' else None
     cycle=style=='auto' and 'усны эргэлт' in title.casefold()
     phase=index%4
     if cycle:
@@ -242,7 +271,8 @@ def main_scene(title,line,index,total,style='auto'):
             keyword=words[0] if words else title
             related=[word for word in words[1:] if word.casefold()!=keyword.casefold()]
             if not related:related=[line]
-            label(d,(105,455),keyword,110,width=980)
+            keyword={0:'4 сав · тус бүр 5 үр',2:'5 үр соёолоогүй',4:'Соёололтын хувь'}.get(seed,keyword)
+            label(d,(105,455),keyword,110,width=870 if seed is not None else 980)
     def frame(t,enter):
         img=base.copy()
         d=ImageDraw.Draw(img)
@@ -269,6 +299,7 @@ def main_scene(title,line,index,total,style='auto'):
         elif len(pair)==2:
             label(d,(110,395),pair[0],100)
             if t>.38:label(d,(110,615),pair[1],98,'#ffce82')
+        elif seed in (0,2):experiment(d,t,seed==2)
         elif solar:orbit(d,t)
         elif botanical:plant(d,t)
         elif style=='auto' and percent:
