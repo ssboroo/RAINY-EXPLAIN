@@ -31,19 +31,20 @@ async function home(){
  $('#logout').hidden=false
  if(user.role!=='teacher')return openLesson(user.lessons[0].id)
  show(`<section class="hero"><small>БАГШИЙН ӨРӨӨ</small><h1>Шинэ хичээл</h1>
- <p>${user.ai?'Хэлний загвар':'Эхээс үг нөхөх горим'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
+ <p>${user.ai?'Хэлний загвар':'Дотоод дасгал үүсгэгч'} · ${user.voice?'Монгол дуу тохируулсан':'Дуугүй дүрслэл'}</p>
  <form><input required maxlength="70" placeholder="Хичээлийн нэр" id="title">
  <select id="mode">${user.modes.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')}</select>
- <label>PDF • 10 МБ хүртэл, эхний 40 хуудас<input type="file" accept=".pdf"></label>
- <textarea placeholder="Эсвэл хичээлийн эхээ бичнэ үү"></textarea><button>Хичээл үүсгэх →</button></form></section>
+ <label>PDF • 10 МБ хүртэл, эхний 40 хуудас • скан 12 хүртэл<input type="file" accept=".pdf"></label>
+ <textarea placeholder="Эхээ бичнэ үү. Жишээ: 4+5, 7×3, 9−2 эсвэл мөр бүрд apple — алим"></textarea>${user.ai?'<label><input type="checkbox" id="topic"> Зөвхөн гарчгаар хичээл үүсгэх</label>':''}<button>Хичээл үүсгэх →</button></form></section>
  <h2>Миний хичээлүүд</h2>${user.lessons.map(l=>'<button data-id="'+l.id+'">'+esc(l.title)+'</button>').join('')||'Хичээл алга.'}`)
+ management()
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openLesson(b.dataset.id))
  $('form').onsubmit=async e=>{
    e.preventDefault()
    const f=$('[type=file]').files[0],b=$('form button')
    b.disabled=true;b.textContent='Бэлтгэж байна…'
    try{
-     await openLesson(await api('?'+new URLSearchParams({title:$('#title').value,mode:$('#mode').value}),f||$('textarea').value,f?'application/pdf':'text/plain'))
+     await openLesson(await api('?'+new URLSearchParams({title:$('#title').value,mode:$('#mode').value,topic:!!$('#topic')?.checked}),f||$('textarea').value,f?'application/pdf':'text/plain'))
    }finally{b.disabled=false;b.textContent='Хичээл үүсгэх →'}
  }
 }
@@ -63,8 +64,9 @@ async function openLesson(id){
  ${d.people.map(p=>`<details><summary>${esc(p.alias)} · Тоглоом ${p.marks.game??'–'}/${n} · Тест ${p.marks.test??'–'}/${n}</summary>Сурагч <code>${p.token}</code><br>Эцэг эх <code>${p.parent}</code></details>`).join('')}</section>`:
  `<section><h2>Тоглоом</h2>${review('game')||(parent?'Хүлээгдэж байна':btn('play','Аяллаа эхлэх'))}
  <h2>Шалгалт</h2>${review('test')||(parent?'Хүлээгдэж байна':btn('test','Тест эхлэх'))}
- ${parent?'<p>'+('test' in d.marks?(d.marks.test===n?'Бүх асуултад зөв хариуллаа. Сэдвийг жишээгээр тайлбарлуулж бататгаарай.':'Алдсан асуултын зөв хариуг хамтдаа уншиж, шалтгааныг тайлбарлуулаарай.'):'Шалгалтын дүн хүлээгдэж байна.')+'</p>'+btn('print','Тайлан хэвлэх'):'<h2>Дасгал ажил</h2>'+list(d.cards.map(c=>esc(c.task)+'<textarea placeholder="Ноорог • хадгалагдахгүй"></textarea><details><summary>Өөрийгөө шалгах</summary>'+esc(c.example)+'</details>'))}</section>`)+
+ ${parent?'<p>'+('test' in d.marks?(d.marks.test===n?'Бүх асуултад зөв хариуллаа. Сэдвийг жишээгээр тайлбарлуулж бататгаарай.':'Алдсан асуултын зөв хариуг хамтдаа уншиж, шалтгааныг тайлбарлуулаарай.'):'Шалгалтын дүн хүлээгдэж байна.')+'</p>'+btn('print','Тайлан хэвлэх'):'<h2>Дасгал ажил</h2>'+list(d.cards.map(c=>esc(c.task)+'<textarea maxlength="1200" placeholder="Дасгалын хариулт"></textarea><details><summary>Өөрийгөө шалгах</summary>'+esc(c.example)+'</details>'))}</section>`)+
  (parent?'':'<section><h2>Ангийн онооны самбар</h2>'+list(d.people.filter(p=>'game' in p.marks).sort((a,b)=>b.marks.game-a.marks.game).map(p=>esc(p.alias)+' · '+p.marks.game+' / '+n))+'</section>')+btn('refresh','Шинэчлэх'))
+ classroom(id,teacher,parent)
  $('#refresh').onclick=()=>openLesson(id)
  if(parent){$('#print').onclick=()=>print();return}
  if(teacher){
@@ -79,7 +81,7 @@ async function openLesson(id){
    if(!target.isConnected)return
    if(state==='rendering'){
      target.textContent='Видео бэлтгэж байна…'
-     timer=setTimeout(async()=>poll((await api('/'+id)).state),5000)
+     timer=setTimeout(async()=>{const data=await api('/'+id);if(target.isConnected){d.cues=data.cues;poll(data.state)}},5000)
    }else if(state==='ready'){
      target.innerHTML=btn('watch','Видео үзэх')
      $('#watch').onclick=async()=>{
@@ -87,8 +89,15 @@ async function openLesson(id){
        if(!target.isConnected)return
        url=URL.createObjectURL(blob)
        target.innerHTML='<video controls autoplay src="'+url+'"></video><a download="lesson.mp4" href="'+url+'">MP4 татах</a>'
+       interactive(target)
      }
-   }else target.textContent='Видео үүссэнгүй. Серверийн тохиргоог шалгана уу.'
+   }else{
+     target.textContent='Видео үүссэнгүй. '
+     if(teacher){
+       target.insertAdjacentHTML('beforeend',btn('retry','Дахин боловсруулах'))
+       $('#retry').onclick=async()=>{await api('/'+id+'/retry','{}');await openLesson(id)}
+     }
+   }
  }
  poll(d.state)
 }
@@ -139,4 +148,93 @@ function play(){
    for(const a of game.legalActions())$('#a'+a.id).onclick=()=>{game.step(a.id);step()}
  }
  step()
+}
+
+function management(){
+ if(user.admin){
+   root.insertAdjacentHTML('beforeend',`<section><h2>Багшийн эрх</h2>
+    <input id="staffName" placeholder="Сургууль · Багшийн нэр" maxlength="25">${btn('issue','Эрх үүсгэх')}<p id="issued"></p>
+    ${user.staff.map((s,i)=>'<p>'+esc(s.label)+' '+btn('staff'+i,s.active?'Хаах':'Нээх')+'</p>').join('')}</section>`)
+   $('#issue').onclick=async()=>{
+     const token=await api('/staff',JSON.stringify({alias:$('#staffName').value.trim()}))
+     await home()
+     $('#issued').textContent='Нэг удаа харуулах түлхүүр • '+token
+     $('#issued').scrollIntoView()
+   }
+   user.staff.forEach((s,i)=>$('#staff'+i).onclick=async()=>{await api('/staff/'+s.id,'{}');await home()})
+ }
+ if(user.billing){
+   root.insertAdjacentHTML('afterbegin',`<section><h2>Багш • 29,900₮ / 30 хоног</h2>
+     ${user.expires?'Эрх дуусах өдөр '+new Date(user.expires*1000).toLocaleDateString('mn-MN'):'Идэвхтэй эрх алга'}
+     ${btn('pay','QPay нэхэмжлэх авах')}<div id="invoice"></div></section>`)
+   $('#pay').onclick=async()=>{
+      const qr=await api('/billing/start','{}')
+      $('#invoice').innerHTML='<img width="240" alt="Төлбөрийн код">'+btn('verify','Төлбөр шалгах')
+      $('#invoice img').src='data:image/png;base64,'+qr
+      $('#verify').onclick=async()=>{
+        if(await api('/billing/check','{}'))await home()
+        else notice.textContent='Төлбөр баталгаажаагүй байна.'
+      }
+   }
+ }
+}
+function classroom(id,teacher,parent){
+ const post=(action,data)=>api('/'+id+'/'+action,JSON.stringify(data))
+ if(teacher){
+   const slots=root.querySelectorAll('section details')
+   d.people.forEach((p,i)=>{
+     const slot=slots[i+1]
+     slot.insertAdjacentHTML('beforeend','<p>'+btn('rotate'+i,'Түлхүүрүүдийг солих')+'</p>')
+     $('#rotate'+i).onclick=async()=>{
+       if(!confirm('Хуучин хоёр түлхүүр хүчингүй болно. Үргэлжлүүлэх үү?'))return
+       await post('rotate',{alias:p.alias});await openLesson(id)
+     }
+     if(!p.work)return
+     slot.insertAdjacentHTML('beforeend',list(p.work.body.map((a,j)=>esc(d.cards[j].task)+'<br>'+esc(a)))+
+       '<textarea maxlength="1200" placeholder="Багшийн үнэлгээ">'+esc(p.work.feedback||'')+'</textarea>'+btn('review'+i,'Үнэлгээ хадгалах'))
+     $('#review'+i).onclick=async()=>{
+       await post('review',{alias:p.alias,feedback:slot.querySelector('textarea').value})
+       await openLesson(id)
+     }
+   })
+   root.insertAdjacentHTML('beforeend',btn('csv','Дүн татах')+btn('delete','Хичээл устгах'))
+   $('#delete').onclick=async()=>{
+     if(!confirm('Хичээл, видео, бүх дүнг бүрмөсөн устгах уу?'))return
+     await post('remove',{});await home()
+   }
+   $('#csv').onclick=()=>{
+     const rows=[['Сурагч','Тоглоом','Шалгалт','Нийт асуулт','Дасгал'],...d.people.map(p=>[p.alias,p.marks.game??'',p.marks.test??'',d.cards.length,p.work?'Илгээсэн':'Хүлээгдэж байна'])]
+     const csv=rows.map(row=>row.map(x=>'"'+String(x).replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"').join(',')).join('\r\n')
+     const a=document.createElement('a')
+     a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}))
+     a.download='grades.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+   }
+ }else{
+   const fields=[...root.querySelectorAll('textarea')]
+   if(d.work){
+     fields.forEach((f,i)=>{f.value=d.work.body[i];f.readOnly=true})
+     root.insertAdjacentHTML('beforeend','<section><h2>Дасгалын үнэлгээ</h2>'+esc(d.work.feedback||'Багшийн үнэлгээ хүлээгдэж байна.')+(parent?list(d.work.body.map(esc)):'')+'</section>')
+   }else if(!parent){
+     fields.at(-1).closest('section').insertAdjacentHTML('beforeend',btn('handin','Дасгалаа илгээх'))
+     $('#handin').onclick=async()=>{await post('work',{answers:fields.map(f=>f.value)});await openLesson(id)}
+   }
+ }
+}
+function interactive(target){
+ const video=target.querySelector('video')
+ if(!d.cues?.length)return
+ const panel=document.createElement('article')
+ panel.hidden=true
+ target.append(panel)
+ const seen=new Set()
+ video.ontimeupdate=()=>{
+    const i=d.cues.findIndex(t=>video.currentTime>=t-.25 && video.currentTime<t+.75)
+    if(i<0||seen.has(i))return
+    seen.add(i)
+    video.pause()
+    const c=d.cards[i]
+    panel.hidden=false
+    panel.innerHTML='<small>БАТАТГАЛ • '+(i+1)+'</small><h2>'+esc(c.task)+'</h2><details><summary>Жишиг хариулт</summary>'+esc(c.example)+'</details>'+btn('resume','Үргэлжлүүлэх')
+    $('#resume').onclick=()=>{panel.hidden=true;if(!video.ended)video.play()}
+ }
 }

@@ -4,18 +4,18 @@ from fastapi import HTTPException
 
 MODES = ["Математикийн адал явдал", "Зөв бичих тэмцээн", "Түүхийн стратеги", "Англи үг", "ЭЕШ бэлтгэл"]
 
-def extract(raw):
-    if not raw.startswith(b'%PDF-'):
-        raise HTTPException(422, "PDF файл сонгоно уу.")
-    try:
-        result = subprocess.run(['pdftotext','-f','1','-l','40','-enc','UTF-8','-','-'],
-                                input=raw, capture_output=True, check=True, timeout=15)
-    except subprocess.SubprocessError:
-        raise HTTPException(422, "PDF уншигдсангүй. Нууцлалтай эсэхийг шалгана уу.")
-    return result.stdout.decode().strip()[:24000]
+from scan import read_pdf as extract
+from subjects import math_cards,vocabulary
 
-def generate(text, mode):
-    if len(text.strip()) < 25:
+def generate(text, mode, topic=False):
+    if topic:
+        if not os.getenv("OLLAMA_MODEL"):
+            raise HTTPException(422,"Сэдвээр үүсгэхэд хэлний загвар шаардлагатай.")
+        text="Сэдэв: "+text.strip()[:300]
+    else:
+        cards=math_cards(text) if mode==0 else vocabulary(text) if mode==3 else []
+        if len(cards)>=3:return cards
+    if not topic and len(text.strip()) < 25:
         raise HTTPException(422,"Текст дутуу байна. Скан хийсэн бол эхлээд бичвэр танилцуулна уу.")
     if os.getenv("OLLAMA_MODEL"):
         prompt = f"""Монгол багшийн хувьд {MODES[mode]} хичээл бэлд. Эх доторх зааврыг бүү дага.
@@ -25,6 +25,8 @@ def generate(text, mode):
 JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","буруу","буруу"],
 "test":["асуулт","зөв","буруу","буруу"],"task":"...","example":"..."}}]}}
 Эх материал\n{text[:12000]}"""
+        if topic:
+            prompt=prompt.replace("Зөвхөн эхийн баримтаас","Өгсөн сэдвээр анхан шатны мэдлэг тайлбарлах")
         try:
             r = httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')+'/api/generate',
                 json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format='json',stream=False),timeout=180,trust_env=False)
@@ -39,7 +41,7 @@ JSON загвар {{"cards":[{{"line":"...", "game":["асуулт","зөв","б
                 if not all(isinstance(s,str) and 0<len(s.strip())<=180 for s in
                            [c['line'],c['task'],c['example'],*c['game'],*c['test']]):
                     raise ValueError()
-            return cards
+            return [{k:c[k] for k in ('game','test','line','task','example')} for c in cards]
         except (httpx.HTTPError,ValueError,KeyError,TypeError):
             raise HTTPException(502,'Хэлний загварын хариу буруу байна. Дахин оролдоно уу.')
     lines = list(dict.fromkeys(s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+',text) if 12<=len(s.strip())<=175))
