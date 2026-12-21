@@ -13,8 +13,9 @@ if sys.platform=='win32':
 VOICES=['Монгол · Дотоод','Есүй · Онлайн','Бат · Онлайн','Өөрийн бичлэг']
 if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
     VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
-DEFAULT_VOICE=4 if len(VOICES)>4 else 0
-STYLES={'Автомат':'auto','Нарны аймаг':'solar','Ургамал':'plant','Үгийн зураглал':'map','Эргэлдэх шоо':'cube','Гол санаа':'focus'}
+DEFAULT_VOICE=70 if len(VOICES)>70 else 0
+if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
+STYLES={'Автомат':'auto','Нарны аймаг':'solar','Дэлхий ба Сар':'earth','Атомын бүтэц':'atoms','Ургамал':'plant','Үгийн зураглал':'map','Эргэлдэх шоо':'cube','Гол санаа':'focus'}
 
 @lru_cache
 def encoder():
@@ -100,7 +101,7 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
@@ -130,13 +131,13 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
             try:
                 for i,frames in enumerate(lengths):
                     check()
-                    draw=compose(title,lines,i,style,size,pictures.get(i))
+                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
                     for f in range(frames):
                         check()
                         t=f/frames
                         im=draw(t,1-(1-min(1,5*t))**3)
-                        if prev is not None and f<12:
-                            u=(f+1)/12
+                        if prev is not None and f<transition:
+                            u=(f+1)/transition
                             im=Image.blend(prev,im,u*u*(3-2*u))
                         proc.stdin.write(im.tobytes())
                         done+=1
