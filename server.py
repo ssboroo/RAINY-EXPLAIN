@@ -84,7 +84,7 @@ def access(c,key,lid=None):
 async def headers(request,call_next):
     r=await call_next(request)
     r.headers.update({'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
-        'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data:; media-src blob: 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+        'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src blob: 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
         'X-Content-Type-Options':'nosniff'})
     return r
 

@@ -72,9 +72,11 @@ def check():
         teacher.on('dialog',lambda dialog:dialog.accept())
         teacher.click('#changeVoice')
         teacher.wait_for_selector('#still')
+        assert teacher.locator('#still').evaluate('async img=>{await img.decode();return img.naturalWidth}')==960
         teacher.click('#steps button:nth-child(2)')
         teacher.select_option('#style','focus')
         teacher.wait_for_selector('#still')
+        assert teacher.locator('#still').evaluate('async img=>{await img.decode();return img.naturalWidth}')==960
         teacher.click('#return')
         teacher.click('#delete')
         teacher.wait_for_selector('#title')
