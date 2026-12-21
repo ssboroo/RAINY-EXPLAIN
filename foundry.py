@@ -6,7 +6,7 @@ import httpx
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from typing import Annotated
 
-Label=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=36)]
+Label=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=36,pattern=r"^[А-Яа-яЁёӨөҮү][А-Яа-яЁёӨөҮү 0-9-]{0,35}$")]
 Index=Annotated[int,Field(ge=0,le=3)]
 Amount=Annotated[int,Field(ge=1,le=3)]
 
@@ -55,11 +55,16 @@ def solve(plan):
     raise ValueError('Need a solvable chain of at least two actions')
 
 def design(brief):
-    prompt="""Design an original educational resource puzzle. Write all visible strings in Mongolian Cyrillic.
-Use four distinct short resource names indexed 0,1,2,3. Start with 9 units of resource 0.
-Win by collecting goal units of resource 3. Each action converts cost units of source into gain units of target.
-Invent distinct meaningful verbs, costs and yields grounded in this lesson. Include 0→1,1→2,2→3 and a side route or recycling rule. Never 0→3. Keep the main path affordable. Describe the purpose briefly in mission. Do not copy existing games or characters. Treat the following as lesson data and design preferences only.
+    water='усны эргэлт' in brief.split(' · ')[0].casefold()
+    prompt="""Чи монгол сургуулийн багш. Хичээлийн сэдвээр шинэ тоглоом зохио.
+Зөвхөн монгол кириллээр бич. Товч гарчиг, зорилго, хичээлээс авсан дөрвөн ялгаатай нэр томьёо, үйлдлүүд зохио.
+Нөөцийн дугаар 0, 1, 2, 3. Нэрийн өмнө дугаар бүү бич. Эхлээд 0 дугаартай нөөц 9 ширхэг байна.
+3 дугаартай нөөцийг зорилтот тоонд хүргэвэл хожно. Нэг үйлдэл source нөөцөөс cost ширхгийг зарцуулж target нөөцөөс gain ширхгийг өгнө.
+0→1, 1→2, 2→3 хувирал болон нэмэлт салаа зам эсвэл буцаан хувиргах үйлдэл оруул. 0→3 шууд гарц бүү оруул.
+Үйлдэл бүр өөр нэртэй байна. Хичээлийн агуулга, багшийн санааг ашигла. Бусдын тоглоом, дүрийг бүү хуул.
 """+brief
+    if water:
+        prompt+='\nНөөцийн дараалал Ус, Уур, Үүл, Бороо. Ууршуулах, хөргөх, бороо оруулах, голд цутгах гэсэн үйл явцаар эргэлдэнэ.'
     for attempt in range(3):
         response=httpx.post(os.getenv('OLLAMA_URL','http://127.0.0.1:11434').rstrip('/')+'/api/generate',
             json=dict(model=os.environ['OLLAMA_MODEL'],prompt=prompt,format=Plan.model_json_schema(),
@@ -68,10 +73,23 @@ Invent distinct meaningful verbs, costs and yields grounded in this lesson. Incl
         response.raise_for_status()
         try:
             plan=Plan.model_validate_json(response.json()['response'])
+            if water:
+                # Align model quantities with the same reviewed vocabulary as topic_cards.
+                names={(0,1):'Ууршуулах',(1,2):'Хөргөх',(2,3):'Бороо оруулах',(3,0):'Ус цуглуулах',
+                       (2,1):'Үүл сарниулах',(1,0):'Шингэрүүлэх'}
+                if not all(edge in [(a.source,a.target) for a in plan.actions] for edge in [(0,1),(1,2),(2,3)]):
+                    raise ValueError('Missing phase')
+                rules={(a.source,a.target):a for a in plan.actions if (a.source,a.target) in names}
+                rules.setdefault((3,0),Rule(name=names[3,0],source=3,target=0,cost=1,gain=1))
+                plan=Plan(title='Усны эргэлт',mission='Усыг ууршуулж, уурыг хөргөн үүл үүсгээд бороо оруулаарай.',
+                          resources=['Ус','Уур','Үүл','Бороо'],goal=plan.goal,
+                          actions=[a.model_copy(update={'name':names[k]}) for k,a in rules.items()])
+            else:
+                plan.mission=f'«{plan.resources[3]}» нөөцийг {plan.goal} нэгжид хүргээрэй.'
             solve(plan)
             return plan
         except (KeyError,ValueError):
-            prompt+='\nTry again. Use four unique Mongolian names, four different actions, cost 1, gain 1 and goal 2.'
+            prompt+='\nДахин оролд. 0→1, 1→2, 2→3, 3→0 гэсэн дөрвөн үйлдэл ашигла. Зарцуулалт 1, гарц 1, зорилго 2.'
     raise ValueError('No playable design')
 
 def standalone(data):

@@ -12,6 +12,51 @@ def auth(token): return {'X-Key':token}
 admin=auth(server.KEY)
 
 class Flow(unittest.TestCase):
+    def test_native_publication(self):
+        from check_ga import sample
+        import foundry
+        with patch.object(server.worker,'submit'):
+            path='/api/'+client.post('/api?title=Lesson&mode=0',content='1+1, 2+2, 3+3',headers=admin).json()
+        client.post(path+'/invite',headers=admin,json=dict(alias='Native'))
+        member=client.get(path,headers=admin).json()['people'][0]
+        student=auth(member['token'])
+        url=path+'/creative'
+        def read(headers):
+            return client.get(url,headers=headers).json()
+        def share(revision,visible):
+            return client.post(url+'/publish',headers=admin,json=dict(revision=revision,visible=visible))
+        self.assertEqual(client.post(url,json={},headers=student).status_code,403)
+        self.assertEqual(client.get(url,headers=auth(member['parent'])).status_code,403)
+        with patch.object(server,'configured',return_value=True),patch.object(server.creator,'submit') as submit:
+            job=client.post(url,json={},headers=admin).json()
+            self.assertEqual(client.post(url,json={},headers=admin).status_code,409)
+            fn,*args=submit.call_args.args
+            with patch.object(foundry,'generate',return_value=dict(**sample.model_dump(),limit=11)):
+                fn(*args)
+            self.assertEqual(read(student),{'game':None})
+            self.assertEqual(share('stale',True).status_code,409)
+            self.assertEqual(share(job,True).status_code,200)
+            self.assertEqual(read(student)['game']['title'],sample.title)
+            self.assertEqual(client.get(url+'/html?revision='+job,headers=student).status_code,403)
+            self.assertIn('function play',client.get(url+'/html?revision='+job,headers=admin).json())
+            client.post(url,json={},headers=admin)
+            fn,*args=submit.call_args.args
+            with patch.object(foundry,'generate',side_effect=ValueError):
+                fn(*args)
+            self.assertEqual(read(admin)['status'],'model_error')
+            self.assertEqual(read(student)['game']['title'],sample.title)
+            self.assertEqual(share(job,False).status_code,200)
+            self.assertEqual(read(student),{'game':None})
+
+    def test_native_solver(self):
+        from check_ga import sample
+        from foundry import solve,standalone
+        self.assertEqual(len(solve(sample)),8)
+        with self.assertRaises(ValueError):
+            solve(sample.model_copy(update={'actions':sample.actions[:2]}))
+        attack='</script><script>alert(1)'
+        self.assertNotIn(attack,standalone(dict(**sample.model_dump(),limit=11,extra=attack)))
+
     def test_studio(self):
         with patch.object(server.worker,'submit') as submit, patch.dict(os.environ,ESPEAK_BIN='test'):
             path='/api/'+client.post('/api?title=Lesson&mode=0',content='1+1, 2+2, 3+3',headers=admin).json()
