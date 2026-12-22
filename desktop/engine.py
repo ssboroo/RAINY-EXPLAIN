@@ -89,7 +89,7 @@ def install(files,root):
     changed=[]
     try:
         for src,dest in files:
-            backup=root/('previous'+dest.suffix)
+            backup=root/f'previous-{len(changed)}{dest.suffix}'
             if dest.exists():
                 if not dest.is_file():raise ValueError('Хадгалах замыг шалгана уу.')
                 os.replace(dest,backup)
@@ -102,7 +102,7 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,batch=False):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
@@ -110,46 +110,68 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         root=Path(tmp)
         lengths=assemble(root,lines,voice,speed,records,progress,check)
-        total=sum(lengths)
         files=[(root/'dub.wav',target.with_suffix('.wav')),(root/'dub.srt',target.with_suffix('.srt'))]
         check()
         if target.suffix.lower()=='.wav':
             install(files,root);progress(100);return
-        w,h=size
-        cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
-        if music and volume:
-            if not Path(music).is_file():raise ValueError('Хөгжмийн файл олдсонгүй.')
-            graph=(f'[2:a]atrim=duration={total/FPS},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
-                   f'afade=t=out:st={max(0,total/FPS-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
-                   '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
-                   '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
-            cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
-        cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
-              '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(root/'final.mp4')]
-        prev=None
-        done=0
-        with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
-            try:
-                for i,frames in enumerate(lengths):
-                    check()
-                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
-                    for f in range(frames):
-                        check()
-                        t=f/frames
-                        im=draw(t,1-(1-min(1,5*t))**3)
-                        if prev is not None and f<transition:
-                            u=(f+1)/transition
-                            im=Image.blend(prev,im,u*u*(3-2*u))
-                        proc.stdin.write(im.tobytes())
-                        done+=1
-                        if f%6==0:progress(24+74*done/total)
-                    prev=im
-                proc.stdin.close()
-                if proc.wait(180):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
-            except BaseException:
-                proc.kill()
-                raise
+        videos=video_targets(target,size,batch)
+        for index,(output_size,dest) in enumerate(videos.items()):
+            check()
+            output=root/f'video-{index}.mp4'
+            def report(fraction):
+                progress(24+74*(index+fraction)/len(videos))
+            encode_video(root,output,output_size,title,lines,style,lengths,pictures,
+                         music,volume,overrides,transition,check,report)
+            files.append((output,dest))
+            report(1)
         check()
-        install(files+[(root/'final.mp4',target)],root)
+        install(files,root)
         progress(100)
 
+
+def video_targets(target,size,batch):
+    videos={size:target}
+    if batch:
+        for w,h in FORMATS.values():
+            if (w,h)!=size:
+                videos[w,h]=target.with_name(f'{target.stem}-{w}x{h}.mp4')
+    return videos
+
+
+def encode_video(root,output,size,title,lines,style,lengths,pictures,
+                 music,volume,overrides,transition,check,progress):
+    total=sum(lengths)
+    w,h=size
+    cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
+    if music and volume:
+        if not Path(music).is_file():raise ValueError('Хөгжмийн файл олдсонгүй.')
+        graph=(f'[2:a]atrim=duration={total/FPS},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
+               f'afade=t=out:st={max(0,total/FPS-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
+               '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
+               '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
+        cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
+    cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
+          '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(output)]
+    prev=None
+    done=0
+    with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
+        try:
+            for i,frames in enumerate(lengths):
+                check()
+                draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
+                for f in range(frames):
+                    check()
+                    t=f/frames
+                    im=draw(t,1-(1-min(1,5*t))**3)
+                    if prev is not None and f<transition:
+                        u=(f+1)/transition
+                        im=Image.blend(prev,im,u*u*(3-2*u))
+                    proc.stdin.write(im.tobytes())
+                    done+=1
+                    if f%6==0:progress(done/total)
+                prev=im
+            proc.stdin.close()
+            if proc.wait(180):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
+        except BaseException:
+            proc.kill()
+            raise

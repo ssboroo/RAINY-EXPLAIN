@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
-from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
+from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,video_targets
 
 if sys.platform=='win32':
     import ctypes,winsound
@@ -88,7 +88,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.0',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   3.1',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
@@ -99,6 +99,7 @@ class Studio:
         self.buttons.remove(self.cancel)
         self.cancel.configure(state='disabled')
         btn(bottom,'Видео гаргах  ↗',lambda:self.run(False),True,'right')
+        btn(bottom,'3 харьцаа',lambda:self.run(False,batch=True),side='right')
         btn(bottom,'WAV гаргах',lambda:self.run(False,True),side='right')
         btn(bottom,'Файл нээх',self.open_output,side='right')
         self.status=label(bottom,'Бэлэн   ·   1920 × 1080   /   30 кадр/сек',ACCENT)
@@ -455,7 +456,7 @@ class Studio:
         for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade):box.config(state='disabled' if busy else 'readonly')
         self.cancel.config(state='normal' if busy else 'disabled')
 
-    def run(self,listen,wavonly=False):
+    def run(self,listen,wavonly=False,batch=False):
         if self.playing:self.toggle()
         self.refresh()
         try:title,lines,style,voice,speed=self.values()
@@ -463,6 +464,7 @@ class Studio:
         i=self.index
         if voice in [1,2] and not self.online_ok:
             if not msg.askyesno('Онлайн дуу','Дуу үүсгэхээр тайлбарыг Microsoft руу илгээнэ. Энэ удаагийн ажиллагаанд зөвшөөрөх үү?'):return
+        size=FORMATS[self.format.get()]
         records=self.records.copy()
         if voice==3:
             for j in ([i] if listen else range(len(lines))):
@@ -475,13 +477,16 @@ class Studio:
             target=Path(name)
             if target.suffix.lower()!=ext:msg.showwarning('Файл',ext+' өргөтгөл сонгоно уу.');return
             related=[target.with_suffix('.srt'),target.with_suffix('.wav')]
+            if batch:
+                related.extend(p for p in video_targets(target,size,True).values() if p!=target)
             if any(Path(f).resolve() in [target.resolve(),*(p.resolve() for p in related)] for f in [*records.values(),self.music] if f):
                 msg.showwarning('Файл','Эх бичлэгээ дарж хадгалахгүйгээр өөр нэр сонгоно уу.');return
-            if any(p.exists() and p!=target for p in related) and not msg.askyesno('Хадгалах','Ижил нэртэй WAV эсвэл SRT файлыг солих уу?'):return
+            existing=[p.name for p in related if p!=target and p.exists()]
+            if existing and not msg.askyesno('Хадгалах','Дараах файлуудыг солих уу?\n'+'\n'.join(existing)):return
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Монгол дуу үүсгэж байна…')
-        params=dict(overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
@@ -490,7 +495,7 @@ class Studio:
                     self.events.put(('sound',path))
                 else:
                     render(target,title,lines,style,voice,speed,records,lambda v:self.events.put(('progress',v)),self.stop.is_set,**params)
-                    self.events.put(('video',target))
+                    self.events.put(('batch' if batch else 'video',target))
             except InterruptedError:self.events.put(('stop',None))
             except Exception as e:self.events.put(('error',str(e)))
         threading.Thread(target=task,daemon=True).start()
@@ -502,6 +507,9 @@ class Studio:
                 self.bar['value']=v;self.status.config(text=('Дуу боловсруулж байна' if v<=24 else 'Дүрс боловсруулж байна')+f'   {int(v)}%');continue
             self.state(False)
             self.status.config(text={'video':'Экспорт дууслаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
+            if tag=='batch':
+                self.last=v
+                self.status.config(text='3 видео, WAV, SRT хадгаллаа.')
             if tag=='video':
                 self.last=v
                 self.status.config(text='Хадгалсан   •   '+v.name[:34])
