@@ -13,6 +13,7 @@ ROOT = (Path(sys.executable).parent if FROZEN else Path(__file__).resolve().pare
 if Path(__file__).parent.name=="code2video":
     ROOT=Path(__file__).resolve().parents[1]
 CHROME = ROOT/"browser/chrome.exe"
+SHELL = ROOT/"shell/chrome-headless-shell.exe"
 PYTHON = ROOT/"python/python.exe"
 NODE = ROOT/"js/node.exe"
 GGUF = ROOT/"ai/qwen.gguf"
@@ -22,7 +23,7 @@ TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemo
 
 
 def installed_model():
-    return LLAMA.is_file() and GGUF.is_file()
+    return LLAMA.is_file() and GGUF.is_file() and GGUF.stat().st_size == 397_808_000
 
 
 def command(kind):
@@ -45,9 +46,13 @@ def environment():
         env.pop(name,None)
     env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",
                GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")
-    if CHROME.is_file():
-        env.update(CHROME_PATH=str(CHROME),PUPPETEER_EXECUTABLE_PATH=str(CHROME),
-                   GIVEMOTION_CHROME=str(CHROME))
+    if SHELL.is_file():
+        # Both CLIs use temporary loopback servers. Keep them off system proxies
+        # and select the private shell even if system Chrome is installed.
+        env.update(CHROME_PATH=str(SHELL), PUPPETEER_EXECUTABLE_PATH=str(SHELL),
+                   HYPERFRAMES_BROWSER_PATH=str(SHELL), PRODUCER_HEADLESS_SHELL_PATH=str(SHELL),
+                   GIVEMOTION_CHROME=str(SHELL), GIVEMOTION_CHROME_KIND="shell",
+                   NO_PROXY="localhost,127.0.0.1,::1", no_proxy="localhost,127.0.0.1,::1")
     if (ROOT/"ffmpeg.exe").is_file():
         paths=[ROOT, NODE.parent, PYTHON.parent]
         if FROZEN:
@@ -88,7 +93,7 @@ def execute(cmd, cwd, check, timeout=1800, logname="render.log", output=None):
             raise
     check()
     if proc.returncode:
-        tail=log_path.read_text(encoding="utf8",errors="replace")[-320:]
+        tail=log_path.read_text(encoding="utf8",errors="replace")[-1800:]
         raise RuntimeError(f"{Path(cmd[0]).stem} ({proc.returncode}) {tail}")
 
 

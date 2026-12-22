@@ -134,8 +134,8 @@ jobs:
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
           $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
           $bins=@($app)
-          $bins+=(Get-ChildItem "$homeDir\runtime" -Recurse -Filter *.exe | Where-Object { $_.Name -in @('node.exe','ffmpeg.exe','ffprobe.exe','python.exe','chrome.exe','llama-completion.exe') }).FullName
-          if ($bins.Count -lt 7) {throw 'Incomplete installation'}
+          $bins+=(Get-ChildItem "$homeDir\runtime" -Recurse -Filter *.exe | Where-Object { $_.Name -in @('node.exe','ffmpeg.exe','ffprobe.exe','python.exe','chrome.exe','chrome-headless-shell.exe','llama-completion.exe') }).FullName
+          if ($bins.Count -lt 8) {throw 'Incomplete installation'}
           $rules=@()
           try {
             foreach ($bin in $bins) {

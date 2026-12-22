@@ -156,9 +156,9 @@ def external_render(kind, target, doc, prepared, check, progress):
             progress(28)
             runtime.execute([str(runtime.PYTHON),"-I","-X","utf8",str(runtime.C2V)],root,check,
                             logname="agent.log")
-        args={"manim":["render","--disable_caching","-o","clip.mp4","rainy.py","Rainy"],
+        args={"manim":["render","--disable_caching","--silent","-o","clip.mp4","rainy.py","Rainy"],
               "hyperframes":["render","--workers","1","--output","clip.mp4"],
-              "givemotion":["render","index.html","-o","clip.mp4"]}[renderer]
+              "givemotion":["render","index.html","--workers","1","--capture","screenshot","-o","clip.mp4"]}[renderer]
         cmd=[*tool,*args]
         if os.name=="nt" and tool[0].lower().endswith((".cmd",".bat")):
             cmd=["cmd.exe","/d","/c",*cmd]

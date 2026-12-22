@@ -29,7 +29,7 @@ def fetch(url, path, digest=None):
             with path.open("rb") as f:
                 sha = hashlib.file_digest(f,"sha256").hexdigest()
             print(path.name, path.stat().st_size, sha, flush=True)
-            if digest and not sha.startswith(digest):
+            if digest and sha != digest:
                 raise ValueError("Unexpected SHA-256 for "+path.name)
             return path
         except OSError:
@@ -45,7 +45,7 @@ def run(args, cwd=None, env=None):
 def qwen(tmp):
     ai=ROOT/"ai"
     ai.mkdir()
-    manifest=fetch(QWEN+"manifests/0.5b",ai/"manifest.json","4ff64a7f502a")
+    manifest=fetch(QWEN+"manifests/0.5b",ai/"manifest.json","4ff64a7f502a08b7616edb8ca0a79eb1853fc363d842b7df4b46915d11a3fb09")
     layers=json.loads(manifest.read_bytes())["layers"]
     model=next(x for x in layers if x["mediaType"].endswith(".model"))
     license_layer=next(x for x in layers if x["mediaType"].endswith(".license"))
@@ -54,7 +54,7 @@ def qwen(tmp):
         dest=fetch(QWEN+"blobs/"+sha,ai/filename,sha.removeprefix("sha256:"))
         if dest.stat().st_size!=layer["size"]:
             raise ValueError("Unexpected model layer size")
-    if not 390_000_000 <= model["size"] <= 405_000_000:
+    if model["size"] != 397_808_000:
         raise ValueError("Expected Qwen2.5 Coder 0.5B Q4_K_M")
     with zipfile.ZipFile(fetch(LLAMA,tmp/"llama.zip",LLAMA_SHA)) as archive:
         archive.extractall(tmp/"llama")
@@ -88,9 +88,12 @@ def javascript(tmp):
 
 def browser(tmp):
     env={**os.environ,"PLAYWRIGHT_BROWSERS_PATH":str(tmp/"browsers")}
-    run([sys.executable,"-m","playwright","install","--no-shell","chromium"],env=env)
+    run([sys.executable,"-m","playwright","install","chromium"],env=env)
     browser=next((tmp/"browsers").rglob("chrome.exe"))
     shutil.copytree(browser.parent,ROOT/"browser")
+    # The editor needs a visible browser, the CLI renderers need headless CDP.
+    shell=next((tmp/"browsers").rglob("chrome-headless-shell.exe"))
+    shutil.copytree(shell.parent,ROOT/"shell")
     fetch("https://raw.githubusercontent.com/chromium/chromium/main/LICENSE",ROOT/"Chromium-LICENSE.txt")
 
 
