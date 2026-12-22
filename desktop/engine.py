@@ -1,5 +1,5 @@
 """Windows desktop renderer. One line per scene."""
-import asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
+import contextlib, asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
@@ -85,6 +85,24 @@ def assemble(folder,lines,voice,speed,records,progress,check):
     (folder/'dub.srt').write_text(''.join(captions),encoding='utf-8-sig')
     return durations
 
+def mix_audio(folder, lengths, music, volume):
+    track = folder/'dub.wav'
+    if not music or not volume:
+        return track
+    if not Path(music).is_file():
+        raise ValueError('Хөгжмийн файл олдсонгүй.')
+    seconds = sum(lengths)/FPS
+    graph = (f'[1:a]atrim=duration={seconds},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
+             f'afade=t=out:st={max(0,seconds-1)}:d=1[bg];[0:a]asplit=2[voice][key];'
+             '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
+             '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
+    result = folder/'mixed.wav'
+    sp.run([encoder(),'-v','error','-nostdin','-y','-i',str(track),'-stream_loop','-1',
+            '-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','[mix]',
+            '-ar','48000','-ac','2','-c:a','pcm_s16le',str(result)],check=True,timeout=300)
+    return result
+
+
 def install(files,root):
     changed=[]
     try:
@@ -102,48 +120,60 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,
+           canvas_plan=None,prepared=None,captions=True):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
         if cancel():raise InterruptedError()
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         root=Path(tmp)
-        lengths=assemble(root,lines,voice,speed,records,progress,check)
+        if prepared is None:
+            lengths=assemble(root,lines,voice,speed,records,progress,check)
+        else:
+            folder,lengths=prepared
+            for name in ('dub.wav','dub.srt'):
+                shutil.copyfile(folder/name,root/name)
+            progress(24)
         total=sum(lengths)
         files=[(root/'dub.wav',target.with_suffix('.wav')),(root/'dub.srt',target.with_suffix('.srt'))]
         check()
         if target.suffix.lower()=='.wav':
             install(files,root);progress(100);return
         w,h=size
-        cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
-        if music and volume:
-            if not Path(music).is_file():raise ValueError('Хөгжмийн файл олдсонгүй.')
-            graph=(f'[2:a]atrim=duration={total/FPS},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
-                   f'afade=t=out:st={max(0,total/FPS-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
-                   '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
-                   '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
-            cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
+        track=mix_audio(root,lengths,music,volume)
+        check()
+        context=contextlib.nullcontext()
+        if canvas_plan is not None:
+            from creative_engine import timeline,canvas_frames
+            context=canvas_frames(timeline(title,lines,canvas_plan,lengths,size,transition,pictures,captions))
+            source=['-f','image2pipe','-vcodec','mjpeg']
+        else:
+            source=['-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}']
+        cmd=[encoder(),'-loglevel','error',*source,'-r',str(FPS),'-i','-','-i',str(track)]
         cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
               '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(root/'final.mp4')]
         prev=None
         done=0
-        with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
+        with context as canvas, sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
             try:
                 for i,frames in enumerate(lengths):
                     check()
-                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
+                    draw=None if canvas else compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
                     for f in range(frames):
                         check()
-                        t=f/frames
-                        im=draw(t,1-(1-min(1,5*t))**3)
-                        if prev is not None and f<transition:
-                            u=(f+1)/transition
-                            im=Image.blend(prev,im,u*u*(3-2*u))
-                        proc.stdin.write(im.tobytes())
+                        if canvas:
+                            proc.stdin.write(canvas(done))
+                        else:
+                            t=f/frames
+                            im=draw(t,1-(1-min(1,5*t))**3)
+                            if prev is not None and f<transition:
+                                u=(f+1)/transition
+                                im=Image.blend(prev,im,u*u*(3-2*u))
+                            proc.stdin.write(im.tobytes())
                         done+=1
                         if f%6==0:progress(24+74*done/total)
-                    prev=im
+                    if not canvas:prev=im
                 proc.stdin.close()
                 if proc.wait(180):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
             except BaseException:

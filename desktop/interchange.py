@@ -1,0 +1,188 @@
+"""Exchange native, editable source projects. Never execute imported or LLM-generated code."""
+import html
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+from engine import encoder, install, mix_audio
+
+MANIM = '''import json
+from pathlib import Path
+from manim import Scene, Text, VGroup, Circle, FadeIn, UP, config
+
+movie = json.loads(Path(__file__).with_name("timeline.json").read_text(encoding="utf8"))
+config.pixel_width, config.pixel_height = movie["size"]
+config.frame_rate = 30
+config.frame_width = 8 * config.pixel_width / config.pixel_height
+config.frame_height = 8
+
+class Rainy(Scene):
+    def construct(self):
+        self.camera.background_color = "#0b1121"
+        for s in movie["scenes"]:
+            title = Text(s["title"] or s["subtitle"], font_size=64, color=s["accent"])
+            caption = Text(s["subtitle"], font_size=30)
+            for label in (title, caption):
+                if label.width > config.frame_width * .86:
+                    label.scale_to_fit_width(config.frame_width * .86)
+            ring = Circle(radius=1.1, color=s["accent"], stroke_width=9)
+            group = VGroup(ring, title, caption).arrange(-UP, buff=.45)
+            duration = s["frames"] / 30
+            intro = min(.5, duration / 2)
+            self.play(FadeIn(group, shift=UP*.25), run_time=intro)
+            self.wait(duration-intro)
+            self.clear()
+'''
+
+MOTION = '''import {makeScene2D, Txt} from '@motion-canvas/2d';
+import {createRef, waitFor} from '@motion-canvas/core';
+import movie from './timeline.json';
+
+export default makeScene2D(function* (view) {
+  view.fill('#0b1121');
+  const width = movie.size[0] * .85;
+  for (const s of movie.scenes) {
+    const title = createRef<Txt>();
+    const caption = createRef<Txt>();
+    view.add(new Txt({ref:title, text:s.title || s.subtitle, fill:s.accent,
+      fontSize:width/12, width, textWrap:true, textAlign:'center', y:-100, opacity:0}));
+    view.add(new Txt({ref:caption, text:s.subtitle, fill:'white', width, textWrap:true,
+      fontSize:width/35, textAlign:'center', y:movie.size[1]*.28}));
+    const duration = s.frames/30;
+    const entrance = Math.min(.45, duration/2);
+    yield* title().opacity(1, entrance);
+    yield* waitFor(duration-entrance);
+    title().remove();
+    caption().remove();
+  }
+});
+'''
+
+
+def composition(movie, give):
+    w,h = movie["size"]
+    total = sum(s["frames"] for s in movie["scenes"])/30
+    opening = ('<main data-sequence>' if give else
+               f'<main data-composition-id="main" data-no-timeline data-start="0" data-duration="{total}" data-width="{w}" data-height="{h}">')
+    out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
+           f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
+           'section{position:absolute;inset:0;display:grid;place-content:center;background:#0a1020;color:white;',
+           'font-family:Arial,sans-serif;text-align:center;padding:7%;overflow-wrap:anywhere}',
+           f'h1{{font-size:{min(w,h)*.09}px}}p{{font-size:{min(w,h)*.04}px}}',
+           '@keyframes rise{from{transform:translateY(42px);opacity:0}to{transform:none;opacity:1}}',
+           'h1{animation:rise .48s both;animation-delay:0s}</style></head><body>',opening]
+    start=0
+    for i,s in enumerate(movie["scenes"]):
+        duration=s["frames"]/30
+        attrs=('class="scene" data-camera="push 1.04"' if give else
+               f'class="clip" data-start="{start/30}" data-track-index="0"')
+        motion='data-enter="fade-up 0.45"' if give else ""
+        out.append(f'<section id="s{i}" {attrs} data-duration="{duration}"><div {motion}>'
+                   f'<h1 style="color:{s["accent"]}">{html.escape(s["title"])}</h1>'
+                   f'<p>{html.escape(s["subtitle"])}</p></div></section>')
+        start+=s["frames"]
+    out.append('</main></body></html>')
+    return '\n'.join(out)
+
+
+def projects(doc, lengths):
+    scenes = [dict(title=s["title"],subtitle=s["subtitle"],accent=s["accent"],
+                   effect=s["effect"],frames=n) for s,n in zip(doc["scenes"],lengths)]
+    movie = dict(size=doc["size"],fps=30,scenes=scenes)
+    storyboard = dict(topic=doc["title"],sections=[
+        dict(id=f"section_{i+1}", title=s["title"], lecture_lines=[s["subtitle"]],animations=[s["effect"]])
+        for i,s in enumerate(scenes)])
+    data = json.dumps(movie,ensure_ascii=False,indent=2)
+    return {"timeline.json":data, "HyperFrames/index.html":composition(movie,False),
+            "GiveMotion/index.html":composition(movie,True),
+            "Manim/timeline.json":data,"Manim/rainy.py":MANIM,
+            "Code2Video/storyboard.json":json.dumps(storyboard,ensure_ascii=False,indent=2),
+            "Code2Video/long_video_topics_list.json":json.dumps([doc["title"]],ensure_ascii=False),
+            "MotionCanvas/src/timeline.json":data,"MotionCanvas/src/scene.ts":MOTION,
+            "MotionCanvas/src/project.ts":"import {makeProject} from '@motion-canvas/core';\n"
+                "import scene from './scene?scene';\nexport default makeProject({scenes:[scene]});\n",
+            "MotionCanvas/vite.config.ts":"import {defineConfig} from 'vite';\n"
+                "import motionCanvas from '@motion-canvas/vite-plugin';\n"
+                "export default defineConfig({plugins:[motionCanvas()]});\n",
+            "MotionCanvas/package.json":json.dumps({"private":True,"scripts":{"start":"vite"},
+                "dependencies":{**{"@motion-canvas/"+k:"3.17.2" for k in ["core","2d","vite-plugin"]},
+                                "vite":"^5.4.21"}},indent=2),
+            "README.txt":"""Хавтас бүрд засварлах эх төсөл бий. Үндсэн дүрслэлийг Canvas MP4 сонголтоор гаргана.
+Эдгээр загвар ярианы хугацаа, бичвэр, өнгийг ашиглана. Зураг, хөгжим, Canvas эффект тусдаа үлдэнэ.
+HyperFrames хавтас дотор hyperframes render
+GiveMotion хавтас дотор givemotion render index.html -o video.mp4
+Manim хавтас дотор manim render rainy.py Rainy
+MotionCanvas дотор npm install дараа нь npm start. Хэмжээг timeline.json дагуу тааруулж 30 fps сонгоно.
+Code2Video дотор storyboard.json болон сэдвийн жагсаалт бий. Гадаад агент автоматаар ажиллахгүй.
+Ярианы dub.wav болон dub.srt файлыг төсөлдөө тусад нь нэмнэ.
+"""}
+
+
+def export_projects(path, doc, prepared, check):
+    folder,lengths=prepared
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        pending=Path(tmp)/"projects.zip"
+        with zipfile.ZipFile(pending,"w",zipfile.ZIP_DEFLATED) as archive:
+            for name,source in projects(doc,lengths).items():
+                check()
+                archive.writestr(name,source)
+            for name in ("dub.srt","dub.wav"):
+                archive.write(folder/name,name)
+        check()
+        os.replace(pending,path)
+
+
+def external_render(kind, target, doc, prepared, check, progress):
+    """Only our templates, in a fresh directory, through installed optional tools."""
+    tool=shutil.which(kind)
+    if not tool:
+        raise ValueError(kind+" суулгаагүй байна.")
+    folder,lengths=prepared
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        root=Path(tmp)
+        name={"manim":"Manim","hyperframes":"HyperFrames","givemotion":"GiveMotion"}[kind]
+        for key,source in projects(doc,lengths).items():
+            if key.startswith(name+"/"):
+                (root/Path(key).name).write_text(source,encoding="utf8")
+        args={"manim":["render","--disable_caching","-o","clip.mp4","rainy.py","Rainy"],
+              "hyperframes":["render","--output","clip.mp4"],
+              "givemotion":["render","index.html","-o","clip.mp4"]}[kind]
+        cmd=[tool,*args]
+        if os.name=="nt" and tool.lower().endswith((".cmd",".bat")):
+            cmd=["cmd.exe","/d","/c",*cmd]
+        progress(30)
+        with (root/"render.log").open("wb") as log, subprocess.Popen(
+                cmd,cwd=root,env={**os.environ,"HYPERFRAMES_NO_TELEMETRY":"1"},stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT) as proc:
+            try:
+                while proc.poll() is None:
+                    check()
+                    try:proc.wait(.3)
+                    except subprocess.TimeoutExpired:pass
+            except BaseException:
+                if os.name=="nt":
+                    subprocess.run(["taskkill","/PID",str(proc.pid),"/T","/F"],capture_output=True)
+                else:
+                    proc.kill()
+                raise
+        clip=next(root.rglob("clip.mp4"),None)
+        if proc.returncode or not clip:
+            raise ValueError(name+" · "+(root/"render.log").read_text(encoding="utf8",errors="replace")[-270:])
+        check()
+        progress(83)
+        audio=mix_audio(folder,lengths,doc["music"],doc["volume"])
+        seconds=sum(lengths)/30
+        w,h=doc["size"]
+        subprocess.run([encoder(),"-v","error","-i",str(clip),"-i",str(audio),"-map","0:v:0","-map","1:a:0",
+                        "-vf",f"fps=30,scale={w}:{h},tpad=stop_mode=clone:stop_duration={seconds}","-t",str(seconds),
+                        "-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",
+                        str(root/"final.mp4")],check=True,timeout=900)
+        files=[]
+        for ext in (".wav",".srt"):
+            src=root/("dub"+ext)
+            shutil.copyfile(folder/src.name,src)
+            files.append((src,target.with_suffix(ext)))
+        check()
+        install(files+[(root/"final.mp4",target)],root)

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src data: 'self'">
+<title>RAINY EXPLAIN • Видео студи</title>
+<link rel="stylesheet" href="editor.css">
+<script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN</span></div>
+  <button id="new" data-i="plus">Шинэ</button>
+  <button id="open" data-i="open">Нээх</button>
+  <button id="save" data-i="save">Хадгалах</button>
+  <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80"><span id="dirty"></span></div>
+  <button id="export" class="primary" data-i="export">Экспорт</button>
+</header>
+<main>
+  <section id="source">
+    <nav>
+      <button data-tab="script" class="on" data-i="script">Зохиол</button>
+      <button data-tab="media" data-i="photo">Медиа</button>
+      <button data-tab="audio" data-i="audio">Дуу</button>
+      <button data-tab="ai" data-i="stars">Хиймэл оюун</button>
+    </nav>
+    <div class="pane" id="script">
+      <div class="row"><strong>Үзэгдлүүд</strong><small id="count"></small><button id="paste" class="end" data-i="script">Текст оруулах</button></div>
+      <div id="scenes"></div>
+      <button class="add" id="add" data-i="plus">Үзэгдэл нэмэх</button>
+    </div>
+    <div class="pane" id="media" hidden>
+      <strong>Сонгосон үзэгдэлд</strong>
+      <button id="photo" data-i="photo">Зураг оруулах</button>
+      <button id="record" data-i="mic">Дууны бичлэг оруулах</button>
+      <button id="detach" data-i="delete">Зураг, бичлэг салгах</button>
+      <p id="files"></p>
+      <hr><strong>Бусад төсөл</strong>
+      <button id="code2" data-i="open">Code2Video зохиол нээх</button>
+      <button id="external" data-i="export">Хөдөлгүүрийн төсөл гаргах</button>
+    </div>
+    <div class="pane" id="audio" hidden>
+      <strong>Яриа</strong>
+      <label>Хоолой<select id="voice"></select></label>
+      <label>Унших хурд<select id="speed"></select></label>
+      <small id="voiceNote"></small>
+      <button id="prepare" data-i="mic">Яриа үүсгэж хугацаа тааруулах</button>
+      <hr><strong>Арын хөгжим</strong>
+      <div class="row"><button id="music" data-i="audio">Хөгжим нэмэх</button><button id="clearMusic" data-i="delete" title="Хөгжим салгах"></button></div>
+      <label>Чанга сул <output id="volText"></output><input type="range" min="0" max="40" id="volume"></label>
+    </div>
+    <div class="pane" id="ai" hidden>
+      <strong>Qwen2.5 Coder · 0.5B</strong>
+      <p id="model"></p>
+      <button id="plan" class="primary" data-i="stars">Дүрслэл сонгох</button>
+      <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
+      <p>Яриа, тоон утгыг хэвээр хадгалж үзэгдэл бүрд өнгө ба хөдөлгөөн сонгоно. Загваргүй үед түлхүүр үгийг ашиглана.</p>
+      <hr><strong>Хөдөлгүүрүүд</strong><div id="engines"></div>
+    </div>
+  </section>
+  <section id="monitor">
+    <div class="row"><strong>Урьдчилж харах</strong><select class="end" id="size" aria-label="Харьцаа"></select><button id="full" data-i="full" title="Бүтэн дэлгэц"></button></div>
+    <div id="stage"><canvas id="video"></canvas></div>
+    <div id="transport" class="row"><time id="now"></time><time id="end"></time>
+      <div class="playback"><button id="previous" data-i="prev" title="Өмнөх"></button><button id="play" data-i="play" title="Тоглуулах (Space)"></button><button id="next" data-i="next" title="Дараах"></button></div>
+      <button class="end" id="cc" data-i="cc" title="Хадмал харуулах"></button>
+      <button id="sound" data-i="sound" title="Яриатай тоглуулах"></button>
+    </div>
+  </section>
+  <section id="inspect">
+    <div class="row"><strong>Тохиргоо</strong><small class="end" id="sceneTag"></small></div>
+    <label>Дэлгэцийн гарчиг<input id="heading" maxlength="80"></label>
+    <label>Яриа ба хадмал<textarea id="line" maxlength="155" rows="3"></textarea></label>
+    <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
+    <label>Үзэгдэл хоорондын шилжилт<select id="fade"><option value="0">Шууд</option><option value="6">Уусах · 0.2 с</option><option value="12">Уусах · 0.4 с</option><option value="24">Уусах · 0.8 с</option></select></label>
+    <button id="applyAuto" data-i="stars">Текстэд тааруулах</button>
+  </section>
+</main>
+<section id="timeline">
+  <div class="row" id="tools">
+    <button id="undo" data-i="undo" title="Буцаах (Ctrl+Z)"></button>
+    <button id="redo" data-i="redo" title="Дахих (Ctrl+Y)"></button>
+    <i></i>
+    <button id="copy" data-i="copy" title="Үзэгдэл хувилах"></button>
+    <button id="remove" data-i="delete" title="Үзэгдэл устгах"></button>
+    <button id="left" data-i="prev" title="Урагш зөөх"></button>
+    <button id="right" data-i="next" title="Хойш зөөх"></button>
+    <i></i>
+    <button id="sync" data-i="wave">Яриа тааруулах</button>
+    <small id="timing"></small>
+    <button id="fit" class="end" data-i="fit" title="Бүгдийг багтаах"></button>
+    <button id="out" data-i="minus" title="Багасгах"></button><input type="range" id="zoom" min="8" max="240" value="90" aria-label="Томруулах"><button id="in" data-i="plus" title="Томруулах"></button>
+  </div>
+  <div class="tracks">
+    <aside><div></div><div data-i="film">Дүрс</div><div data-i="type">Хадмал</div><div data-i="mic">Яриа</div><div data-i="audio">Хөгжим</div></aside>
+    <div id="scroll"><div id="roll"><div id="ruler"></div><div id="clips"></div><div id="subs"></div><div id="speech"></div><div id="score"></div><div id="needle"></div></div></div>
+  </div>
+</section>
+<footer class="row"><span id="status" role="status"></span><small id="details" class="end"></small></footer>
+<dialog id="importBox">
+  <strong>Санаанаас видео</strong>
+  <label>Гарчиг<input id="idea" maxlength="80"></label>
+  <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Өгүүлбэр, шинэ мөрөөр үзэгдлүүдийг салгана."></textarea></label>
+  <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>
+</dialog>
+<dialog id="exportBox">
+  <strong>Экспорт</strong>
+  <label>Файлын төрөл<select id="type">
+    <option value="mp4">MP4 + WAV + SRT</option>
+    <option value="wav">Яриа · WAV + SRT</option>
+    <option value="html">Canvas · HTML (дуу орохгүй)</option>
+    <option value="zip">HyperFrames, GiveMotion, Manim, Motion Canvas, Code2Video · ZIP</option>
+  </select></label>
+  <p id="exportNote"></p>
+  <div class="row"><button data-close>Буцах</button><button class="end primary" id="start">Хадгалах</button></div>
+</dialog>
+<dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><button id="cancel">Цуцлах</button></dialog>
+</body></html>

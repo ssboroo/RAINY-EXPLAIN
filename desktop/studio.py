@@ -563,7 +563,10 @@ if __name__=='__main__':
                 if im.getextrema()[0][1]>100:im.save('studio-screen.png')
             except Exception:pass
             root.destroy()
-            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{})
+            import asyncio, workspace
+            asyncio.run(workspace.run_editor(test=True))
+            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{},
+                   canvas_plan=heuristic_plan('Өглөөний кофе',SAMPLE))
             render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
             assert Path('voice-test.wav').stat().st_size>5000
             from neural import synthesize
@@ -577,5 +580,12 @@ if __name__=='__main__':
             Path('failure.txt').write_text(traceback.format_exc(),encoding='utf8')
             sys.exit(1)
     else:
+        if '--classic' not in sys.argv:
+            try:
+                import asyncio, workspace
+                asyncio.run(workspace.run_editor())
+                sys.exit(0)
+            except Exception as exc:
+                msg.showwarning('RAINY EXPLAIN','Шинэ засварлагчийг нээж чадсангүй. Хуучин горимд шилжинэ.\n'+str(exc)[:240])
         root=tk.Tk();Studio(root);root.mainloop()
 

@@ -43,6 +43,15 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r desktop/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle Motion Canvas for offline playback
+        run: |
+          npm install --no-save --no-package-lock '@motion-canvas/core@3.17.2' esbuild@0.25.12
+          if ($LASTEXITCODE) { exit 1 }
+          npx --no-install esbuild desktop/motion-entry.js --bundle --minify --outfile=desktop/web/motion.js
+          if ($LASTEXITCODE) { exit 1 }
       - uses: actions/checkout@v5
         with:
           repository: espeak-ng/espeak-ng
@@ -66,7 +75,7 @@ jobs:
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
-          python -m unittest discover -s desktop -p test_creative.py
+          python -m unittest discover -s desktop -p "test_*.py"
           if ($LASTEXITCODE) { exit 1 }
           python desktop/test_explain.py
           if ($LASTEXITCODE) { exit 1 }
@@ -76,9 +85,10 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
+          Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
           Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
       - uses: actions/download-artifact@v4

@@ -1,98 +1,194 @@
-"""Offline HTML Canvas scene renderer and local Qwen/Ollama planner.
-
-The planner returns declarative JSON, never executable model-produced code.
-The Canvas renderer can work with no model at all.
-"""
-from pathlib import Path
+"""Plan declarative scenes and run the same Canvas timeline in the editor and encoder."""
+import base64
+import http.client
+import io
 import json
 import os
-import subprocess
-import urllib.request
+import re
+import shutil
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
 
-SUPPORTED_ENGINES = {
-    "canvas": "HTML Canvas + JavaScript (offline)",
-    "manim": "Manim Community (optional local adapter)",
-    "motion-canvas": "Motion Canvas (optional local adapter)",
-    "hyperframes": "HyperFrames (optional local adapter)",
-    "givemotion": "GiveMotion (optional local adapter)",
-    "code2video": "Code2Video (optional local adapter)",
+from PIL import Image, ImageOps
+from frames import NUM, subjects, plan as layout
+from glyphs import MASKS
+
+WEB = Path(__file__).with_name("web")
+MODEL = "qwen2.5-coder:0.5b"
+EFFECTS = {
+    "coffee": "Кофе", "orbit": "Сансар", "chart": "Тоо баримт", "phone": "Гар утас",
+    "route": "Хүргэлт", "product": "Бүтээгдэхүүн", "flow": "Дараалал",
+    "waves": "Долгион", "particles": "Гэрэл", "action": "Уриалга",
 }
+COLORS = ["#ffad65", "#71e5d1", "#bea5ff", "#83baff", "#f897a8"]
 
-def plan_prompt(idea, lines):
-    return (
-        "You are a video art director. Output ONLY a JSON object with a 'scenes' array. "
-        "Each scene has 'title', 'subtitle', 'accent' hex color and 'effect' "
-        "(one of: particles, chart, orbit, waves). Keep the original facts. "
-        "Never include JavaScript or HTML. Provide exactly one scene per line. "
-        "Answer in the original language.\n"
-        + json.dumps({"idea": idea, "lines": lines}, ensure_ascii=False)
-    )
 
 def validate_plan(plan, expected):
-    if not isinstance(plan, dict) or not isinstance(plan.get("scenes"), list):
-        raise ValueError("AI төлөвлөгөөний бүтэц буруу.")
-    if len(plan["scenes"]) != expected or expected > 60:
+    scenes = plan.get("scenes") if isinstance(plan, dict) else None
+    if not isinstance(scenes, list) or len(scenes) != expected or not 1 <= expected <= 60:
         raise ValueError("Үзэгдлийн тоо таарахгүй байна.")
-    result=[]
-    for item in plan["scenes"]:
-        if not isinstance(item,dict):
+    result = []
+    for item in scenes:
+        if not isinstance(item, dict):
             raise ValueError("Үзэгдэл буруу байна.")
-        title=str(item.get("title", ""))[:110]
-        subtitle=str(item.get("subtitle", ""))[:240]
-        effect=item.get("effect", "particles")
-        accent=item.get("accent", "#72f0d2")
-        if not isinstance(accent,str) or len(accent)!=7 or accent[0]!="#" or any(c not in "0123456789abcdefABCDEF" for c in accent[1:]):
-            accent="#72f0d2"
-        if effect not in ("particles", "chart", "orbit", "waves"):
-            effect="particles"
-        result.append({"title": title,"subtitle":subtitle,"effect":effect,"accent":accent})
+        accent = str(item.get("accent", ""))
+        effect = str(item.get("effect", ""))
+        result.append(dict(
+            title=str(item.get("title", ""))[:110], subtitle=str(item.get("subtitle", ""))[:240],
+            effect=effect if effect in EFFECTS else "particles",
+            accent=accent if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) else "#72f0d2",
+        ))
     return result
 
-def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate",
-               model="qwen2.5-coder:0.5b"):
-    if not endpoint.startswith(("http://127.0.0.1:", "http://localhost:")):
-        raise ValueError("Зөвхөн локал AI сервер зөвшөөрнө.")
-    payload=json.dumps({"model":model,"prompt":plan_prompt(idea,lines),
-                        "stream":False,"format":"json"}).encode()
-    request=urllib.request.Request(endpoint,data=payload,
-                                   headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(request,timeout=180) as response:
-        body=json.loads(response.read(2_000_000).decode())
-    return validate_plan(json.loads(body["response"]),len(lines))
 
 def heuristic_plan(idea, lines):
-    effects=("particles","waves","orbit","chart")
-    return [{"title": idea[:110] if i==0 else line[:65],
-             "subtitle":line[:240], "effect":effects[i%len(effects)],
-             "accent":("#72f0d2","#8eabff","#f8b86a","#b98dfc")[i%4]}
-            for i,line in enumerate(lines)]
+    scenes = []
+    for i, line in enumerate(lines):
+        mode = layout(idea, line, i, len(lines))
+        effect = {"metric": "chart", "type": "waves", "intro": "particles"}.get(mode, mode)
+        if mode not in ("metric", "action", "flow", "route", "phone"):
+            if re.search(r"сансар|одон орон|нарны аймаг|гар[аи]г|orbit|space|planet", line, re.I):
+                effect = "orbit"
+            elif re.search("кофе|coffee|латте|капучино", line, re.I):
+                effect = "coffee"
+            elif re.search("ocean|music|хөгжим|дууны|далай", line, re.I):
+                effect = "waves"
+            elif subjects(line):
+                effect = "product"
+        title = idea if i == 0 else " ".join(line.split()[:4]).strip(".,!?")
+        if effect == "chart" and NUM.search(line):
+            title = NUM.search(line).group()
+        scenes.append(dict(title=title[:80], subtitle=line, effect=effect, icon=(subjects(line) or subjects(idea) or ["bulb"])[0], accent=COLORS[i % len(COLORS)]))
+    return scenes
 
-def export_canvas_html(output, idea, lines, plan=None):
-    """Creates a standalone playable HTML file; no network or remote scripts."""
-    scenes=validate_plan({"scenes":plan},len(lines)) if plan else heuristic_plan(idea,lines)
-    template=Path(__file__).with_name("canvas_player.html").read_text(encoding="utf8")
-    data=json.dumps(scenes,ensure_ascii=False).replace("<","\\u003c").replace(">","\\u003e")
-    rendered=template.replace("__RAINY_SCENES__",data)
-    path=Path(output)
-    path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(rendered,encoding="utf8")
-    return path
 
-def render_canvas_mp4(html, output, ffmpeg, browser=None):
-    """Optional adapter entry point. Requires an installed local browser renderer.
+def ollama(path, payload=None, timeout=3, port=11434):
+    # Direct loopback only. No environment proxy, redirects, tools or model-generated code.
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        conn.request("POST" if payload else "GET", path,
+                     json.dumps(payload).encode() if payload else None, {"Content-Type": "application/json"})
+        result = conn.getresponse()
+        if result.status != 200:
+            raise ValueError(f"Ollama HTTP {result.status}")
+        return json.loads(result.read(2_000_000))
+    finally:
+        conn.close()
 
-    No fake MP4 is produced when the renderer is absent. Full integration pending.
-    """
-    raise NotImplementedError("Canvas → MP4 шаардлагатай локал кадр бичигч хараахан холбогдоогүй.")
+
+def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", model=MODEL, check=lambda: None):
+    url = urlsplit(endpoint)
+    if (url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1")
+            or url.username is not None or url.path != "/api/generate" or url.query or url.fragment or model != MODEL):
+        raise ValueError("Зөвхөн дотоод Qwen сервер зөвшөөрнө.")
+    scenes = heuristic_plan(idea, lines)
+    # Keep the model's job small and leave all text, numbers and narration intact.
+    for start in range(0, len(lines), 6):
+        check()
+        group = scenes[start:start+6]
+        item = {"type": "object", "additionalProperties": False,
+                "properties": {"effect": {"type": "string", "enum": list(EFFECTS)},
+                               "accent": {"type": "string", "enum": COLORS}},
+                "required": ["effect", "accent"]}
+        schema = {"type": "object", "properties": {"scenes": {
+            "type": "array", "minItems": len(group), "maxItems": len(group), "items": item}},
+            "required": ["scenes"], "additionalProperties": False}
+        prompt = ("Choose a fitting visual effect and color per caption, in order. "
+                  "Use chart for numbers. Use hints if uncertain. Return JSON only.\n" +
+                  json.dumps({"topic": idea, "hints": group}, ensure_ascii=False))
+        body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
+                       "format": schema, "options": {"temperature": 0, "num_predict": 512}},
+                       timeout=90, port=url.port or 11434)
+        check()
+        decisions = json.loads(body["response"])["scenes"]
+        if len(decisions) != len(group):
+            raise ValueError("Qwen хариуг шалгана уу.")
+        for scene, result in zip(group, decisions):
+            if result["effect"] not in EFFECTS or result["accent"] not in COLORS:
+                raise ValueError("Qwen загварын сонголт буруу байна.")
+            if scene["effect"] != "chart":
+                scene["effect"] = result["effect"]
+            scene["accent"] = result["accent"]
+    return scenes
+
+
+def browser_path():
+    paths = [os.getenv("RAINY_BROWSER"), shutil.which("msedge"), shutil.which("chrome")]
+    for root in ["PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"]:
+        if os.getenv(root):
+            paths.extend(Path(os.environ[root]) / p for p in (
+                "Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"))
+    paths.extend([shutil.which("chromium"), shutil.which("google-chrome")])
+    return next((str(p) for p in paths if p and Path(p).is_file()), None)
+
 
 def engine_status():
-    import importlib.util, shutil
-    return {
-        "canvas": True,
-        "manim": importlib.util.find_spec("manim") is not None,
-        "motion-canvas": bool(shutil.which("node")),
-        "hyperframes": False,
-        "givemotion": False,
-        "code2video": False,
-        "local_qwen": bool(shutil.which("ollama")) or bool(os.getenv("RAINY_LOCAL_LLM")),
-    }
+    try:
+        available = any(m.get("name") == MODEL for m in ollama("/api/tags", timeout=1)["models"])
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
+        available = False
+    return {"canvas": True, "browser": bool(browser_path()), "manim": bool(shutil.which("manim")),
+            "motion-canvas": (WEB / "motion.js").is_file(),
+            "hyperframes": bool(shutil.which("hyperframes")), "givemotion": bool(shutil.which("givemotion")),
+            "code2video": True, "local_qwen": available}
+
+
+def picture_data(path):
+    with Image.open(path) as src:
+        src.thumbnail((1920, 1920))
+        output = io.BytesIO()
+        ImageOps.exif_transpose(src).convert("RGB").save(output, "JPEG", quality=92)
+    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
+
+
+def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=12,
+             pictures=None, captions=True):
+    scenes = validate_plan({"scenes": plan}, len(lines)) if plan is not None else heuristic_plan(idea, lines)
+    if lengths is None:
+        lengths = [max(60, round(len(line.split()) * 13 + 22)) for line in lines]
+    if len(lengths) != len(scenes) or not all(type(n) is int and n > 0 for n in lengths):
+        raise ValueError("Кадрын тоо буруу байна.")
+    icons = {}
+    for i, scene in enumerate(scenes):
+        key = (subjects(lines[i]) or subjects(idea) or ["bulb"])[0]
+        icons[key] = "data:image/png;base64," + MASKS[key]
+        scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
+        if pictures and pictures.get(i):
+            scene["photo"] = picture_data(pictures[i])
+    return dict(scenes=scenes, icons=icons, size=size, fade=transition, captions=captions)
+
+
+def export_canvas_html(output, idea, lines, plan=None, **options):
+    movie = timeline(idea, lines, plan, **options)
+    template = Path(__file__).with_name("canvas_player.html").read_text(encoding="utf8")
+    motion = WEB / "motion.js"
+    code = (motion.read_text(encoding="utf8") if motion.exists() else "") + "\n" + (WEB / "draw.js").read_text(encoding="utf8")
+    data = json.dumps(movie, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+    rendered = template.replace("__DRAW__", code.replace("</script", "<\\/script")).replace("__RAINY_SCENES__", data)
+    path = Path(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(rendered, encoding="utf8")
+    return path
+
+
+@contextmanager
+def canvas_frames(movie):
+    """Never navigate to user HTML. Load our own local scripts and pass data separately."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=browser_path(), args=["--disable-gpu"])
+        try:
+            page = browser.new_page(offline=True)
+            page.set_content('<canvas></canvas>')
+            for name in ("motion.js", "draw.js"):
+                if (WEB / name).is_file():
+                    page.add_script_tag(path=WEB / name)
+            page.evaluate("async m => {window.draw = await Rainy.player(document.querySelector('canvas'), m)}", movie)
+
+            def frame(n):
+                data = page.evaluate("n=>{draw(n); return document.querySelector('canvas').toDataURL('image/jpeg',.96).split(',')[1]}", n)
+                return base64.b64decode(data)
+            yield frame
+        finally:
+            browser.close()

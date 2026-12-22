@@ -7,3 +7,7 @@ private-backups/
 restored/
 backups/
 
+desktop/web/motion.js
+
+node_modules/
+studio-screen.png
