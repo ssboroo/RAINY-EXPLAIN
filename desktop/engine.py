@@ -102,7 +102,7 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,motion=0):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
@@ -126,6 +126,14 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
             cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
         cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
               '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(root/'final.mp4')]
+        if motion:
+            from director import export
+            cmd=cmd[:3]+['-f','image2pipe','-vcodec','mjpeg','-framerate',str(FPS),'-i','-']+cmd[cmd.index('-')+1:]
+            export(root,title,lines,lengths,motion,pictures,size,transition,cmd,check,progress)
+            check()
+            install(files+[(root/'final.mp4',target)],root)
+            progress(100)
+            return
         prev=None
         done=0
         with sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:

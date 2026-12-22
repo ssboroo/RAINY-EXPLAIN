@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
+from director import MODES
 from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
 
 if sys.platform=='win32':
@@ -88,11 +89,13 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.0',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   4.0',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
         btn(top,'Санаанаас видео',self.quick_video,True,'right')
+        self.motion=ttk.Combobox(top,values=MODES,state='readonly',width=16)
+        self.motion.current(3);self.motion.pack(side='left',padx=12)
         bottom=frame(root)
         bottom.pack(side='bottom',fill='x',padx=20,pady=7)
         self.cancel=btn(bottom,'Цуцлах',self.stop.set,side='right')
@@ -100,6 +103,7 @@ class Studio:
         self.cancel.configure(state='disabled')
         btn(bottom,'Видео гаргах  ↗',lambda:self.run(False),True,'right')
         btn(bottom,'WAV гаргах',lambda:self.run(False,True),side='right')
+        btn(bottom,'Турших',lambda:self.run(False,trial=True),side='right')
         btn(bottom,'Файл нээх',self.open_output,side='right')
         self.status=label(bottom,'Бэлэн   ·   1920 × 1080   /   30 кадр/сек',ACCENT)
         self.status.pack(fill='x')
@@ -140,7 +144,7 @@ class Studio:
         self.vol=tk.Scale(row,from_=0,to=40,variable=self.volume,orient='horizontal',length=110,
                 bg=PANEL,fg=INK,highlightthickness=0,troughcolor=BG,activebackground=ACCENT,bd=0)
         self.vol.pack(side='right',fill='x',expand=True)
-        heading(right,'04    УРЬДЧИЛЖ ХАРАХ')
+        heading(right,'04    НООРОГ  /  СОНГОДОГ ЗАГВАР')
         settings=frame(right,PANEL);settings.pack(fill='x',padx=16)
         self.format=ttk.Combobox(settings,values=list(FORMATS),state='readonly',width=19)
         self.format.current(0);self.format.pack(side='right')
@@ -337,7 +341,8 @@ class Studio:
             self.records[self.index]=name
             self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,motion=3):
+        self.motion.current(motion)
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
         self.fade.set(next(k for k,v in FADES.items() if v==transition))
         self.title.delete(0,'end');self.title.insert(0,title)
@@ -353,7 +358,7 @@ class Studio:
     def snapshot(self):
         data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=self.voice.current(),
                   speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
-                  pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
+                  motion=self.motion.current(),pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
         return json.dumps(data,ensure_ascii=False)
 
     def leave(self):
@@ -397,7 +402,7 @@ class Studio:
             aspect=ratio.get()
             box.destroy()
             self.replace(title,text,voice=speaker,speed=int(self.speed.get()[:-1]),
-                         aspect=aspect,overrides=modes,transition=FADES[self.fade.get()])
+                         motion=self.motion.current(),aspect=aspect,overrides=modes,transition=FADES[self.fade.get()])
             self.saved=None
             if export:self.run(False)
         for caption,export in [('Шууд MP4 гаргах',True),('Эхлээд засах',False)]:
@@ -442,6 +447,7 @@ class Studio:
             if not local(data.get('music')):data['music']=''
             data['overrides']={int(k):v for k,v in data.get('overrides',{}).items() if v in STYLES.values() and 0<=int(k)<60}
             if data.get('transition',12) not in FADES.values():raise ValueError()
+            if data.setdefault('motion',0) not in range(len(MODES)):raise ValueError()
             self.replace(**data)
         except Exception:msg.showerror('Нээх','Төслийн файл эсвэл UTF-8 текст сонгоно уу.')
 
@@ -452,10 +458,10 @@ class Studio:
     def state(self,busy):
         self.busy=busy
         for b in self.buttons+[self.text,self.title]:b.config(state='disabled' if busy else 'normal')
-        for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade):box.config(state='disabled' if busy else 'readonly')
+        for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade,self.motion):box.config(state='disabled' if busy else 'readonly')
         self.cancel.config(state='normal' if busy else 'disabled')
 
-    def run(self,listen,wavonly=False):
+    def run(self,listen,wavonly=False,trial=False):
         if self.playing:self.toggle()
         self.refresh()
         try:title,lines,style,voice,speed=self.values()
@@ -468,7 +474,9 @@ class Studio:
             for j in ([i] if listen else range(len(lines))):
                 if not Path(records.get(j,'')).is_file():
                     msg.showwarning('Бичлэг',f'{j+1}-р хэсгийн дууг сонгоно уу.');return
-        if not listen:
+        if trial:
+            target=Path(self.temp.name)/('trial-'+os.urandom(5).hex()+'.mp4')
+        elif not listen:
             ext='.wav' if wavonly else '.mp4'
             name=fd.asksaveasfilename(defaultextension=ext,filetypes=[('WAV' if wavonly else 'Видео','*'+ext)])
             if not name:return
@@ -481,7 +489,8 @@ class Studio:
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Монгол дуу үүсгэж байна…')
-        params=dict(overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(motion=self.motion.current(),overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=FORMATS[self.format.get()],pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        if trial:params['size']=tuple(x//3 for x in params['size'])
         def task():
             try:
                 if listen:
@@ -490,7 +499,7 @@ class Studio:
                     self.events.put(('sound',path))
                 else:
                     render(target,title,lines,style,voice,speed,records,lambda v:self.events.put(('progress',v)),self.stop.is_set,**params)
-                    self.events.put(('video',target))
+                    self.events.put(('trial' if trial else 'video',target))
             except InterruptedError:self.events.put(('stop',None))
             except Exception as e:self.events.put(('error',str(e)))
         threading.Thread(target=task,daemon=True).start()
@@ -501,7 +510,10 @@ class Studio:
             if tag=='progress':
                 self.bar['value']=v;self.status.config(text=('Дуу боловсруулж байна' if v<=24 else 'Дүрс боловсруулж байна')+f'   {int(v)}%');continue
             self.state(False)
-            self.status.config(text={'video':'Экспорт дууслаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
+            self.status.config(text={'trial':'Туршилтын видео бэлэн.','video':'Экспорт дууслаа.','sound':'Урьдчилж сонсох','stop':'Цуцлагдлаа.','error':'Алдаа гарлаа.'}[tag])
+            if tag=='trial':
+                try:os.startfile(v)
+                except OSError:msg.showinfo('Туршилт',str(v))
             if tag=='video':
                 self.last=v
                 self.status.config(text='Хадгалсан   •   '+v.name[:34])
@@ -536,7 +548,7 @@ if __name__=='__main__':
                 if im.getextrema()[0][1]>100:im.save('studio-screen.png')
             except Exception:pass
             root.destroy()
-            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{})
+            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{},motion=3,size=(960,540))
             render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
             assert Path('voice-test.wav').stat().st_size>5000
             from neural import synthesize

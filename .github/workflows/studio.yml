@@ -36,7 +36,7 @@ jobs:
     needs: [pack, export]
     if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -63,9 +63,27 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Remove-Item check.wav
           Pop-Location
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Prepare offline motion engine
+        working-directory: desktop/motion
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          node build.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          node node_modules/puppeteer-core/node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@159.0.8154.112 --path ../../browser-cache
+          if ($LASTEXITCODE) { exit 1 }
+          $chrome=Get-ChildItem ../../browser-cache -Filter chrome-headless-shell.exe -Recurse | Select-Object -First 1
+          if (!$chrome) { throw 'No headless browser' }
+          Copy-Item $chrome.Directory.FullName chrome -Recurse
+          Copy-Item (Get-Command node.exe).Source node.exe
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
+          python desktop/test_director.py
+          if ($LASTEXITCODE) { exit 1 }
           python desktop/test_explain.py
           if ($LASTEXITCODE) { exit 1 }
           python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
@@ -76,6 +94,8 @@ jobs:
           python desktop/icon.py
           pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
+          Copy-Item desktop/motion dist/motion -Recurse
+          Remove-Item dist/motion/node_modules/@esbuild -Recurse -Force -ErrorAction SilentlyContinue
           Copy-Item desktop/README.txt dist/
           Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
@@ -92,7 +112,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.0-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-4.0-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
       - name: Open installed editor and render MP4 with Mongolian audio
