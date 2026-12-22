@@ -11,3 +11,5 @@ desktop/web/motion.js
 
 node_modules/
 studio-screen.png
+
+/runtime/
