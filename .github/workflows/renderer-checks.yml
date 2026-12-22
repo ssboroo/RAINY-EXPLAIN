@@ -1,0 +1,73 @@
+name: Verify renderer adapters
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'desktop/interchange.py'
+      - 'desktop/creative_engine.py'
+      - '.github/workflows/renderer-checks.yml'
+      - 'tools/check_adapters.py'
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: ".:desktop"
+      STUDIO_TEST_FFMPEG: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install CPU test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg libcairo2-dev libpango1.0-dev pkg-config fonts-dejavu-core
+          python -m pip install 'manim==0.19.0' 'Pillow>=11.2,<13'
+      - name: Verify Manim MP4, Code2Video round-trip and Motion Canvas production build
+        run: python tools/check_adapters.py
+  local-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: ".:desktop"
+      OLLAMA_HOST: '127.0.0.1:11434'
+      OLLAMA_NO_CLOUD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Run Qwen on synthetic Mongolian text
+        run: |
+          set -euo pipefail
+          python -m pip install 'Pillow>=11.2,<13'
+          mkdir -p "$RUNNER_TEMP/ollama"
+          cd "$RUNNER_TEMP/ollama"
+          curl -fLsS --retry 2 https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst -o ollama.tar.zst
+          echo "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99  ollama.tar.zst" | sha256sum -c -
+          tar --zstd -xf ollama.tar.zst
+          bin/ollama serve > server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          cd "$GITHUB_WORKSPACE"
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:11434/api/tags
+          python - <<'PY'
+          from creative_engine import pull_model, local_plan, EFFECTS
+          pull_model(lambda n: None, lambda: None)
+          lines = ["Өглөөний кофе.", "Хямдрал 20%."]
+          plan = local_plan("Кофе", lines)
+          assert [s["subtitle"] for s in plan] == lines
+          assert all(s["effect"] in EFFECTS for s in plan)
+          assert plan[1]["title"] == "20%"
+          print(plan)
+          PY
