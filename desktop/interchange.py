@@ -30,7 +30,10 @@ class Rainy(Scene):
                 if label.width > config.frame_width * .86:
                     label.scale_to_fit_width(config.frame_width * .86)
             ring = Circle(radius=1.1, color=s["accent"], stroke_width=9)
-            group = VGroup(ring, title, caption).arrange(-UP, buff=.45)
+            group = VGroup(ring, title)
+            if movie.get("captions", True):
+                group.add(caption)
+            group.arrange(-UP, buff=.45)
             duration = s["frames"] / 30
             intro = min(.5, duration / 2)
             self.play(FadeIn(group, shift=UP*.25), run_time=intro)
@@ -50,40 +53,68 @@ export default makeScene2D(function* (view) {
     const caption = createRef<Txt>();
     view.add(new Txt({ref:title, text:s.title || s.subtitle, fill:s.accent,
       fontSize:width/12, width, textWrap:true, textAlign:'center', y:-100, opacity:0}));
-    view.add(new Txt({ref:caption, text:s.subtitle, fill:'white', width, textWrap:true,
+    if (movie.captions) view.add(new Txt({ref:caption, text:s.subtitle, fill:'white', width, textWrap:true,
       fontSize:width/35, textAlign:'center', y:movie.size[1]*.28}));
     const duration = s.frames/30;
     const entrance = Math.min(.45, duration/2);
     yield* title().opacity(1, entrance);
     yield* waitFor(duration-entrance);
     title().remove();
-    caption().remove();
+    if (movie.captions) caption().remove();
   }
 });
 '''
 
 
 def composition(movie, give):
+    from glyphs import MASKS
+    from frames import subjects
     w,h = movie["size"]
+    short = min(w,h)
     total = sum(s["frames"] for s in movie["scenes"])/30
     opening = ('<main data-sequence>' if give else
                f'<main data-composition-id="main" data-no-timeline data-start="0" data-duration="{total}" data-width="{w}" data-height="{h}">')
+    # Use only local assets. A luminance mask turns the packaged monochrome
+    # Tabler glyphs into transparent, accent-coloured illustrations.
     out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
-           'section{position:absolute;inset:0;display:grid;place-content:center;background:#0a1020;color:white;',
-           'font-family:Arial,sans-serif;text-align:center;padding:7%;overflow-wrap:anywhere}',
-           f'h1{{font-size:{min(w,h)*.09}px}}p{{font-size:{min(w,h)*.04}px}}',
-           '@keyframes rise{from{transform:translateY(42px);opacity:0}to{transform:none;opacity:1}}',
-           'h1{animation:rise .48s both;animation-delay:0s}</style></head><body>',opening]
+           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:Arial,sans-serif;overflow:hidden;',
+           'background:radial-gradient(ellipse at 70% 35%,var(--tint),transparent 68%),#0a1020;color:white}',
+           'h1,p,small,.seal{position:absolute;margin:0;overflow-wrap:anywhere}',
+           'h1{line-height:1.08;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
+           'small{top:8%;left:7%;font-weight:bold;font-size:.031em;letter-spacing:.12em;color:var(--ink)}',
+           'p{left:7%;width:86%;bottom:7%;font-size:.039em;line-height:1.28;color:#deebff;text-align:center}',
+           '.seal{width:.46em;height:.46em;top:47%;left:73%;transform:translate(-50%,-50%);',
+           'border-radius:50%;background:var(--tint);outline:.003em solid var(--ink)}',
+           '.seal i{position:absolute;inset:23%;background:var(--ink);mask-size:contain;mask-mode:luminance}',
+           '.seal:after{content:"";position:absolute;inset:-9%;border-radius:50%;border:.008em solid transparent;',
+           'border-top-color:var(--ink);border-right-color:var(--ink);animation:turn var(--duration) linear both}',
+           '@keyframes turn{from{transform:rotate(-120deg)}to{transform:rotate(160deg)}}',
+           '@keyframes rise{from{transform:translateY(.4em);opacity:0}to{transform:none;opacity:1}}',
+           'h1 span{display:block;animation:rise .48s both}',
+           '@media(max-aspect-ratio:6/5){h1{top:62%;width:86%;text-align:center}',
+           '.seal{left:50%;top:30%;width:.34em;height:.34em}p{bottom:8%}}',
+           '</style></head><body>',opening]
     start=0
     for i,s in enumerate(movie["scenes"]):
         duration=s["frames"]/30
         attrs=('class="scene" data-camera="push 1.04"' if give else
                f'class="clip" data-start="{start/30}" data-track-index="0"')
         motion='data-enter="fade-up 0.45"' if give else ""
-        out.append(f'<section id="s{i}" {attrs} data-duration="{duration}"><div {motion}>'
-                   f'<h1 style="color:{s["accent"]}">{html.escape(s["title"])}</h1>'
-                   f'<p>{html.escape(s["subtitle"])}</p></div></section>')
+        key=(subjects(s["subtitle"]) or subjects(movie["title"]) or ["bulb"])[0]
+        key={"coffee":"coffee","phone":"device-mobile","route":"map-pin","orbit":"world",
+             "action":"speakerphone","waves":"music"}.get(s["effect"],key)
+        image="data:image/png;base64,"+MASKS[key]
+        title=s["title"] or s["subtitle"]
+        size=min(.106, (1.95 if w>h*1.2 else 2.3)/max(1,len(title))**.85)
+        caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
+        accent=s["accent"]
+        out.append(f'<section id="s{i}" {attrs} data-duration="{duration}" '
+                   f'style="--ink:{accent};--tint:{accent}29;--duration:{duration}s">'
+                   f'<small>{i+1:02d} / {len(movie["scenes"]):02d}</small>'
+                   f'<div class="seal"><i style="mask-image:url({image})"></i></div>'
+                   f'<h1 style="font-size:{size:.4f}em"><span {motion}>{html.escape(title)}</span></h1>'
+                   f'{caption}</section>')
         start+=s["frames"]
     out.append('</main></body></html>')
     return '\n'.join(out)

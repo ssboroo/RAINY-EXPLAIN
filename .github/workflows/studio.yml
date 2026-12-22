@@ -105,7 +105,7 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
@@ -128,7 +128,9 @@ jobs:
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
           $result=Start-Process .\release\Rainy-Explain-3.1-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
-          Get-FileHash release/*.exe
+          $setup = Get-FileHash release/*.exe -Algorithm SHA256
+          $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
+          Write-Host "Installer SHA256 $($setup.Hash)"
       - name: Verify five installed renderers and bundled Qwen without external network
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
@@ -163,7 +165,9 @@ jobs:
         with:
           name: RAINY-Explain-3.1-Offline-Win64
           compression-level: 0
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/SHA256.txt
           retention-days: 30
           if-no-files-found: error
 

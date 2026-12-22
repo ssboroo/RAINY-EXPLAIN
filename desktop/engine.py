@@ -20,7 +20,10 @@ if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
 from frames import STYLES
 @lru_cache
 def encoder():
-    if os.getenv('STUDIO_TEST_FFMPEG') and not getattr(sys,'frozen',False):return shutil.which('ffmpeg')
+    if getattr(sys,'frozen',False):
+        from local_runtime import ROOT
+        return str(ROOT/'ffmpeg.exe')
+    if os.getenv('STUDIO_TEST_FFMPEG'):return shutil.which('ffmpeg')
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 

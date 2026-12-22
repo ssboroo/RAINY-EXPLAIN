@@ -106,6 +106,8 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
             prompt += "\nUse the format "+json.dumps({"scenes":[{"effect":"coffee","accent":COLORS[0]}]})
             prompt += "\nAllowed effects: "+",".join(EFFECTS)+". Colors: "+",".join(COLORS)
             decisions = runtime.infer(prompt, schema, check)["scenes"]
+        elif runtime.FROZEN:
+            raise ValueError("Qwen загвар дутуу байна. Офлайн суулгацыг дахин ажиллуулна уу.")
         else:
             body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
                        "format": schema, "options": {"temperature": 0, "num_predict": 512}},
@@ -126,6 +128,8 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
 def browser_path():
     if runtime.CHROME.is_file():
         return str(runtime.CHROME)
+    if runtime.FROZEN:
+        raise FileNotFoundError("Chromium дутуу байна. Офлайн суулгацыг дахин ажиллуулна уу.")
     paths = [os.getenv("RAINY_BROWSER"), shutil.which("msedge"), shutil.which("chrome")]
     for root in ["PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"]:
         if os.getenv(root):
@@ -138,14 +142,17 @@ def browser_path():
 def engine_status():
     bundled=runtime.installed_model()
     models=None
-    if not bundled:
+    if not bundled and not runtime.FROZEN:
         try:
             models=ollama("/api/tags",timeout=1)["models"]
         except (OSError,ValueError,KeyError,http.client.HTTPException):
             pass
     status={kind:bool(runtime.command(kind)) for kind in ("manim","hyperframes","givemotion")}
-    status.update({"canvas":True, "browser":bool(browser_path()),
-                   "motion-canvas":(WEB/"motion-render.js").is_file(),
+    if runtime.FROZEN and not runtime.SHELL.is_file():
+        status["hyperframes"]=status["givemotion"]=False
+    browser=bool(browser_path())
+    status.update({"canvas":True, "browser":browser,
+                   "motion-canvas":browser and (WEB/"motion-render.js").is_file(),
                    "code2video":runtime.C2V.is_file() and bundled and status["manim"],
                    "ollama":models is not None,"bundled_qwen":bundled,
                    "local_qwen":bundled or any(m.get("name")==MODEL for m in models or [])})
@@ -215,6 +222,8 @@ def canvas_frames(movie, motion=False):
 
 def pull_model(progress,check):
     """Explicit download action, separate from offline planning. No project data is sent."""
+    if runtime.FROZEN:
+        raise ValueError("Офлайн хувилбар суулгацад багтсан загварыг ашиглана.")
     conn = http.client.HTTPConnection("127.0.0.1",11434,timeout=35)
     try:
         check()

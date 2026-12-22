@@ -57,7 +57,9 @@
       <button id="plan" class="primary" data-i="stars">Дүрслэл сонгох</button>
       <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
       <p>Яриа, тоон утгыг хэвээр хадгалж үзэгдэл бүрд өнгө ба хөдөлгөөн сонгоно. Загваргүй үед түлхүүр үгийг ашиглана.</p>
-      <hr><strong>Хөдөлгүүрүүд</strong><div id="engines"></div>
+      <hr><strong>Шууд MP4 гаргах</strong>
+      <div id="engines"></div>
+      <small>Хөдөлгүүр бүрийн дүрслэл өөр. Хувийн зургийг Motion Canvas болон үндсэн MP4-д ашиглана. Яриа, хадмалыг WAV, SRT файлаар давхар хадгална.</small>
     </div>
   </section>
   <section id="monitor">
@@ -103,6 +105,7 @@
   <strong>Санаанаас видео</strong>
   <label>Гарчиг<input id="idea" maxlength="80"></label>
   <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Өгүүлбэр, шинэ мөрөөр үзэгдлүүдийг салгана."></textarea></label>
+  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>Qwen-ээр өнгө, хөдөлгөөн сонгуулах</label>
   <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>
 </dialog>
 <dialog id="exportBox">

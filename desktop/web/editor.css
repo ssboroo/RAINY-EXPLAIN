@@ -98,7 +98,12 @@ footer{padding:0 12px 5px;overflow:hidden}
 dialog{color:inherit;border:1px solid #424652;padding:24px;width:min(460px,95vw);gap:20px;box-shadow:0 20px 80px #0009}
 dialog::backdrop{background:#0009}
 progress{width:100%;accent-color:var(--mint)}
-#engines div{display:flex;justify-content:space-between;margin-bottom:7px}
+#useModel{flex-direction:row;cursor:pointer;color:var(--ink)}
+#autoPlan{width:16px;height:16px;accent-color:var(--mint)}
+#engines{display:grid;gap:6px}
+#engines button{justify-content:space-between;padding:10px 12px}
+#ai{gap:10px}
+#ai hr{margin:3px 0}
 #engines b{font-size:12px;font-weight:500}
 @media(max-height:760px){:root{--film:44px;--track:24px;--ruler:24px}body{grid-template-rows:42px minmax(0,1fr) auto 19px}#inspect{gap:9px;padding:12px}#tools{height:35px}}
 @media(max-width:1150px){#end,#timing,.logo span{display:none}.playback{gap:0}#transport button{padding:4px}#inspect{padding:12px}header button{padding:6px}}

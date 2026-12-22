@@ -1,0 +1,52 @@
+"""Use the actual Chromium editor and Python bridge, without opening file dialogs."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from playwright.async_api import async_playwright, expect
+from creative_engine import browser_path
+from verify_runtime import KINDS
+from workspace import Session, mount
+
+
+class Editor(unittest.IsolatedAsyncioTestCase):
+    async def test_new_project_and_direct_exports(self):
+        status={key:True for key in (*KINDS, "bundled_qwen", "local_qwen")}
+        choice={"effect":"orbit", "accent":"#83baff"}
+        with tempfile.TemporaryDirectory() as tmp:
+            session=Session(tmp)
+            async with async_playwright() as pw:
+                browser=await pw.chromium.launch(executable_path=browser_path(),args=["--disable-gpu"])
+                context=await browser.new_context(viewport={"width":1440,"height":900})
+                page=await context.new_page()
+                page.on("dialog", lambda dialog: dialog.accept())
+                with patch("creative_engine.engine_status",return_value=status), \
+                     patch("creative_engine.runtime.installed_model",return_value=True), \
+                     patch("creative_engine.runtime.infer",return_value={"scenes":[choice,choice]}) as infer, \
+                     patch.object(session,"destination",return_value=Path(tmp)/"export.mp4") as destination, \
+                     patch.object(session,"export",return_value="export.mp4") as export:
+                    await mount(context,page,session)
+                    await page.wait_for_selector("#engines button",state="attached")
+                    for enabled in (True,False):
+                        await page.click("#new")
+                        self.assertTrue(await page.is_checked("#autoPlan"))
+                        await page.locator("#autoPlan").set_checked(enabled)
+                        await page.fill("#idea","Кофе")
+                        await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
+                        await page.click("#create")
+                        expected="Qwen2.5 Coder дүрслэл сонголоо." if enabled else "Шинэ төсөл үүсгэлээ."
+                        await expect(page.locator("#status")).to_have_text(expected)
+                        await expect(page.locator(".card")).to_have_count(2)
+                        self.assertEqual(await page.input_value("#line"),"Шинэхэн кофе.")
+                        self.assertEqual(await page.input_value("#effect"),"orbit" if enabled else "coffee")
+                        self.assertEqual(infer.call_count,1)
+                    await page.click('[data-tab="ai"]')
+                    for kind in KINDS:
+                        await page.click(f'[data-engine="{kind}"]')
+                        await page.wait_for_selector("#work",state="hidden")
+                        self.assertEqual(destination.call_args.args[0],"mp4")
+                        doc,path,renderer=export.call_args.args
+                        self.assertEqual((renderer,path.suffix,doc["scenes"][1]["title"]),(kind,".mp4","20%"))
+                    self.assertEqual(export.call_count,5)
+                await browser.close()

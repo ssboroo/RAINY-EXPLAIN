@@ -198,6 +198,11 @@ async function work(label,action,args){
   try{return await api(action,args)}
   finally{clearInterval(poll);$('work').close()}
 }
+async function exportFile(kind){
+  pause();
+  const name=await work('Экспорт хийж байна…','export',{doc,kind});
+  if(name)info('Хадгаллаа · '+name);
+}
 async function prepare(){
   pause();
   const result=await work('Яриа боловсруулж байна…','prepare',{doc});
@@ -311,12 +316,19 @@ function bind(){
     $('importBox').showModal();
   });
   on('create',async()=>{
+    let data;
     try{
-      const data=await api('new',{title:$('idea').value,script:$('scriptBody').value});
-      if(!leave())return;
-      data.voice=doc.voice===3?data.voice:doc.voice;data.speed=doc.speed;data.size=doc.size;
-      $('importBox').close();await replace(data);tab('script');
-    }catch(e){$('scriptBody').setCustomValidity(e.message);$('scriptBody').reportValidity()}
+      data=await api('new',{title:$('idea').value,script:$('scriptBody').value});
+    }catch(e){
+      const field=$('idea').value.trim() ? $('scriptBody') : $('idea');
+      field.setCustomValidity(e.message);field.reportValidity();field.setCustomValidity('');
+      return;
+    }
+    if(!leave())return;
+    data.voice=doc.voice===3?data.voice:doc.voice;data.speed=doc.speed;data.size=doc.size;
+    $('importBox').close();await replace(data);tab('script');
+    info('Шинэ төсөл үүсгэлээ.');
+    if(!$('useModel').hidden && $('autoPlan').checked)await suggest(true,true);
   });
   for(const id of ['open','code2'])on(id,async()=>{pause();if(leave()){await replace(await api(id),true);tab('script')}});
   for(const id of ['photo','record','music'])on(id,async()=>{
@@ -334,6 +346,7 @@ function bind(){
     pause();
     if(await work('Qwen татаж байна…','pull')){
       $('model').textContent='Ollama · Дотоод загвар бэлэн';$('pull').hidden=true;
+      $('useModel').hidden=false;$('plan').disabled=false;
     }
   });
   on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
@@ -349,10 +362,9 @@ function bind(){
       wav:'Арын хөгжимгүй яриа болон SRT хадмал үүсгэнэ.',
       mp4:doc.size.join(' × ')+'  ·  30 кадр/с  ·  H.264 / AAC'})[$('type').value] || 'Сонгосон хөдөлгүүрийн бичвэр, өнгө, хугацааны загварыг ашиглана. Canvas эффект болон зураг орохгүй.';
   };
-  on('start',async()=>{
+  on('start',()=>{
     $('exportBox').close();
-    const name=await work('Экспорт хийж байна…','export',{doc,kind:$('type').value});
-    if(name)info('Хадгаллаа · '+name);
+    return exportFile($('type').value);
   });
   document.onkeydown=e=>{
     if(document.querySelector('dialog[open]'))return;
@@ -372,15 +384,19 @@ async function main(){
   bind();await replace(cfg.doc,true);
   info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
   const status=await api('status');
-  for(const [key,name] of Object.entries({manim:'Manim',hyperframes:'HyperFrames',givemotion:'GiveMotion','motion-canvas':'Motion Canvas',code2video:'Code2Video + Qwen'})){
+  const engines={'motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
+  for(const [key,name] of Object.entries(engines)){
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
+    const button=row('button','',name);
+    button.dataset.engine=key;
+    button.append(row('b','',status[key]?'MP4 ↓':'Бэлэн биш'));
+    button.disabled=!status[key];
+    button.onclick=()=>exportFile(key);
+    $('engines').append(button);
   }
+  $('useModel').hidden=!status.local_qwen;
+  $('plan').disabled=!status.local_qwen;
   $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.bundled_qwen?'Qwen2.5 Coder · 398 МБ · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Ollama-г суулгаж ажиллуулаад засварлагчийг дахин нээнэ үү.';
-  for(const [k,v] of Object.entries({'motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video'})){
-    const r=row('div','',v);
-    r.append(row('b','',status[k]?'MP4 бэлэн':'Төсөл гаргах'));
-    $('engines').append(r);
-  }
+  $('model').textContent=status.bundled_qwen?'398 МБ · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
 }
 main();

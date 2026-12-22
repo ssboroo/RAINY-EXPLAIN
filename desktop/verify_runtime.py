@@ -1,5 +1,6 @@
 """Render each installed engine without PATH tools, external services or credentials."""
 from pathlib import Path
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -18,23 +19,32 @@ def verify(output):
     print(status,flush=True)
     if not all(status[k] for k in (*KINDS,"bundled_qwen")):
         raise RuntimeError(str(status))
+    with rt.GGUF.open("rb") as model:
+        digest=hashlib.file_digest(model,"sha256").hexdigest()
+    if digest!="20693aeb02c63304e263a72453b6ab89e1c700a87c6948cac523ac1e6f7cade0":
+        raise RuntimeError("Unexpected Qwen model")
     lines=["Өглөөний кофе.", "Хямдрал 20%."]
     plan=creative.local_plan("Кофе",lines)
     assert [s["subtitle"] for s in plan]==lines and plan[1]["title"]=="20%"
     doc=fresh("Кофе",lines)
     doc["scenes"]=plan
-    doc["voice"]=3
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)
         session=Session(work)
-        for i,s in enumerate(doc["scenes"]):
-            name=work/f"tone{i}.wav"
-            subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
-                            f"sine={440+i*110}:duration=0.65",str(name)],check=True)
-            s["record"]=str(name)
+        if rt.FROZEN:
+            if doc["voice"]<4:
+                raise RuntimeError("Missing installed Mongolian VITS voice")
+        else:
+            # Preflight runs before the voice pack is added to the installer.
+            doc["voice"]=3
+            for i,s in enumerate(doc["scenes"]):
+                name=work/f"tone{i}.wav"
+                subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
+                                f"sine={440+i*110}:duration=0.65",str(name)],check=True)
+                s["record"]=str(name)
         doc=normalize(doc)
         doc["size"]=[640,360]
-        report={"model":plan,"engines":{}}
+        report={"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
         for kind in KINDS:
             try:
@@ -43,13 +53,17 @@ def verify(output):
                 session.export(doc,path,kind)
                 streams=json.loads(subprocess.check_output([
                     str(rt.ROOT/"ffprobe.exe"),"-v","error","-show_entries",
-                    "stream=codec_name,width,height,nb_frames,duration","-of","json",str(path)]))["streams"]
+                    "stream=codec_name,width,height,nb_frames,duration,avg_frame_rate","-of","json",str(path)]))["streams"]
                 assert [v["codec_name"] for v in streams]==["h264","aac"],streams
+                assert streams[0]["avg_frame_rate"]=="30/1",streams
                 with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
+                    assert audio.getframerate()==48000 and audio.getnframes()%1600==0
                     total=audio.getnframes()//1600
+                    assert any(audio.readframes(audio.getnframes())), "Empty narration"
                 assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
                 assert abs(float(streams[1]["duration"])-total/30)<.06,streams
-                assert path.with_suffix(".srt").read_text(encoding="utf-8-sig").count("-->")==2
+                captions=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")
+                assert [cue.splitlines()[-1] for cue in captions]==lines
                 assert streams[0]["width"]==640 and streams[0]["height"]==360
                 # Verify actual frames and a visible cut, not only a playable container.
                 data=subprocess.check_output([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-i",str(path),
