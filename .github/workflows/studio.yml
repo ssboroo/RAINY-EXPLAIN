@@ -149,7 +149,9 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.4-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $setup = @(Get-ChildItem -Path release -File -Filter 'Rainy-Explain-*-Setup-x64.exe')
+          if ($setup.Count -ne 1) { throw 'Expected exactly one Windows installer' }
+          $result=Start-Process -FilePath $setup[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
       - name: Open installed editor and render MP4 with Mongolian audio
