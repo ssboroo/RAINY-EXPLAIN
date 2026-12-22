@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "esbuild": "0.25.10",
+    "hyperframes": "0.10.63",
+    "puppeteer-core": "25.19.0",
+    "three": "0.180.0"
+  }
+}

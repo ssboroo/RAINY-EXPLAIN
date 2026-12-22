@@ -39,7 +39,7 @@ jobs:
     needs: [pack, export]
     if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -67,6 +67,13 @@ jobs:
           npx --no-install esbuild desktop/motion-render.js --bundle --minify --outfile=desktop/web/motion-render.js --define:import.meta.hot=false
           if ($LASTEXITCODE) { exit 1 }
           python tools/prepare_agent.py
+      - name: Bundle Cinetic, HyperFrames and Three.js for offline export
+        working-directory: desktop/motion
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          node build.mjs
+          if ($LASTEXITCODE) { exit 1 }
       - name: Exercise all local engines before packaging
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
@@ -109,6 +116,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
+          Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
+          Copy-Item desktop/motion/node_modules/three/LICENSE dist/Three-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
           Copy-Item desktop/Tabler-LICENSE.txt dist/
@@ -126,12 +135,12 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.2-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-4.1-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
           Write-Host "Installer SHA256 $($setup.Hash)"
-      - name: Verify five installed renderers and bundled Qwen without external network
+      - name: Verify eight installed render modes and bundled Qwen without external network
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
           $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
@@ -163,7 +172,7 @@ jobs:
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
-          name: RAINY-Explain-3.2-Offline-Win64
+          name: RAINY-Explain-4.1-Offline-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -177,3 +186,31 @@ jobs:
           path: samples/
           retention-days: 14
 
+
+  release-41:
+    needs: build
+    if: >-
+      always() && needs.build.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 4.1 Offline')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RAINY-Explain-4.1-Offline-Win64
+          path: release
+      - name: Publish verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          test -s Rainy-Explain-4.1-Offline-Setup-x64.exe
+          test -s SHA256.txt
+          gh release create v4.1.0 Rainy-Explain-4.1-Offline-Setup-x64.exe SHA256.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'RAINY EXPLAIN 4.1 Offline' \
+            --notes 'Windows 10/11 x64. Qwen2.5 Coder 0.5B, 78 монгол хоолой, таван хөдөлгүүр, Cinetic болон Three.js ашигласан 2D, 3D, хосолсон гурван горим. Нэмэлт загвар татах шаардлагагүй.'

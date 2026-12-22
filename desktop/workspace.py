@@ -15,6 +15,7 @@ from tkinter import filedialog as fd, messagebox
 import tkinter as tk
 
 import creative_engine as creative
+from director import MODES
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
 from engine import audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
@@ -251,7 +252,7 @@ class Session:
 
     def export(self,doc,path,kind):
         layers=any(s.get("asset") or s.get("symbol") for s in doc["scenes"])
-        if layers and kind in ("mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
+        if layers and kind in (*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
                 base=Path(tmp)/"base.mp4"
                 self.export_base(doc,base,kind,lambda n:self.progress_to(n*.85))
@@ -280,7 +281,7 @@ class Session:
                 export_projects(path,doc,prepared,self.check)
             else:
                 render(path,doc["title"],lines,"auto",doc["voice"],doc["speed"],{},
-                       progress,self.stop.is_set,canvas_plan=scenes,prepared=prepared,motion=(kind=="motion-canvas"),
+                       progress,self.stop.is_set,canvas_plan=scenes,prepared=prepared,director_mode=MODES.get(kind,0),motion=(kind=="motion-canvas"),
                        music=doc["music"],volume=doc["volume"],**opts)
         return path.name
 
@@ -370,7 +371,7 @@ class Session:
                     return dict(scenes=creative.heuristic_plan(doc["title"],lines),model=False)
             kind = args.get("kind")
             if action=="export":
-                path = self.destination("mp4" if kind in ("manim","hyperframes","givemotion","code2video","motion-canvas") else kind,doc)
+                path = self.destination("mp4" if kind in (*MODES,"manim","hyperframes","givemotion","code2video","motion-canvas") else kind,doc)
                 if not path:
                     return
                 if kind=="rainy":
@@ -478,8 +479,8 @@ async def run_editor(test=False):
                     if creative.runtime.FROZEN:
                         await page.click('[data-tab="ai"]')
                         await page.wait_for_selector("#engines button:enabled")
-                        assert await page.locator("#engines button:enabled").count()==5
-                        assert await page.locator("#type option").count()==9
+                        assert await page.locator("#engines button:enabled").count()==5+len(MODES)
+                        assert await page.locator("#type option").count()==9+len(MODES)
                         await page.screenshot(path="samples/engines/editor.png")
                         await page.keyboard.press("Control+Enter")
                         await page.wait_for_selector("#sampleInfo",timeout=45000)

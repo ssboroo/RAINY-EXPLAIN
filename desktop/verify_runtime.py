@@ -11,7 +11,8 @@ import local_runtime as rt
 from workspace import Session, fresh, normalize
 from media_assets import LAYERS
 
-KINDS=("motion-canvas","manim","code2video","hyperframes","givemotion")
+from director import MODES
+KINDS=(*MODES,"motion-canvas","manim","code2video","hyperframes","givemotion")
 
 
 def verify(output):

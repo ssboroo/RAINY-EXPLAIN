@@ -48,5 +48,5 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(destination.call_args.args[0],"mp4")
                         doc,path,renderer=export.call_args.args
                         self.assertEqual((renderer,path.suffix,doc["scenes"][1]["title"]),(kind,".mp4","20%"))
-                    self.assertEqual(export.call_count,5)
+                    self.assertEqual(export.call_count,len(KINDS))
                 await browser.close()

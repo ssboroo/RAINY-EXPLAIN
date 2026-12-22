@@ -516,6 +516,9 @@ function bind(){
   });
   $('type').onchange=()=>{
     $('exportNote').textContent=({html:'Дүрслэл, хадмал хадгалагдана. Давхарга болон дуу орохгүй.',
+      'rainy-mix':'Тоон график, 2D зураг, 3D биетийг үзэгдэл бүрд автоматаар сонгоно.',
+      'rainy-2d':'Хөдөлгөөнт вектор дүрс, тоон график, өөрийн зураг болон давхарга.',
+      'rainy-3d':'Камер, гэрэлтэй 3D биет. Өөрийн зурагтай хэсгийг 2D хэлбэрээр харуулна.',
       'motion-canvas':'Motion Canvas 2D хөдөлгөөнт график, зураг, яриа, хөгжим, хадмал.',
       code2video:'Code2Video яриаг хэсэглэж, Qwen дүрслэл сонгоно. Manim хэсэг бүрийг зурна. Зураг орохгүй.',
       zip:'Засварлах эх төсөл, ярианы WAV, хадмал болон хугацааны мэдээлэлтэй багц үүсгэнэ. Давхарга орохгүй.',
@@ -540,7 +543,7 @@ async function main(){
   bind();await replace(cfg.doc,true);
   info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
   const status=await api('status');
-  const engines={'motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
+  const engines={'rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
   for(const [key,name] of Object.entries(engines)){
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
     const button=row('button','',name);

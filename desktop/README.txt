@@ -1,7 +1,7 @@
-RAINY EXPLAIN 3.2 • Windows 10/11 x64
+RAINY EXPLAIN 4.1 • Windows 10/11 x64
 
-Rainy-Explain-3.2-Offline-Setup-x64.exe файлыг ажиллуулна. Интернэтгүй үед ч бүрэн суулгана.
-Хөтөч, Qwen, монгол дуу болон таван хөдөлгүүр хамт сууна. Программын runtime, voice хавтсыг бүү зөөгөөрэй.
+Rainy-Explain-4.1-Offline-Setup-x64.exe файлыг ажиллуулна. Интернэтгүй үед ч бүрэн суулгана.
+Хөтөч, Qwen, монгол дуу болон таван хөдөлгүүр, гурван шинэ горим хамт сууна. Программын runtime, voice хавтсыг бүү зөөгөөрэй.
 Хуучин горимд RAINY-Video-Studio.exe --classic командаар орно. Дууны voice хавтсыг EXE-тэй хамт байлгана.
 
 1. «Шинэ» дээр дарж гарчиг, яриагаа оруулна. 1–60 үзэгдэл, нэг үзэгдэлд 155 хүртэл тэмдэгт багтана.
@@ -51,3 +51,8 @@ Chromium — runtime/Chromium-LICENSE.txt and third-party notices in the browser
 Manim Community and dependencies — runtime/python/Lib/site-packages
 Code2Video (adapted local outline, storyboard and section generator) — runtime/code2video/LICENSE and UPSTREAM.txt
 Playwright for Python (Apache-2.0) — https://github.com/microsoft/playwright-python
+
+AI · 2D, AI · 3D, AI · 2D + 3D горимуудыг «Хиймэл оюун» цэснээс сонгоно.
+Cinetic Studio v3 motion.py — Leonxlnx/cinetic 3f7836b6b7b49f09c4b9768d8930b1ca8004164b, MIT, Cinetic-LICENSE.txt
+Three.js 0.180.0 — Three-LICENSE.txt
+HyperFrames motion runtime 0.10.63 — Apache-2.0

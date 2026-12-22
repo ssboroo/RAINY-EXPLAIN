@@ -151,6 +151,9 @@ def engine_status():
     if runtime.FROZEN and not runtime.SHELL.is_file():
         status["hyperframes"]=status["givemotion"]=False
     browser=bool(browser_path())
+    from director import MODES
+    ready=browser and all((WEB/p).is_file() for p in ("objects.zip","scene.js","runtime.js"))
+    status.update(dict.fromkeys(MODES,ready))
     status.update({"canvas":True, "browser":browser,
                    "motion-canvas":browser and (WEB/"motion-render.js").is_file(),
                    "code2video":runtime.C2V.is_file() and bundled and status["manim"],
