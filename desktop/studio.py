@@ -23,6 +23,44 @@ PANEL='#171e2e'
 ACCENT='#62efd1'
 FADES={'Шууд':0,'0.2 сек':6,'0.4 сек':12,'0.8 сек':24}
 
+def storyboard(idea,script):
+    """Preserve narration order, splitting at sentence and word boundaries."""
+    import re
+    title=' '.join(idea.split())
+    if not 1<=len(title)<=80:
+        raise ValueError('Санаагаа 1–80 тэмдэгтэд багтаана уу.')
+    lines=[]
+    for sentence in re.split(r'(?<=[.!?…])[^\S\n]+|\n+',script.strip()):
+        part=''
+        for word in sentence.split():
+            if len(word)>155:
+                raise ValueError('155 тэмдэгтээс урт үгийг зайгаар салгана уу.')
+            if part and len(part)+1+len(word)>128:
+                lines.append(part)
+                part=''
+            part=(part+' '+word).strip()
+        if part:lines.append(part)
+    if not lines or len(lines)>60:
+        raise ValueError('Ярих текстээ оруулна уу. Нэг видеонд 60 хүртэл үзэгдэл багтана.')
+    check_lines('\n'.join(lines))
+    patterns=[
+        ('atoms',r'\b(?:атом|электрон|протон|нейтрон)'),
+        ('earth',r'дэлхий ба сар|сарны тойрог|сар дэлхий|дэлхийг тойр'),
+        ('solar',r'нарны аймаг|\bгариг|сансар|ангараг|бархасбадь'),
+        ('plant',r'ургамал|фотосинтез|соёол|навч|цэцэг'),
+        ('cube',r'геометр|\bкуб|\bшоо|гурван хэмжээст')]
+    def match(value):
+        return next((mode for mode,rx in patterns if re.search(rx,value.casefold())),None)
+    modes={}
+    if 'усны эргэлт' not in title.casefold() and title.casefold()!='үрийн соёололт':
+        default=match(title)
+        for i,line in enumerate(lines):
+            if '%' in line or '=' in line:continue
+            mode=match(line) or default
+            if mode:modes[i]=mode
+    return title,'\n'.join(lines),modes
+
+
 class Studio:
     def __init__(self,root):
         self.root=root
@@ -69,6 +107,7 @@ class Studio:
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
+        btn(top,'Санаанаас видео',self.quick_video,True,'right')
         bottom=frame(root)
         bottom.pack(side='bottom',fill='x',padx=20,pady=7)
         self.cancel=btn(bottom,'Цуцлах',self.stop.set,side='right')
@@ -337,6 +376,45 @@ class Studio:
         answer=msg.askyesnocancel('Төсөл','Өөрчлөлтөө хадгалах уу?')
         return self.save() if answer else answer is False
 
+    def quick_video(self):
+        if self.playing:self.toggle()
+        box=tk.Toplevel(self.root,bg=PANEL)
+        box.title('RAINY EXPLAIN  /  Санаанаас видео')
+        box.transient(self.root)
+        box.columnconfigure(0,weight=1)
+        box.rowconfigure(3,weight=1)
+        def hint(row,text):
+            tk.Label(box,text=text,bg=PANEL,fg=INK,font=('Segoe UI',11)).grid(row=row,column=0,sticky='w',padx=20,pady=9)
+        hint(0,'01    Санаа буюу видеоны гарчиг')
+        idea=tk.Entry(box,bg=BG,fg=INK,insertbackground=ACCENT,font=('Segoe UI',13),relief='flat')
+        idea.grid(row=1,column=0,sticky='ew',padx=20,ipady=7)
+        hint(2,'02    Ярих текстээ бүтнээр нь оруулна уу')
+        script=tk.Text(box,width=56,height=9,wrap='word',undo=True,bg=BG,fg=INK,
+                       insertbackground=ACCENT,font=('Segoe UI',12),padx=10,pady=10,relief='flat')
+        script.grid(row=3,column=0,sticky='nsew',padx=20)
+        voice=self.voice.current()
+        if voice==3:voice=DEFAULT_VOICE
+        hint(4,f'{VOICES[voice]}    /    {self.format.get()}    /    60 хүртэл үзэгдэл')
+        bar=tk.Frame(box,bg=PANEL)
+        bar.grid(row=5,column=0,sticky='ew',padx=20,pady=16)
+        def create(export):
+            try:title,text,modes=storyboard(idea.get(),script.get('1.0','end-1c'))
+            except ValueError as exc:
+                msg.showwarning('Текст',str(exc),parent=box)
+                return
+            if not self.leave():return
+            box.destroy()
+            self.replace(title,text,voice=voice,speed=int(self.speed.get()[:-1]),
+                         aspect=self.format.get(),overrides=modes,transition=FADES[self.fade.get()])
+            self.saved=None
+            if export:self.run(False)
+        for caption,export in [('Шууд MP4 гаргах',True),('Эхлээд засах',False)]:
+            tk.Button(bar,text=caption,command=lambda e=export:create(e),bg=ACCENT if export else BG,
+                      fg=BG if export else INK,relief='flat',padx=14,pady=9).pack(side='right',padx=4)
+        box.grab_set()
+        idea.focus_set()
+        box.bind('<Escape>',lambda event:box.destroy())
+
     def new(self):
         if self.leave():self.replace('Миний видео','')
 
@@ -446,6 +524,8 @@ class Studio:
 if __name__=='__main__':
     if '--self-test' in sys.argv:
         try:
+            assert storyboard('Шинжлэх ухаан','Атом. Навч ургана! 3.5% өсөв.') == (
+                'Шинжлэх ухаан','Атом.\nНавч ургана!\n3.5% өсөв.',{0:'atoms',1:'plant'})
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
             assert DEFAULT_VOICE==70 and len(VOICES)==82
@@ -479,3 +559,4 @@ if __name__=='__main__':
             sys.exit(1)
     else:
         root=tk.Tk();Studio(root);root.mainloop()
+
