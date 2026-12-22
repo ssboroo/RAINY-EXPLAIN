@@ -66,6 +66,8 @@ jobs:
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
+          python -m unittest discover -s desktop -p test_creative.py
+          if ($LASTEXITCODE) { exit 1 }
           python desktop/test_explain.py
           if ($LASTEXITCODE) { exit 1 }
           python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
