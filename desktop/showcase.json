@@ -1,0 +1,15 @@
+{
+  "title": "Өглөөний кофе",
+  "voice": "mn-ai",
+  "fps": 60,
+  "score": "Урам зориг",
+  "theme": "Кофе",
+  "volume": 24,
+  "caption": {"font":"Segoe UI Bold","effect":"Үг тодруулах","opacity":76,"highlight":"#ffcc80"},
+  "scenes": [
+    {"text":"Өглөөний кофегоо яаж сонгодог вэ?", "style":"question"},
+    {"text":"Шинэхэн кофены үнэрээр өдрөө эхлүүлээрэй.", "style":"vector"},
+    {"text":"Эхний захиалгад хорин хувийн хөнгөлөлттэй.", "style":"offer", "theme":"Хямдрал"},
+    {"text":"Таныг манай шинэ салбарын нээлтэд урьж байна.", "style":"invite","theme":"Тансаг","caption":{"font":"Georgia Bold","effect":"Зөөлөн гаргах"}}
+  ]
+}

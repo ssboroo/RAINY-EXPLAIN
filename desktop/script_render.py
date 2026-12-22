@@ -38,7 +38,7 @@ def compile_script(path):
             voices[i]=VOICES[code]
         if 'media' in scene:
             item=scene['media']
-            media[i]=item if item in PRESETS else local(item,{'.mp4','.mov','.mkv','.webm','.png','.jpg','.jpeg','.webp'})
+            media[i]=item if item in PRESETS else local(item,{'.mp4','.mov','.mkv','.webm','.png','.jpg','.jpeg','.webp','.svg'})
     volume=doc.get('volume',14)
     speed=doc.get('speed',100)
     if volume not in range(41) or speed not in range(75,131,5):raise ValueError('Дууны тохиргоог шалгана уу.')
@@ -62,7 +62,11 @@ def compile_script(path):
                 styles[i]='world'
                 if 'media' not in scene:media.pop(i,None)
     name=doc.get('theme') or recommendations(title,' '.join(lines))[0]
-    return dict(worlds=worlds,theme=THEMES[name],title=title,lines=lines,style='auto',voice=DEFAULT_VOICE,scene_voices=voices,
+    from captions import validate as subtitle
+    caption=subtitle(doc.get('caption'))
+    looks={i:dict(theme=THEMES[scene.get('theme',name)],caption=subtitle({**caption,**scene.get('caption',{})}))
+           for i,scene in enumerate(scenes) if 'theme' in scene or 'caption' in scene}
+    return dict(profile=doc.get("profile"),fps=doc.get("fps",30),score=doc.get("score"),looks=looks,caption=caption,worlds=worlds,theme=THEMES[name],title=title,lines=lines,style='auto',voice=DEFAULT_VOICE,scene_voices=voices,
                 speed=speed,records=records,size=ASPECTS[doc.get('aspect','16:9')],pictures=media,
                 overrides=styles,volume=volume,music=local(doc['music'],{'.mp3','.wav','.m4a','.ogg','.flac'}) if doc.get('music') else None)
 

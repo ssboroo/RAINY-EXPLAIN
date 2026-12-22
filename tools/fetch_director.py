@@ -13,3 +13,14 @@ for path,name,digest in [
     subprocess.run(['curl','-fsSL','--retry','3','--max-time','180','-o',str(pending),url],check=True)
     if sha256(pending.read_bytes()).hexdigest()!=digest:raise ValueError(path)
     pending.replace(dest/name)
+
+dest=Path('dist/openvoice')
+dest.mkdir(parents=True,exist_ok=True)
+for name,digest in [
+    ('converter.onnx','22a79ab872d1fd3b9da5853f7725b97fddac1a6eee18f8478ea5d010973fa4c3'),
+    ('ref_encoder.onnx','50742432520f98aabe70148674109fbe66a33f3a73fa5cd014edd600830b6321')]:
+    pending=dest/(name+'.tmp')
+    url='https://huggingface.co/moonbox-dev/OpenVoiceV2-ONNX/resolve/main/fp16/'+name
+    subprocess.run(['curl','-fsSL','--retry','3','--max-time','180','-o',str(pending),url],check=True)
+    if sha256(pending.read_bytes()).hexdigest()!=digest:raise ValueError(name)
+    pending.replace(dest/name)

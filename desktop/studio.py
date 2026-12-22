@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 from design_ui import open_design
 from themes import THEMES,recommendations,validate
 from director import direct,settings
-import world_plan
+import world_plan,creative,captions,vector_art,voice_clone
+from themes import scene_looks
 from footage import preview_frames,PRESETS,is_video,poster,resolve_media
 from languages import ONLINE,OFFLINE,LANGUAGES
 from engine import VOICE_IDS,DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,video_targets
@@ -66,7 +67,11 @@ class Studio:
         theme.configure('Horizontal.TProgressbar',troughcolor='#2b394e',background=ACCENT,borderwidth=0,thickness=6)
         root.option_add('*TCombobox*Listbox.background',PANEL)
         root.option_add('*TCombobox*Listbox.foreground',INK)
+        self.profile=None
         self.theme=None
+        self.caption=captions.validate(None)
+        self.looks={}
+        self.score=None
         self.worlds={}
         self.pictures={}
         self.music=''
@@ -75,6 +80,7 @@ class Studio:
         self.timeline_key=None;self.overrides={};self.thumbs={}
         self.playing=False
         root.minsize(960,640)
+        root.bind('<Control-d>',lambda event:None if self.busy else open_design(self,FADES))
         root.option_add('*Font','{Segoe UI} 10')
         self.busy=False
         self.records={}
@@ -98,8 +104,8 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.3',ACCENT,15).pack(side='left')
-        btn(top,'Загварын сан',lambda:open_design(self,FADES),side='right')
+        label(top,'▶   RAINY   /   EXPLAIN   3.4',ACCENT,15).pack(side='left')
+        btn(top,'Загвар, хадмал',lambda:open_design(self,FADES),side='right')
         btn(top,'Хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
@@ -113,7 +119,9 @@ class Studio:
         btn(bottom,'3 харьцаа',lambda:self.run(False,batch=True),side='right')
         btn(bottom,'WAV гаргах',lambda:self.run(False,True),side='right')
         btn(bottom,'Файл нээх',self.open_output,side='right')
-        self.status=label(bottom,'Бэлэн   ·   1920 × 1080   /   30 кадр/сек',ACCENT)
+        self.fps=ttk.Combobox(bottom,state='readonly',values=['30 кадр/с','60 кадр/с'],width=10)
+        self.fps.current(0);self.fps.pack(side='right',padx=5)
+        self.status=label(bottom,'Бэлэн',ACCENT)
         self.status.pack(fill='x')
         self.bar=ttk.Progressbar(bottom)
         self.bar.pack(fill='x',pady=4)
@@ -129,30 +137,34 @@ class Studio:
         left,right=frame(body,PANEL),frame(body,PANEL)
         for i,p in enumerate([left,right]):p.grid(row=0,column=i,sticky='nsew',padx=5,ipadx=5)
         def heading(p,text):
-            label(p,text,INK,11).pack(fill='x',padx=16,pady=(7,4))
-        heading(left,'01    САНАА БА ГАРЧИГ')
+            label(p,text,ACCENT,10).pack(fill='x',padx=16,pady=(7,4))
+        heading(left,'01    Гарчиг')
         self.title=tk.Entry(left,bg=BG,fg=INK,insertbackground=INK,relief='flat',font=('Segoe UI',13))
         self.title.pack(fill='x',padx=16,ipady=8)
         self.title.insert(0,'Өглөөний кофе')
-        heading(left,'02    ЗОХИОЛ    /    Нэг мөр = нэг хэсэг')
+        heading(left,'02    Яриа     ·     Нэг мөр нэг үзэгдэл')
         self.text=tk.Text(left,height=4,width=25,wrap='word',undo=True,spacing3=8,bg=BG,fg=INK,insertbackground=ACCENT,padx=12,pady=12,relief='flat',font=('Segoe UI',12))
         self.text.insert('1.0','\n'.join(SAMPLE))
         self.text.pack(fill='both',expand=True,padx=16)
-        heading(left,'03    ХЭЛ БА ДУУ ХООЛОЙ')
+        heading(left,'03    Хэл ба дуу хоолой')
         row=frame(left,PANEL);row.pack(fill='x',padx=16)
         self.voice=ttk.Combobox(row,values=[*VOICES[:4],*VOICES[82:],*VOICES[4:82]] if DEFAULT_VOICE else VOICES,state='readonly',width=21)
         self.voice.set(VOICES[DEFAULT_VOICE]);self.voice.pack(side='left',fill='x',expand=True)
         self.speed=ttk.Combobox(row,values=[f'{i}%' for i in range(75,131,5)],state='readonly',width=7)
         self.speed.set('100%');self.speed.pack(side='right',padx=5)
-        self.info=label(left,'')
-        self.info.pack(fill='x',padx=16,pady=(4,5))
+        soundbar=frame(left,PANEL);soundbar.pack(fill='x',padx=13,pady=4)
+        from creator_ui import voices
+        btn(soundbar,'Миний хоолой',lambda:voices(self))
+        self.info=label(soundbar,'',MUTED,9)
+        self.info.pack(fill='x',padx=5)
         row=frame(left,PANEL);row.pack(fill='x',padx=13,pady=(0,12))
         self.musicbtn=btn(row,'+ Хөгжим',self.pick_music)
+        btn(row,'Зохиох',self.make_score)
         btn(row,'×',self.clear_music)
         self.vol=tk.Scale(row,from_=0,to=40,variable=self.volume,orient='horizontal',length=110,
                 bg=PANEL,fg=INK,highlightthickness=0,troughcolor=BG,activebackground=ACCENT,bd=0)
         self.vol.pack(side='right',fill='x',expand=True)
-        heading(right,'04    УРЬДЧИЛЖ ХАРАХ')
+        heading(right,'Урьдчилж харах')
         settings=frame(right,PANEL);settings.pack(fill='x',padx=16)
         self.format=ttk.Combobox(settings,values=list(FORMATS),state='readonly',width=19)
         self.format.current(0);self.format.pack(side='right')
@@ -172,8 +184,10 @@ class Studio:
         self.count=label(row,'',INK);self.count.pack(side='left',padx=10)
         btn(row,'›',lambda:self.step(1))
         btn(row,'Сонсох',lambda:self.run(True),side='right')
+        btn(row,'Хадмал',lambda:open_design(self,FADES,1),side='right')
         row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=6)
-        btn(row,'+ Зураг, видео',self.pick_image)
+        btn(row,'+ Дүрс',self.pick_image)
+        btn(row,'SVG',self.vector_dialog)
         btn(row,'Хөдөлгөөн',self.gallery)
         btn(row,'+ Бичлэг',self.attach)
         btn(row,'Салгах',self.detach)
@@ -222,7 +236,7 @@ class Studio:
             j=i+action
             if not 0<=j<len(order):return
             order[i],order[j]=order[j],order[i];i=j
-        for field in ('records','pictures','overrides','worlds'):
+        for field in ('records','pictures','overrides','worlds','looks'):
             data=getattr(self,field)
             setattr(self,field,{k:data[n] for k,n in enumerate(order) if n in data})
         self.text.delete('1.0','end')
@@ -251,10 +265,11 @@ class Studio:
         window.bind('<Escape>',lambda e:window.destroy())
 
     def pick_image(self):
-        name=fd.askopenfilename(filetypes=[('Зураг, видео','*.jpg *.jpeg *.png *.webp *.mp4 *.mov *.webm *.mkv')])
+        name=fd.askopenfilename(filetypes=[('Зураг, видео','*.jpg *.jpeg *.png *.webp *.svg *.mp4 *.mov *.webm *.mkv')])
         if name:
             try:
-                if is_video(name):poster(name,(320,180),os.stat(name).st_mtime_ns)
+                if name.lower().endswith('.svg'):vector_art.animation(vector_art.read(name),(240,240),4)(.5)
+                elif is_video(name):poster(name,(320,180),os.stat(name).st_mtime_ns)
                 else:
                     with Image.open(name) as image:image.verify()
                 self.pictures[self.index]=name;self.refresh()
@@ -263,12 +278,25 @@ class Studio:
     def detach(self):
         self.records.pop(self.index,None);self.pictures.pop(self.index,None);self.refresh()
 
+    def make_score(self):
+        menu=tk.Menu(self.root,tearoff=False)
+        def choose(name):
+            self.music=''
+            self.score=name
+            self.musicbtn.config(text='♫ '+name)
+        for name in creative.MOODS:menu.add_command(label=name,command=lambda n=name:choose(n))
+        menu.tk_popup(self.root.winfo_pointerx(),self.root.winfo_pointery())
+
+    def vector_dialog(self):
+        from creator_ui import vector_dialog
+        vector_dialog(self)
+
     def pick_music(self):
         name=fd.askopenfilename(filetypes=[('Хөгжим','*.mp3 *.wav *.m4a *.ogg *.flac')])
-        if name:self.music=name;self.musicbtn.config(text='♫ '+Path(name).stem[:12])
+        if name:self.score=None;self.music=name;self.musicbtn.config(text='♫ '+Path(name).stem[:12])
 
     def clear_music(self):
-        self.music='';self.musicbtn.config(text='+ Хөгжим')
+        self.score=None;self.music='';self.musicbtn.config(text='+ Хөгжим')
 
     def toggle(self):
         self.playing=not self.playing
@@ -299,7 +327,7 @@ class Studio:
         lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
         width=max(1,self.strip.winfo_width())
         title_text=self.title.get()
-        key=(self.theme,dict(self.worlds),lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
+        key=(self.theme,self.caption,dict(self.looks),dict(self.worlds),lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
 
         if key==self.timeline_key:return
         self.timeline_key=key
@@ -312,10 +340,10 @@ class Studio:
             self.strip.create_rectangle(x+1,2,x+step-7,63,fill='#203d48' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
             if abs(i-self.index)<=4:
                 mode=self.overrides.get(i,STYLES[self.style.get()])
-                ident=(self.theme,self.worlds.get(i),title_text,tuple(lines),line,len(lines),mode,self.pictures.get(i),self.format.get())
+                ident=(self.theme,self.caption,self.looks.get(i),self.worlds.get(i),title_text,tuple(lines),line,len(lines),mode,self.pictures.get(i),self.format.get())
                 try:
                     if self.thumbs.get(i,(None,))[0]!=ident:
-                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i),theme=self.theme,world=self.worlds.get(i))(.55,1)
+                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i),theme=self.looks.get(i,{}).get("theme",self.theme),caption=self.looks.get(i,{}).get("caption",self.caption),world=self.worlds.get(i))(.55,1)
                         image.thumbnail((78,52))
                         self.thumbs[i]=(ident,ImageTk.PhotoImage(image))
                     self.strip.create_image(x+46,32,image=self.thumbs[i][1],tags=tag)
@@ -358,10 +386,17 @@ class Studio:
             return poster(*key)
         return read
 
+    def values_voice(self):
+        return VOICE_IDS[VOICES.index(self.voice.get())]
+
     def refresh(self):
         self.pending=None
         voice=VOICE_IDS[VOICES.index(self.voice.get())]
-        self.info.config(text=('Текстийг Microsoft руу илгээнэ.' if voice in ONLINE else
+        if getattr(self,'_profile_key',None)!=self.profile:
+            self._profile_key=self.profile
+            self._profile_label=voice_clone.listing().get(self.profile,'Олдсонгүй')
+        self.info.config(text=('♫ '+self._profile_label if self.profile else
+                               'Текстийг Microsoft руу илгээнэ.' if voice in ONLINE else
                                'Хэсэг бүрд бичлэг сонгоно.' if voice==3 else
                                'Дотоод дуу  •  eSpeak NG' if voice in OFFLINE else
                                'VITS   •   Интернэтгүй монгол дуу'))
@@ -374,11 +409,11 @@ class Studio:
             self.count.config(text=f'{i+1} / {len(lines)}')
             self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
             size=FORMATS[self.format.get()]
-            key=(self.theme,self.worlds.get(i),title,lines,i,style,size,self.pictures.get(i))
+            key=(self.theme,self.caption,self.looks.get(i),self.worlds.get(i),title,lines,i,style,size,self.pictures.get(i))
             if getattr(self,'frame_key',None)!=key:
                 path=resolve_media(self.pictures.get(i))
                 reader=self.video_preview(path,size) if is_video(path) else None
-                self.draw=compose(title,lines,i,style,size,path,reader,self.theme,self.worlds.get(i))
+                self.draw=compose(title,lines,i,style,size,path,reader,self.looks.get(i,{}).get("theme",self.theme),self.worlds.get(i),caption=self.looks.get(i,{}).get("caption",self.caption))
                 self.frame_key=key
             pic=self.draw(self.position.get()/100,1)
             pic.thumbnail((max(80,self.preview.winfo_width()-4),max(45,self.preview.winfo_height()-4)),Image.Resampling.LANCZOS)
@@ -393,9 +428,15 @@ class Studio:
         name=fd.askopenfilename(filetypes=[('Дуу','*.mp3 *.wav *.m4a *.ogg *.flac')])
         if name:
             self.records[self.index]=name
-            self.voice.current(3);self.refresh()
+            self.profile=None;self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,theme=None,worlds=None):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,theme=None,worlds=None,caption=None,looks=None,fps=30,score=None,profile=None):
+        if profile:voice_clone.location(profile)
+        self.profile=profile
+        if fps not in (30,60) or (score and score not in creative.MOODS):raise ValueError()
+        self.fps.current(int(fps==60))
+        self.caption=captions.validate(caption)
+        self.looks=scene_looks(looks or {})
         self.worlds={int(k):world_plan.check(v) for k,v in (worlds or {}).items() if 0<=int(k)<60}
         self.theme=validate(theme) if theme is not None else None
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
@@ -405,13 +446,14 @@ class Studio:
         self.records=records or {}
         self.pictures=pictures or {}
         self.clear_music();self.volume.set(volume)
+        if score and not music:self.score=score;self.musicbtn.config(text='♫ '+score)
         if music:self.music=music;self.musicbtn.config(text='♫ '+Path(music).stem[:12])
         self.format.set(aspect if aspect in FORMATS else next(iter(FORMATS)))
         self.index=0
         self.voice.set(VOICES[VOICE_IDS.index(voice)]);self.speed.set(f'{speed}%');self.style.set(style);self.refresh();self.saved=self.snapshot()
 
     def snapshot(self):
-        data=dict(worlds=self.worlds,theme=self.theme,title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
+        data=dict(profile=self.profile,looks=self.looks,caption=self.caption,fps=30+30*self.fps.current(),score=self.score,worlds=self.worlds,theme=self.theme,title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
                   speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
                   pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
         return json.dumps(data,ensure_ascii=False)
@@ -449,13 +491,14 @@ class Studio:
         controls.grid(row=5,column=0,sticky='ew',padx=20)
         mode=ttk.Combobox(controls,state='readonly',width=25,
                          values=['3D ертөнц · Дотоод','3D зохиох · Ollama','Тайлбар дүрслэл'])
-        mode.current(0)
+        mode.current(2)
         mode.pack(side='left')
         model=ttk.Entry(controls,width=24)
         model.insert(0,'qwen3:4b')
-        model.configure(state='disabled')
+        model.configure(state='normal')
         model.pack(side='right')
-        mode.bind('<<ComboboxSelected>>',lambda e:model.configure(state='normal' if mode.current()==1 else 'disabled'))
+        from creator_ui import script_button
+        script_button(controls,box,idea,script,model,self.proxy_pool)
         bar=tk.Frame(box,bg=PANEL)
         bar.grid(row=6,column=0,sticky='ew',padx=20,pady=16)
         def create(export):
@@ -469,6 +512,7 @@ class Studio:
             if not self.leave():return
             lines=text.splitlines()
             selected_voice=voices.get()
+            saved_profile=self.profile
             aspect=ratio.get()
             fallback=self.format.get()
             for button in bar.winfo_children():button.configure(state='disabled')
@@ -476,6 +520,7 @@ class Studio:
             status.pack(side='left')
             def analyze():
                 choices=settings(title,lines,fallback)
+                choices["profile"]=saved_profile
                 if aspect!='Автомат':choices['aspect']=aspect
                 if selected_voice!='Автомат · Дотоод':
                     choices['voice']=VOICE_IDS[VOICES.index(selected_voice)]
@@ -534,9 +579,12 @@ class Studio:
             return False
 
     def load(self):
-        name=fd.askopenfilename(filetypes=[('Төсөл эсвэл текст','*.rainy *.txt')])
+        name=fd.askopenfilename(filetypes=[('Төсөл эсвэл текст','*.rainy *.txt *.srt *.vtt *.ass')])
         if not name or not self.leave():return
         try:
+            if Path(name).suffix.lower() in ('.srt','.vtt','.ass'):
+                self.replace(*storyboard(Path(name).stem[:80],creative.import_lines(name))[:2])
+                return
             raw=Path(name).read_text(encoding='utf-8-sig')
             if name.lower().endswith('.txt'):self.replace(*storyboard(Path(name).stem[:80],raw)[:2]);return
             data=json.loads(raw)
@@ -558,7 +606,7 @@ class Studio:
     def state(self,busy):
         self.busy=busy
         for b in self.buttons+[self.text,self.title]:b.config(state='disabled' if busy else 'normal')
-        for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade):box.config(state='disabled' if busy else 'readonly')
+        for box in (self.voice,self.style,self.speed,self.format,self.local,self.fade,self.fps):box.config(state='disabled' if busy else 'readonly')
         self.cancel.config(state='normal' if busy else 'disabled')
 
     def run(self,listen,wavonly=False,batch=False):
@@ -567,6 +615,8 @@ class Studio:
         try:title,lines,style,voice,speed=self.values()
         except ValueError as e:msg.showwarning('Тайлбар',str(e));return
         i=self.index
+        if self.profile and (voice in ONLINE or voice==3):
+            msg.showwarning('Миний хоолой','Дотоод уншигч сонгох эсвэл «Миний хоолой» хэсэгт үндсэн дууг идэвхжүүлнэ үү.');return
         if voice in ONLINE:
             if not msg.askyesno('Онлайн дуу','Дуу үүсгэхээр тайлбарыг Microsoft руу илгээнэ. Энэ удаагийн ажиллагаанд зөвшөөрөх үү?'):return
         size=FORMATS[self.format.get()]
@@ -591,11 +641,11 @@ class Studio:
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Яриа үүсгэж байна…')
-        params=dict(worlds=self.worlds.copy(),theme=self.theme,overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(profile=self.profile,looks=self.looks.copy(),caption=self.caption,fps=30+30*self.fps.current(),score=self.score,worlds=self.worlds.copy(),theme=self.theme,overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
-                    path=audio(Path(self.temp.name),i,lines[i],voice,speed,records.get(i,''))
+                    path=audio(Path(self.temp.name),i,lines[i],voice,speed,records.get(i,''),params['profile'])
                     if self.stop.is_set():raise InterruptedError()
                     self.events.put(('sound',path))
                 else:
@@ -643,6 +693,8 @@ if __name__=='__main__':
         try:
             assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
+            from test_release import verify_install
+            verify_install(app)
             assert app.img.width()>80
             assert DEFAULT_VOICE==70 and len(VOICES)==115
             from director import rank

@@ -8,13 +8,13 @@ from PIL import Image
 def is_video(path):
     return bool(path) and Path(path).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}
 
-def command(path,size):
+def command(path,size,fps=30):
     from engine import encoder
     w,h=size
     return [encoder(),'-nostdin','-v','error','-protocol_whitelist','file,pipe',
             '-f','mov' if Path(path).suffix.lower() in ('.mp4','.mov') else 'matroska',
             '-stream_loop','-1','-i',str(Path(path).resolve()),'-an','-sn','-dn',
-            '-vf',f'fps=30,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1',
+            '-vf',f'fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1',
             '-pix_fmt','rgb24','-threads','2','-f','rawvideo']
 
 def unpack(data,size):
@@ -28,11 +28,11 @@ def poster(path,size,modified):
     return unpack(result.stdout,size)
 
 @contextmanager
-def source(path,size):
+def source(path,size,fps=30):
     if not is_video(path):
         yield None
         return
-    with sp.Popen(command(path,size)+['pipe:1'],stdout=sp.PIPE,stderr=sp.DEVNULL) as proc:
+    with sp.Popen(command(path,size,fps)+['pipe:1'],stdout=sp.PIPE,stderr=sp.DEVNULL) as proc:
         try:
             yield lambda:unpack(proc.stdout.read(size[0]*size[1]*3),size)
         finally:

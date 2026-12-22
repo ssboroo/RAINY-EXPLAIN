@@ -3,11 +3,15 @@ import re,io,base64,os,math
 from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
 from glyphs import MASKS
+import captions as subtitles
+import editorial
 from footage import is_video,poster,resolve_media
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
         'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action','3D ертөнц':'world'}
+STYLES.update(editorial.LAYOUTS)
+STYLES['Вектор дүрс']='vector'
 WORDS={
  'truck':'хүргэл|хүргэ|тээвэр|ачаа|delivery','shopping-cart':'сагс|худалда|дэлгүүр|захиал|shop',
  'device-mobile':'апп|утас|татаж|гар ут|app','coffee':'кафе|кофе|цай|хоол|ресторан|coffee',
@@ -38,11 +42,13 @@ def subjects(text):
 def plan(title,line,i,n):
     s=line.casefold()
     if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо|order now|sign up|join us|закажите|inscrivez-vous|jetzt bestellen',s):return 'action'
+    specific=editorial.match(s)
+    if specific and (specific!='offer' or '%' not in s):return specific
     if NUM.search(s):return 'metric'
     if re.search('эхлээд|дараа нь|алхам|дараал|first step|next step|step by step|schritt|étape|paso|шаг|→',s):return 'flow'
     if re.search('байршил|хаяг|хүргэ|аял|зам|delivery|route|доставка|livraison|entrega',s):return 'route'
     if re.search('апп|утас|дэлгэц|цахим|mobile|phone|smartphone|телефон|приложение',s):return 'phone'
-    if i==0:return 'intro'
+    if i==0:return editorial.match(title) or 'intro'
     if subjects(line):return 'product'
     return 'type' if i%2 else 'product'
 
@@ -95,7 +101,7 @@ def backdrop(size,theme):
             d.rectangle((x,h*(.7+.2*math.sin(x/124)),x+20,h),fill=color)
     return image
 
-def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,world=None,duration=4):
+def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,world=None,duration=4,caption=None):
     w,h=size
     line=lines[i]
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
@@ -114,6 +120,23 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,wor
         parts,f=layout(txt,fs,width,rows)
         for j,row in enumerate(parts):
             draw.text((x,y+(j-(len(parts)-1)/2)*f.size*1.26),row,font=f,fill=color,anchor=anchor)
+    sub=subtitles.layer(line,size,caption)
+    def finish(draw):
+        return lambda t,enter:sub(draw(t,enter),t)
+    if (picture and str(picture).lower().endswith('.svg')) or (not picture and mode=='vector'):
+        import vector_art
+        data=vector_art.read(picture) if picture else vector_art.illustration(line+' '+title,accent)
+        side=round(min(w*.84,h*.62))
+        animate=vector_art.animation(data,(side,side),duration)
+        put(d,w//2,round(h*.094),title,43,w-2*pad,ink)
+        def vector_frame(t,enter):
+            out=base.copy()
+            art=animate(t)
+            out.paste(art,((w-side)//2,round(h*.439-side/2+10*math.sin(t*6.28))),art)
+            return out
+        return finish(vector_frame)
+    if mode in editorial.LAYOUTS.values() and not picture:
+        return finish(editorial.animate(mode,title,line,i,size,base,theme,put,icon,keys,number))
     put(d,pad,88,title,38,w-2*pad-180,ink,'lm')
     put(d,w-pad,88,f'{i+1:02}   /   {len(lines):02}',26,155,accent,'rm')
     d.line((pad,139,w-pad,139),'#405066',2)
@@ -121,10 +144,6 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,wor
     bottom=h-(485 if tall else 294)
     cy=(bottom+146)//2
     cx=w//2
-    captions,cf=layout(line,60 if tall else 46,w-2*pad,6 if tall else 3)
-    y0=(bottom+h-42)//2-(len(captions)-1)*cf.size*.63
-    for j,row in enumerate(captions):
-        d.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
     photo=None
     picture=resolve_media(picture)
     generated=None
@@ -143,14 +162,12 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,wor
         overlay.putalpha(alpha.resize(size))
         labels=ImageDraw.Draw(overlay)
         if not generated:put(labels,pad,85,title,38,w-2*pad,ink,'lm')
-        for j,row in enumerate(captions):
-            labels.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
         def footage(t,enter):
             frame=generated(t) if generated else read_frame().copy()
             frame.paste(overlay,(0,0),overlay)
             ImageDraw.Draw(frame).line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
             return frame
-        return footage
+        return finish(footage)
     if picture:
         with Image.open(picture) as src:
             photo=ImageOps.fit(ImageOps.exif_transpose(src).convert('RGB'),(w-pad*2+100,bottom-185+70))
@@ -221,4 +238,4 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,wor
         d.line((pad,h-47,w-pad,h-47),'#425269',7)
         d.line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
         return im
-    return draw
+    return finish(draw)

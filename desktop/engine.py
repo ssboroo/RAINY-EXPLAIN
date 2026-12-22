@@ -35,7 +35,9 @@ def local_wav(line,file,language="mn"):
            cwd=base,input=(spoken(line) if language=='mn' else line).encode('utf8'),timeout=60,stderr=sp.DEVNULL)
     file.write_bytes(data)
 
-def audio(folder,i,line,voice,speed,record):
+def audio(folder,i,line,voice,speed,record,profile=None):
+    if profile and (voice==3 or voice in ONLINE):
+        raise ValueError('Хадгалсан хоолойд дотоод уншигч сонгоно уу.')
     raw=folder/f'raw{i}.wav'
     if voice in OFFLINE:local_wav(line,raw,OFFLINE[voice])
     elif 4<=voice<82:synthesize(line,voice-4,raw)
@@ -49,6 +51,11 @@ def audio(folder,i,line,voice,speed,record):
         raw=Path(record)
         if not raw.is_file():raise ValueError(f'{i+1}-р хэсгийн бичлэгийг сонгоно уу.')
         raw=raw.resolve()
+    if profile:
+        from voice_clone import transfer
+        converted=folder/f'converted{i}.wav'
+        transfer(raw,converted,profile,encoder())
+        raw=converted
     dest=folder/f'dub{i}.wav'
     master([raw],dest,speed,encoder())
     return dest
@@ -66,7 +73,7 @@ from frames import compose, FORMATS
 from footage import source, resolve_media
 FPS=30
 
-def assemble(folder,lines,voice,speed,records,progress,check,scene_voices=None):
+def assemble(folder,lines,voice,speed,records,progress,check,scene_voices=None,profile=None):
     durations=[]
     captions=[]
     elapsed=0
@@ -75,7 +82,7 @@ def assemble(folder,lines,voice,speed,records,progress,check,scene_voices=None):
         mix.setparams((1,2,48000,0,'NONE',''))
         for i,line in enumerate(lines):
             check()
-            part=audio(folder,i,line,(scene_voices or {}).get(i,voice),speed,records.get(i,''))
+            part=audio(folder,i,line,(scene_voices or {}).get(i,voice),speed,records.get(i,''),profile)
             with wave.open(str(part),'rb') as w:
                 count=w.getnframes()
                 frames=(count+1599)//1600+10
@@ -106,18 +113,23 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,batch=False,scene_voices=None,theme=None,worlds=None):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,batch=False,scene_voices=None,theme=None,worlds=None,caption=None,looks=None,fps=30,score=None,profile=None):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
         if cancel():raise InterruptedError()
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         root=Path(tmp)
-        lengths=assemble(root,lines,voice,speed,records,progress,check,scene_voices)
+        lengths=assemble(root,lines,voice,speed,records,progress,check,scene_voices,profile)
         files=[(root/'dub.wav',target.with_suffix('.wav')),(root/'dub.srt',target.with_suffix('.srt'))]
         check()
         if target.suffix.lower()=='.wav':
             install(files,root);progress(100);return
+        if fps not in (30,60):raise ValueError('30 эсвэл 60 кадр сонгоно уу.')
+        if score and not music and volume:
+            from creative import music as compose_music
+            music=root/'score.wav'
+            compose_music(music,title+' '.join(lines),score)
         videos=video_targets(target,size,batch)
         for index,(output_size,dest) in enumerate(videos.items()):
             check()
@@ -125,7 +137,7 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
             def report(fraction):
                 progress(24+74*(index+fraction)/len(videos))
             encode_video(root,output,output_size,title,lines,style,lengths,pictures,
-                         music,volume,overrides,transition,check,report,theme,worlds)
+                         music,volume,overrides,transition,check,report,theme,worlds,caption,looks,fps)
             files.append((output,dest))
             report(1)
         check()
@@ -143,18 +155,20 @@ def video_targets(target,size,batch):
 
 
 def encode_video(root,output,size,title,lines,style,lengths,pictures,
-                 music,volume,overrides,transition,check,progress,theme,worlds):
+                 music,volume,overrides,transition,check,progress,theme,worlds,caption,looks,fps):
+    lengths=[n*(fps//30) for n in lengths]
+    transition*=fps//30
     total=sum(lengths)
     w,h=size
-    cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
+    cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-i',str(root/'dub.wav')]
     if music and volume:
         if not Path(music).is_file():raise ValueError('Хөгжмийн файл олдсонгүй.')
-        graph=(f'[2:a]atrim=duration={total/FPS},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
-               f'afade=t=out:st={max(0,total/FPS-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
+        graph=(f'[2:a]atrim=duration={total/fps},aresample=48000,volume={volume/100},afade=t=in:d=0.7,'
+               f'afade=t=out:st={max(0,total/fps-1)}:d=1[bg];[1:a]asplit=2[voice][key];'
                '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
                '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
         cmd+=['-stream_loop','-1','-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','0:v','-map','[mix]']
-    cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
+    cmd+=['-c:v','libx264','-preset','fast','-crf','14' if fps==60 else '16','-threads','5','-pix_fmt','yuv420p',
           '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(output)]
     prev=None
     done=0
@@ -162,8 +176,10 @@ def encode_video(root,output,size,title,lines,style,lengths,pictures,
         try:
             for i,frames in enumerate(lengths):
                 check()
-                with source(resolve_media(pictures.get(i)),size) as read_frame:
-                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i),read_frame,theme,(worlds or {}).get(i),frames/FPS)
+                with source(resolve_media(pictures.get(i)),size,fps) as read_frame:
+                    look=(looks or {}).get(i,{})
+                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i),read_frame,
+                                 look.get('theme',theme),(worlds or {}).get(i),frames/fps,look.get('caption',caption))
                     for f in range(frames):
                         check()
                         t=f/frames

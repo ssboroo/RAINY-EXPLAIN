@@ -21,6 +21,31 @@ KEYWORDS=['технолог|хиймэл оюун|программ|tech|digital'
           'сургалт|хичээл|тайлбар|lesson|learn','эрүүл|эмнэл|health','сансар|гариг|атом|planet|space',
           'хөгжим|подкаст|music|audio','спорт|fitness|sport','аял|tour|travel','хямдрал|захиал|sale|discount']
 PATTERNS=('plain','grid','rings','bars','waves','stripes')
+EXTRA={
+ 'Хурим':('#321930','#753e54','#ffdaa6','rings','хурим|хос|wedding|marriage|свадьб'),
+ 'Шинэ жил':('#140f24','#5f1432','#ffd889','plain','шинэ жил|баяр|урилга|new year|invitation'),
+ 'Мэдээ':('#0c1434','#123568','#ff735e','stripes','мэдээ|шуурхай|news|новост'),
+ 'Подкаст':('#16132e','#513887','#56e9ce','bars','подкаст|podcast|ярилцлага|interview'),
+ 'Үл хөдлөх':('#1b252b','#454e4d','#edcb91','grid','орон сууц|хаус|байр зар|үл хөдлөх|real estate'),
+ 'Хүүхэд':('#162e5b','#644bb6','#ffde69','waves','хүүхэд|үлгэр|kids|story|сказка'),
+ 'Хоол':('#311515','#713128','#ffbf71','rings','хоол|орц|жор|ресторан|food|recipe'),
+ 'Тээвэр':('#071729','#294254','#febb48','stripes','тээвэр|хүргэлт|автомашин|delivery|cargo'),
+ 'Гоо сайхан':('#30182a','#713450','#ffcfda','plain','гоо сайхан|арьс|makeup|skincare'),
+ 'Санаа':('#14223c','#304876','#aec7ff','plain','эшлэл|бодол|санаа|quote|idea'),
+ 'Тоглоом':('#0d102d','#482284','#63ffc3','grid','тоглоом|gaming|esport'),
+ 'Түүх':('#271f18','#5e4835','#f5d8a0','plain','түүх|соёл|history|culture')}
+for name,(*palette,rx) in EXTRA.items():
+    THEMES[name]=tuple(palette)
+    KEYWORDS.append(rx)
+
+def generate(title,text,variation):
+    import colorsys,hashlib
+    seed=int.from_bytes(hashlib.blake2s((title+' '+text).encode(),digest_size=4).digest(),'big')
+    hue=(seed/2**32+variation*.618034)%1
+    def tint(offset,light,saturation):
+        return '#'+''.join(f'{round(c*255):02x}' for c in colorsys.hls_to_rgb((hue+offset)%1,light,saturation))
+    return (tint(0,.105,.54),tint(.055,.235,.51),tint(.42,.73,.91),PATTERNS[(seed+variation)%len(PATTERNS)])
+
 def recommendations(title,text):
     scores={name:3*bool(re.search(rx,title,re.I))+bool(re.search(rx,text,re.I))
             for name,rx in zip(THEMES,KEYWORDS)}
@@ -38,7 +63,9 @@ def template(data):
     if (not isinstance(data,dict) or data.get('style') not in STYLES or
         data.get('aspect') not in FORMATS or data.get('transition') not in (0,6,12,24)):
         raise ValueError('Загварын тохиргоог шалгана уу.')
-    return dict(theme=validate(data['theme']),style=data['style'],
+    from captions import validate as subtitle
+    extra={'caption':subtitle(data['caption'])} if 'caption' in data else {}
+    return dict(**extra,theme=validate(data['theme']),style=data['style'],
                 aspect=data['aspect'],transition=data['transition'])
 
 def save_template(path,settings):
@@ -51,3 +78,14 @@ def save_template(path,settings):
 
 def load_template(path):
     return template(json.loads(Path(path).read_text(encoding='utf-8-sig')))
+
+
+def scene_looks(data):
+    from captions import validate as subtitle
+    if not isinstance(data,dict) or len(data)>60:raise ValueError('Үзэгдлийн загвар буруу байна.')
+    result={}
+    for key,value in data.items():
+        idx=int(key)
+        if not 0<=idx<60 or not isinstance(value,dict):raise ValueError('Үзэгдлийн дугаар буруу байна.')
+        result[idx]=dict(theme=validate(value['theme']),caption=subtitle(value['caption']))
+    return result
