@@ -7,7 +7,7 @@ from footage import is_video,poster,resolve_media
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
-        'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action'}
+        'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action','3D ертөнц':'world'}
 WORDS={
  'truck':'хүргэл|хүргэ|тээвэр|ачаа|delivery','shopping-cart':'сагс|худалда|дэлгүүр|захиал|shop',
  'device-mobile':'апп|утас|татаж|гар ут|app','coffee':'кафе|кофе|цай|хоол|ресторан|coffee',
@@ -95,7 +95,7 @@ def backdrop(size,theme):
             d.rectangle((x,h*(.7+.2*math.sin(x/124)),x+20,h),fill=color)
     return image
 
-def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None):
+def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,world=None,duration=4):
     w,h=size
     line=lines[i]
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
@@ -127,8 +127,13 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None):
         d.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
     photo=None
     picture=resolve_media(picture)
-    if is_video(picture):
-        if read_frame is None:
+    generated=None
+    if not picture and mode=='world':
+        from world import scene3d
+        from world_plan import story
+        generated=scene3d(title,lines,i,size,world or story(title,lines)[i],duration)
+    if generated or is_video(picture):
+        if not generated and read_frame is None:
             still=poster(picture,size,os.stat(picture).st_mtime_ns)
             read_frame=lambda:still
         # Precompose the safe-zone labels and contrast gradient once per scene.
@@ -137,11 +142,11 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None):
         alpha.putdata([round(max(150*(1-y/220),212*min(1,(y-bottom+120)/210),0)) for y in range(h)])
         overlay.putalpha(alpha.resize(size))
         labels=ImageDraw.Draw(overlay)
-        put(labels,pad,85,title,38,w-2*pad,ink,'lm')
+        if not generated:put(labels,pad,85,title,38,w-2*pad,ink,'lm')
         for j,row in enumerate(captions):
             labels.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
         def footage(t,enter):
-            frame=read_frame().copy()
+            frame=generated(t) if generated else read_frame().copy()
             frame.paste(overlay,(0,0),overlay)
             ImageDraw.Draw(frame).line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
             return frame

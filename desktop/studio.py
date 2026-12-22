@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from design_ui import open_design
 from themes import THEMES,recommendations,validate
 from director import direct,settings
+import world_plan
 from footage import preview_frames,PRESETS,is_video,poster,resolve_media
 from languages import ONLINE,OFFLINE,LANGUAGES
 from engine import VOICE_IDS,DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,video_targets
@@ -66,6 +67,7 @@ class Studio:
         root.option_add('*TCombobox*Listbox.background',PANEL)
         root.option_add('*TCombobox*Listbox.foreground',INK)
         self.theme=None
+        self.worlds={}
         self.pictures={}
         self.music=''
         self.position=tk.DoubleVar(value=62)
@@ -96,7 +98,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.2',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   3.3',ACCENT,15).pack(side='left')
         btn(top,'Загварын сан',lambda:open_design(self,FADES),side='right')
         btn(top,'Хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
@@ -220,7 +222,7 @@ class Studio:
             j=i+action
             if not 0<=j<len(order):return
             order[i],order[j]=order[j],order[i];i=j
-        for field in ('records','pictures','overrides'):
+        for field in ('records','pictures','overrides','worlds'):
             data=getattr(self,field)
             setattr(self,field,{k:data[n] for k,n in enumerate(order) if n in data})
         self.text.delete('1.0','end')
@@ -297,7 +299,7 @@ class Studio:
         lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
         width=max(1,self.strip.winfo_width())
         title_text=self.title.get()
-        key=(self.theme,lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
+        key=(self.theme,dict(self.worlds),lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
 
         if key==self.timeline_key:return
         self.timeline_key=key
@@ -310,10 +312,10 @@ class Studio:
             self.strip.create_rectangle(x+1,2,x+step-7,63,fill='#203d48' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
             if abs(i-self.index)<=4:
                 mode=self.overrides.get(i,STYLES[self.style.get()])
-                ident=(self.theme,title_text,line,len(lines),mode,self.pictures.get(i),self.format.get())
+                ident=(self.theme,self.worlds.get(i),title_text,tuple(lines),line,len(lines),mode,self.pictures.get(i),self.format.get())
                 try:
                     if self.thumbs.get(i,(None,))[0]!=ident:
-                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i),theme=self.theme)(.55,1)
+                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i),theme=self.theme,world=self.worlds.get(i))(.55,1)
                         image.thumbnail((78,52))
                         self.thumbs[i]=(ident,ImageTk.PhotoImage(image))
                     self.strip.create_image(x+46,32,image=self.thumbs[i][1],tags=tag)
@@ -372,11 +374,11 @@ class Studio:
             self.count.config(text=f'{i+1} / {len(lines)}')
             self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
             size=FORMATS[self.format.get()]
-            key=(self.theme,title,lines,i,style,size,self.pictures.get(i))
+            key=(self.theme,self.worlds.get(i),title,lines,i,style,size,self.pictures.get(i))
             if getattr(self,'frame_key',None)!=key:
                 path=resolve_media(self.pictures.get(i))
                 reader=self.video_preview(path,size) if is_video(path) else None
-                self.draw=compose(title,lines,i,style,size,path,reader,self.theme)
+                self.draw=compose(title,lines,i,style,size,path,reader,self.theme,self.worlds.get(i))
                 self.frame_key=key
             pic=self.draw(self.position.get()/100,1)
             pic.thumbnail((max(80,self.preview.winfo_width()-4),max(45,self.preview.winfo_height()-4)),Image.Resampling.LANCZOS)
@@ -393,7 +395,8 @@ class Studio:
             self.records[self.index]=name
             self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,theme=None):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,theme=None,worlds=None):
+        self.worlds={int(k):world_plan.check(v) for k,v in (worlds or {}).items() if 0<=int(k)<60}
         self.theme=validate(theme) if theme is not None else None
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
         self.fade.set(next(k for k,v in FADES.items() if v==transition))
@@ -408,7 +411,7 @@ class Studio:
         self.voice.set(VOICES[VOICE_IDS.index(voice)]);self.speed.set(f'{speed}%');self.style.set(style);self.refresh();self.saved=self.snapshot()
 
     def snapshot(self):
-        data=dict(theme=self.theme,title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
+        data=dict(worlds=self.worlds,theme=self.theme,title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
                   speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
                   pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
         return json.dumps(data,ensure_ascii=False)
@@ -427,10 +430,10 @@ class Studio:
         box.rowconfigure(3,weight=1)
         def hint(row,text):
             tk.Label(box,text=text,bg=PANEL,fg=INK,font=('Segoe UI',11)).grid(row=row,column=0,sticky='w',padx=20,pady=9)
-        hint(0,'01    Санаа буюу видеоны гарчиг')
+        hint(0,'01    Санаа, орчин, дүр, хөдөлгөөн')
         idea=tk.Entry(box,bg=BG,fg=INK,insertbackground=ACCENT,font=('Segoe UI',13),relief='flat')
         idea.grid(row=1,column=0,sticky='ew',padx=20,ipady=7)
-        hint(2,'02    Ярих текстээ бүтнээр нь оруулна уу')
+        hint(2,'02    Яриа  •  Хоосон үлдээвэл санааг уншина')
         script=tk.Text(box,width=56,height=9,wrap='word',undo=True,bg=BG,fg=INK,
                        insertbackground=ACCENT,font=('Segoe UI',12),padx=10,pady=10,relief='flat')
         script.grid(row=3,column=0,sticky='nsew',padx=20)
@@ -442,10 +445,24 @@ class Studio:
         voices=ttk.Combobox(opts,values=[v for v in self.voice['values'] if v!=VOICES[3]],state='readonly',width=26)
         voices.configure(values=['Автомат · Дотоод',*voices['values']])
         voices.current(0);voices.pack(side='left')
+        controls=ttk.Frame(box)
+        controls.grid(row=5,column=0,sticky='ew',padx=20)
+        mode=ttk.Combobox(controls,state='readonly',width=25,
+                         values=['3D ертөнц · Дотоод','3D зохиох · Ollama','Тайлбар дүрслэл'])
+        mode.current(0)
+        mode.pack(side='left')
+        model=ttk.Entry(controls,width=24)
+        model.insert(0,'qwen3:4b')
+        model.configure(state='disabled')
+        model.pack(side='right')
+        mode.bind('<<ComboboxSelected>>',lambda e:model.configure(state='normal' if mode.current()==1 else 'disabled'))
         bar=tk.Frame(box,bg=PANEL)
-        bar.grid(row=5,column=0,sticky='ew',padx=20,pady=16)
+        bar.grid(row=6,column=0,sticky='ew',padx=20,pady=16)
         def create(export):
-            try:title,text,modes=storyboard(idea.get(),script.get('1.0','end-1c'))
+            prompt=' '.join(idea.get().split())
+            selected=mode.current()
+            model_name=model.get().strip()
+            try:title,text,_=storyboard(prompt[:80],script.get('1.0','end-1c').strip() or prompt)
             except ValueError as exc:
                 msg.showwarning('Текст',str(exc),parent=box)
                 return
@@ -463,7 +480,14 @@ class Studio:
                 if selected_voice!='Автомат · Дотоод':
                     choices['voice']=VOICE_IDS[VOICES.index(selected_voice)]
                 choices['theme']=THEMES[recommendations(title,text)[0]]
-                choices['overrides'],choices['pictures']=direct(title,lines)
+                if selected==2:
+                    choices['overrides'],choices['pictures']=direct(title,lines)
+                else:
+                    choices['style']='3D ертөнц'
+                    if selected==1:
+                        try:choices['worlds']=world_plan.imagine(prompt,lines,model_name)
+                        except OSError as exc:raise ValueError('Ollama ажиллаж байгаа эсэхийг шалгана уу. Эсвэл дотоод 3D горим сонгоно уу.') from exc
+                    else:choices['worlds']=world_plan.story(prompt,lines)
                 return choices
             future=self.proxy_pool.submit(analyze)
             def apply():
@@ -567,7 +591,7 @@ class Studio:
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Яриа үүсгэж байна…')
-        params=dict(theme=self.theme,overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(worlds=self.worlds.copy(),theme=self.theme,overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
@@ -635,6 +659,11 @@ if __name__=='__main__':
                 assert poster(path,(320,180),0).size==(320,180)
             for j,(_,_,_,sentence) in enumerate(LANGUAGES.values()):
                 audio(Path(app.temp.name),0,sentence,82+j*3,100,'')
+            app.replace('Сансар','Пуужин нисэв.',style='3D ертөнц',worlds=world_plan.story('Сансар',['Пуужин нисэв.']))
+            assert app.worlds[0]['actor']=='rocket'
+            app.replace(**json.loads(app.snapshot()))
+            assert app.worlds[0]['place']=='space'
+            app.replace('Өглөөний кофе',chr(10).join(SAMPLE))
             app.pictures[0]='coffee'
             app.refresh()
             app.pictures.clear()

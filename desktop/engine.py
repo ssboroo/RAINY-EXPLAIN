@@ -106,7 +106,7 @@ def install(files,root):
         raise
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
-           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,batch=False,scene_voices=None,theme=None):
+           size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,batch=False,scene_voices=None,theme=None,worlds=None):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
@@ -125,7 +125,7 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
             def report(fraction):
                 progress(24+74*(index+fraction)/len(videos))
             encode_video(root,output,output_size,title,lines,style,lengths,pictures,
-                         music,volume,overrides,transition,check,report,theme)
+                         music,volume,overrides,transition,check,report,theme,worlds)
             files.append((output,dest))
             report(1)
         check()
@@ -143,7 +143,7 @@ def video_targets(target,size,batch):
 
 
 def encode_video(root,output,size,title,lines,style,lengths,pictures,
-                 music,volume,overrides,transition,check,progress,theme):
+                 music,volume,overrides,transition,check,progress,theme,worlds):
     total=sum(lengths)
     w,h=size
     cmd=[encoder(),'-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(FPS),'-i','-','-i',str(root/'dub.wav')]
@@ -163,7 +163,7 @@ def encode_video(root,output,size,title,lines,style,lengths,pictures,
             for i,frames in enumerate(lengths):
                 check()
                 with source(resolve_media(pictures.get(i)),size) as read_frame:
-                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i),read_frame,theme)
+                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i),read_frame,theme,(worlds or {}).get(i),frames/FPS)
                     for f in range(frames):
                         check()
                         t=f/frames

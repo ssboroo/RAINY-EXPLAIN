@@ -111,6 +111,8 @@ jobs:
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
+          python desktop/build_raster.py
+          if ($LASTEXITCODE) { throw 'Native renderer build failed' }
           python desktop/test_explain.py
           if ($LASTEXITCODE) { exit 1 }
           python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
@@ -121,10 +123,10 @@ jobs:
           python tools/fetch_director.py
           if ($LASTEXITCODE) { throw 'Semantic model verification failed' }
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --hidden-import tokenizers --collect-all sv_ttk --copy-metadata sv-ttk --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-binary "desktop/rainy3d.dll:." --hidden-import tokenizers --collect-all sv_ttk --copy-metadata sv-ttk --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
-          Copy-Item desktop/example.json dist/
+          Copy-Item desktop/example.json,desktop/world.json dist/
           Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
       - uses: actions/download-artifact@v4
@@ -147,7 +149,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.2-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-3.3-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
       - name: Open installed editor and render MP4 with Mongolian audio
@@ -162,6 +164,9 @@ jobs:
           $demo=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--render desktop/example.json samples/studio.mp4' -Wait -PassThru
           if (Test-Path render-error.log) { Get-Content render-error.log }
           if ($demo.ExitCode -or !(Test-Path samples/studio.mp4)) { throw 'Script export failed' }
+          $world=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--render desktop/world.json samples/world.mp4' -Wait -PassThru
+          if (Test-Path render-error.log) { Get-Content render-error.log }
+          if ($world.ExitCode -or !(Test-Path samples/world.mp4)) { throw '3D export failed' }
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:

@@ -52,8 +52,17 @@ def compile_script(path):
                 if i in assets:media[i]=assets[i]
             if 'voice' not in scene and 'voice' not in doc and 'record' not in scene:
                 voices[i]=speaker(lines[i])
+    from world_plan import story,check
+    worlds={}
+    if doc.get('world3d') or 'world' in styles.values() or any('world' in s for s in scenes):
+        generated=story(title,lines)
+        for i,scene in enumerate(scenes):
+            if 'world' in scene or styles[i]=='world' or (doc.get('world3d') and 'style' not in scene):
+                worlds[i]=check(scene.get('world',generated[i]))
+                styles[i]='world'
+                if 'media' not in scene:media.pop(i,None)
     name=doc.get('theme') or recommendations(title,' '.join(lines))[0]
-    return dict(theme=THEMES[name],title=title,lines=lines,style='auto',voice=DEFAULT_VOICE,scene_voices=voices,
+    return dict(worlds=worlds,theme=THEMES[name],title=title,lines=lines,style='auto',voice=DEFAULT_VOICE,scene_voices=voices,
                 speed=speed,records=records,size=ASPECTS[doc.get('aspect','16:9')],pictures=media,
                 overrides=styles,volume=volume,music=local(doc['music'],{'.mp3','.wav','.m4a','.ogg','.flac'}) if doc.get('music') else None)
 

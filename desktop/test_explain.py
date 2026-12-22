@@ -50,6 +50,8 @@ def verify_batch(p,wav):
 
 
 def verify():
+    from test_world import verify_world
+    verify_world()
     title='Өглөөний кофе'
     assert storyboard(title,' '.join(SAMPLE))[1].splitlines()==SAMPLE
     from director import direct,settings
