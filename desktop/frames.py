@@ -72,13 +72,30 @@ def layout(text,size,width,rows):
 
 PALETTES=[('#0b1726','#183746','#6ff3d1'),('#181533','#38275f','#ceb0ff'),('#241728','#512937','#ffb381')]
 @lru_cache(4)
-def backdrop(size,p):
-    a,b,_=PALETTES[p]
+def backdrop(size,theme):
+    a,b,accent,pattern=theme
     tiny=Image.new('RGB',(2,2),a)
     tiny.putpixel((1,0),Image.new('RGB',(1,1),b).getpixel((0,0)))
-    return tiny.resize(size,Image.Resampling.BILINEAR)
+    image=tiny.resize(size,Image.Resampling.BILINEAR)
+    w,h=size
+    d=ImageDraw.Draw(image,'RGBA')
+    color=accent+'1b'
+    if pattern=='grid':
+        for x in range(0,w,72):d.line((x,0,x,h),color,2)
+        for y in range(0,h,72):d.line((0,y,w,y),color,2)
+    elif pattern=='rings':
+        for r in range(80,1400,62):d.ellipse((w-r,-r,w+r,r),outline=color,width=3)
+    elif pattern=='stripes':
+        for x in range(-h,w,120):d.line((x,h,x+h,0),color,28)
+    elif pattern=='waves':
+        for j in range(18):
+            d.line([(x,h*.63+j*14+65*math.sin(x/185+j*.13)) for x in range(0,w+8,8)],color,3)
+    elif pattern=='bars':
+        for x in range(0,w,40):
+            d.rectangle((x,h*(.7+.2*math.sin(x/124)),x+20,h),fill=color)
+    return image
 
-def compose(title,lines,i,style,size,picture=None,read_frame=None):
+def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None):
     w,h=size
     line=lines[i]
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
@@ -87,9 +104,10 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None):
     number=NUM.search(line)
     headline=' '.join(line.split()[:5]).strip('.,!?')
     p=(i//2)%3
-    dark,mid,accent=PALETTES[p]
+    theme=tuple(theme) if theme else (*PALETTES[p],'plain')
+    dark,mid,accent,_=theme
     ink='#f7f6ef'
-    base=backdrop(size,p).copy()
+    base=backdrop(size,theme).copy()
     d=ImageDraw.Draw(base)
     pad=round(w*.07)
     def put(draw,x,y,txt,fs,width,color=ink,anchor='mm',rows=1):

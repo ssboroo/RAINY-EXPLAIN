@@ -1,21 +1,25 @@
 name: RAINY EXPLAIN
 on:
   push:
+    branches: [main]
     paths:
       - 'desktop/**'
       - 'tools/export_mn.py'
+      - 'tools/fetch_director.py'
       - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
       - 'voice_pack.py'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
+    paths: ['desktop/**', 'tools/fetch_director.py', '.github/workflows/studio.yml','narration.py']
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   motion:
+    needs: pack
+    if: needs.pack.outputs.presets == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -52,11 +56,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.check.outputs.run }}
+      presets: ${{ steps.check.outputs.presets }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$(git rev-parse HEAD:desktop/motion)" = 91ef7d797a1f2a42d72a231152d0db5191fbb5ab ] &&
+             gh api "repos/$GITHUB_REPOSITORY/actions/runs/51067390688/artifacts" --jq '[.artifacts[] | select((.name|startswith("preset-")) and (.expired==false))] | length' | grep -qx 4; then
+            echo 'presets=51067390688' >> "$GITHUB_OUTPUT"
+          fi
           # Reuse the trusted export while it exists. A clean build can recreate it.
           if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17460545141" --jq '.expired' | grep -qx false; then
             echo 'run=50850943298' >> "$GITHUB_OUTPUT"
@@ -67,7 +79,7 @@ jobs:
     uses: ./.github/workflows/voicepack.yml
   build:
     needs: [pack, export, motion]
-    if: ${{ !cancelled() && needs.motion.result == 'success' && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
+    if: ${{ !cancelled() && (needs.motion.result == 'success' || needs.pack.outputs.presets != '') && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -106,10 +118,13 @@ jobs:
           Get-Item sample.*
       - name: Package Windows x64
         run: |
+          python tools/fetch_director.py
+          if ($LASTEXITCODE) { throw 'Semantic model verification failed' }
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all sv_ttk --copy-metadata sv-ttk --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --hidden-import tokenizers --collect-all sv_ttk --copy-metadata sv-ttk --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
+          Copy-Item desktop/example.json dist/
           Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
       - uses: actions/download-artifact@v4
@@ -120,6 +135,8 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
+          run-id: ${{ needs.pack.outputs.presets || github.run_id }}
+          github-token: ${{ github.token }}
           pattern: preset-*
           merge-multiple: true
           path: dist/presets
@@ -142,6 +159,9 @@ jobs:
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
           mkdir samples
           Copy-Item sample.mp4,sample.srt,sample.wav samples/
+          $demo=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--render desktop/example.json samples/studio.mp4' -Wait -PassThru
+          if (Test-Path render-error.log) { Get-Content render-error.log }
+          if ($demo.ExitCode -or !(Test-Path samples/studio.mp4)) { throw 'Script export failed' }
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:

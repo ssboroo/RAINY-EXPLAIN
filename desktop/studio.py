@@ -5,7 +5,11 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
-from footage import PRESETS,is_video,poster,resolve_media
+from concurrent.futures import ThreadPoolExecutor
+from design_ui import open_design
+from themes import THEMES,recommendations,validate
+from director import direct,settings
+from footage import preview_frames,PRESETS,is_video,poster,resolve_media
 from languages import ONLINE,OFFLINE,LANGUAGES
 from engine import VOICE_IDS,DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,video_targets
 
@@ -61,6 +65,7 @@ class Studio:
         theme.configure('Horizontal.TProgressbar',troughcolor='#2b394e',background=ACCENT,borderwidth=0,thickness=6)
         root.option_add('*TCombobox*Listbox.background',PANEL)
         root.option_add('*TCombobox*Listbox.foreground',INK)
+        self.theme=None
         self.pictures={}
         self.music=''
         self.position=tk.DoubleVar(value=62)
@@ -75,6 +80,8 @@ class Studio:
         self.events=queue.Queue()
         self.temp=tempfile.TemporaryDirectory()
         self.pending=None
+        self.proxy_pool=ThreadPoolExecutor(max_workers=1)
+        self.proxy_key=self.proxy_task=None
         self.last=None
         self.buttons=[]
         def frame(parent,bg=BG):
@@ -90,7 +97,8 @@ class Studio:
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
         label(top,'▶   RAINY   /   EXPLAIN   3.2',ACCENT,15).pack(side='left')
-        btn(top,'Төсөл хадгалах',self.save,side='right')
+        btn(top,'Загварын сан',lambda:open_design(self,FADES),side='right')
+        btn(top,'Хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
         btn(top,'Санаанаас видео',self.quick_video,True,'right')
@@ -164,7 +172,7 @@ class Studio:
         btn(row,'Сонсох',lambda:self.run(True),side='right')
         row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=6)
         btn(row,'+ Зураг, видео',self.pick_image)
-        btn(row,'Загварууд',self.gallery)
+        btn(row,'Хөдөлгөөн',self.gallery)
         btn(row,'+ Бичлэг',self.attach)
         btn(row,'Салгах',self.detach)
         self.file=label(row,'');self.file.pack(side='left',padx=5)
@@ -192,7 +200,9 @@ class Studio:
 
     def set_style(self,event=None):
         if self.local.current()==0:self.overrides.pop(self.index,None)
-        else:self.overrides[self.index]=STYLES[self.local.get()]
+        else:
+            self.overrides[self.index]=STYLES[self.local.get()]
+            if self.pictures.get(self.index) in PRESETS:self.pictures.pop(self.index)
         self.refresh()
 
     def edit_scene(self,action):
@@ -287,7 +297,7 @@ class Studio:
         lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
         width=max(1,self.strip.winfo_width())
         title_text=self.title.get()
-        key=(lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
+        key=(self.theme,lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
 
         if key==self.timeline_key:return
         self.timeline_key=key
@@ -300,14 +310,14 @@ class Studio:
             self.strip.create_rectangle(x+1,2,x+step-7,63,fill='#203d48' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
             if abs(i-self.index)<=4:
                 mode=self.overrides.get(i,STYLES[self.style.get()])
-                ident=(title_text,line,len(lines),mode,self.pictures.get(i),self.format.get())
+                ident=(self.theme,title_text,line,len(lines),mode,self.pictures.get(i),self.format.get())
                 try:
                     if self.thumbs.get(i,(None,))[0]!=ident:
-                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i))(.55,1)
+                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i),theme=self.theme)(.55,1)
                         image.thumbnail((78,52))
                         self.thumbs[i]=(ident,ImageTk.PhotoImage(image))
                     self.strip.create_image(x+46,32,image=self.thumbs[i][1],tags=tag)
-                except (OSError,ValueError,IndexError):pass
+                except (OSError,ValueError,IndexError,subprocess.TimeoutExpired):pass
             else:self.strip.create_text(x+46,32,text='▶',fill=MUTED,tags=tag)
             title=f'{i+1:02d}   '+('Видео' if is_video(self.pictures.get(i)) or self.pictures.get(i) in PRESETS else 'Зураг' if i in self.pictures else 'Дүрслэл')+('  •  WAV' if i in self.records else '')
             self.strip.create_text(x+94,19,text=title,fill=color,font=('Segoe UI',9,'bold'),anchor='w',tags=tag)
@@ -332,6 +342,20 @@ class Studio:
         if not 1<=len(title)<=80:raise ValueError('Гарчигт 1–80 тэмдэгт бичнэ үү.')
         return title,check_lines(self.text.get('1.0','end')),STYLES[self.style.get()],VOICE_IDS[VOICES.index(self.voice.get())],int(self.speed.get()[:-1])
 
+    def video_preview(self,path,size):
+        key=(path,size,os.stat(path).st_mtime_ns)
+        if key!=self.proxy_key:
+            if self.proxy_task:self.proxy_task.cancel()
+            self.proxy_key=key
+            self.proxy_task=self.proxy_pool.submit(preview_frames,path,size)
+            self.proxy_task.add_done_callback(lambda task:self.events.put(('proxy',task)))
+        task=self.proxy_task
+        def read():
+            if task.done() and not task.cancelled() and not task.exception():
+                return task.result()[min(31,int(self.position.get()*.32))].resize(size,Image.Resampling.BILINEAR)
+            return poster(*key)
+        return read
+
     def refresh(self):
         self.pending=None
         voice=VOICE_IDS[VOICES.index(self.voice.get())]
@@ -348,9 +372,12 @@ class Studio:
             self.count.config(text=f'{i+1} / {len(lines)}')
             self.file.config(text=Path(self.pictures.get(i) or self.records.get(i,'')).name[:18] or 'Автомат')
             size=FORMATS[self.format.get()]
-            key=(title,lines,i,style,size,self.pictures.get(i))
+            key=(self.theme,title,lines,i,style,size,self.pictures.get(i))
             if getattr(self,'frame_key',None)!=key:
-                self.draw=compose(title,lines,i,style,size,self.pictures.get(i));self.frame_key=key
+                path=resolve_media(self.pictures.get(i))
+                reader=self.video_preview(path,size) if is_video(path) else None
+                self.draw=compose(title,lines,i,style,size,path,reader,self.theme)
+                self.frame_key=key
             pic=self.draw(self.position.get()/100,1)
             pic.thumbnail((max(80,self.preview.winfo_width()-4),max(45,self.preview.winfo_height()-4)),Image.Resampling.LANCZOS)
             self.img=ImageTk.PhotoImage(pic)
@@ -366,7 +393,8 @@ class Studio:
             self.records[self.index]=name
             self.voice.current(3);self.refresh()
 
-    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12):
+    def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12,theme=None):
+        self.theme=validate(theme) if theme is not None else None
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
         self.fade.set(next(k for k,v in FADES.items() if v==transition))
         self.title.delete(0,'end');self.title.insert(0,title)
@@ -380,7 +408,7 @@ class Studio:
         self.voice.set(VOICES[VOICE_IDS.index(voice)]);self.speed.set(f'{speed}%');self.style.set(style);self.refresh();self.saved=self.snapshot()
 
     def snapshot(self):
-        data=dict(title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
+        data=dict(theme=self.theme,title=self.title.get(),text=self.text.get('1.0','end-1c'),voice=VOICE_IDS[VOICES.index(self.voice.get())],
                   speed=int(self.speed.get()[:-1]),style=self.style.get(),records=self.records,
                   pictures=self.pictures,music=self.music,volume=self.volume.get(),aspect=self.format.get(),overrides=self.overrides,transition=FADES[self.fade.get()])
         return json.dumps(data,ensure_ascii=False)
@@ -406,14 +434,14 @@ class Studio:
         script=tk.Text(box,width=56,height=9,wrap='word',undo=True,bg=BG,fg=INK,
                        insertbackground=ACCENT,font=('Segoe UI',12),padx=10,pady=10,relief='flat')
         script.grid(row=3,column=0,sticky='nsew',padx=20)
-        voice=VOICES.index(self.voice.get())
-        if voice==3:voice=DEFAULT_VOICE
         opts=tk.Frame(box,bg=PANEL)
         opts.grid(row=4,column=0,sticky='ew',padx=20,pady=12)
         ratio=ttk.Combobox(opts,values=list(FORMATS),state='readonly',width=20)
-        ratio.set(self.format.get());ratio.pack(side='right')
+        ratio.configure(values=['Автомат',*FORMATS])
+        ratio.set('Автомат');ratio.pack(side='right')
         voices=ttk.Combobox(opts,values=[v for v in self.voice['values'] if v!=VOICES[3]],state='readonly',width=26)
-        voices.set(VOICES[voice]);voices.pack(side='left')
+        voices.configure(values=['Автомат · Дотоод',*voices['values']])
+        voices.current(0);voices.pack(side='left')
         bar=tk.Frame(box,bg=PANEL)
         bar.grid(row=5,column=0,sticky='ew',padx=20,pady=16)
         def create(export):
@@ -422,13 +450,38 @@ class Studio:
                 msg.showwarning('Текст',str(exc),parent=box)
                 return
             if not self.leave():return
-            speaker=VOICE_IDS[VOICES.index(voices.get())]
+            lines=text.splitlines()
+            selected_voice=voices.get()
             aspect=ratio.get()
-            box.destroy()
-            self.replace(title,text,voice=speaker,speed=int(self.speed.get()[:-1]),
-                         aspect=aspect,overrides=modes,transition=FADES[self.fade.get()])
-            self.saved=None
-            if export:self.run(False)
+            fallback=self.format.get()
+            for button in bar.winfo_children():button.configure(state='disabled')
+            status=ttk.Label(bar,text='Үзэгдэл төлөвлөж байна…')
+            status.pack(side='left')
+            def analyze():
+                choices=settings(title,lines,fallback)
+                if aspect!='Автомат':choices['aspect']=aspect
+                if selected_voice!='Автомат · Дотоод':
+                    choices['voice']=VOICE_IDS[VOICES.index(selected_voice)]
+                choices['theme']=THEMES[recommendations(title,text)[0]]
+                choices['overrides'],choices['pictures']=direct(title,lines)
+                return choices
+            future=self.proxy_pool.submit(analyze)
+            def apply():
+                if not future.done():
+                    box.after(70,apply)
+                    return
+                try:choices=future.result()
+                except Exception as exc:
+                    status.destroy()
+                    for button in bar.winfo_children():button.configure(state='normal')
+                    msg.showerror('Төлөвлөлт',str(exc),parent=box)
+                    return
+                box.destroy()
+                self.replace(title,text,**choices)
+                self.saved=None
+                self.status.config(text=f'{len(lines)} үзэгдэл  •  '+self.voice.get())
+                if export:self.run(False)
+            apply()
         for caption,export in [('Шууд MP4 гаргах',True),('Эхлээд засах',False)]:
             tk.Button(bar,text=caption,command=lambda e=export:create(e),bg=ACCENT if export else BG,
                       fg=BG if export else INK,relief='flat',padx=14,pady=9).pack(side='right',padx=4)
@@ -514,7 +567,7 @@ class Studio:
         winsound.PlaySound(None,0)
         self.state(True);self.stop.clear();self.bar['value']=0
         self.status.config(text='Яриа үүсгэж байна…')
-        params=dict(overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
+        params=dict(theme=self.theme,overrides=self.overrides.copy(),transition=FADES[self.fade.get()],size=size,batch=batch,pictures=self.pictures.copy(),music=self.music,volume=self.volume.get())
         def task():
             try:
                 if listen:
@@ -531,6 +584,9 @@ class Studio:
     def poll(self):
         while not self.events.empty():
             tag,v=self.events.get()
+            if tag=='proxy':
+                if v is self.proxy_task and not self.playing:self.refresh()
+                continue
             if tag=='progress':
                 self.bar['value']=v;self.status.config(text=('Дуу боловсруулж байна' if v<=24 else 'Дүрс боловсруулж байна')+f'   {int(v)}%');continue
             self.state(False)
@@ -548,15 +604,32 @@ class Studio:
     def close(self):
         if self.busy:self.stop.set();return
         if self.leave():
+            self.proxy_pool.shutdown(wait=False,cancel_futures=True)
             winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
-    if '--self-test' in sys.argv:
+    if '--render' in sys.argv:
+        from script_render import run
+        try:run(sys.argv[1:])
+        except Exception:
+            if sys.stderr is not None:traceback.print_exc()
+            else:Path('render-error.log').write_text(traceback.format_exc(),encoding='utf8')
+            sys.exit(1)
+    elif '--self-test' in sys.argv:
         try:
             assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
             assert DEFAULT_VOICE==70 and len(VOICES)==115
+            from director import rank
+            assert len(rank('Кофе',SAMPLE))==len(SAMPLE)
+            assert settings('Кофе',SAMPLE,app.format.get())['voice']==DEFAULT_VOICE
+            assert settings('Coffee',['This is our first coffee shop in the city.'],app.format.get())['voice']==82
+            assert direct('Кофе',SAMPLE)[1][0]=='coffee'
+            open_design(app,FADES)
+            root.update()
+            for window in root.winfo_children():
+                if isinstance(window,tk.Toplevel):window.destroy()
             for key in PRESETS:
                 path=resolve_media(key)
                 assert poster(path,(320,180),0).size==(320,180)
@@ -579,6 +652,7 @@ if __name__=='__main__':
                 im=ImageGrab.grab(window=root.winfo_id())
                 if im.getextrema()[0][1]>100:im.save('studio-screen.png')
             except Exception:pass
+            app.proxy_pool.shutdown()
             root.destroy()
             render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{})
             render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})

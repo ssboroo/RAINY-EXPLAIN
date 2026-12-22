@@ -48,3 +48,13 @@ def resolve_media(path):
     file=base/(path+'.mp4')
     if not file.is_file():raise ValueError(PRESETS[path]+' загварын файл олдсонгүй.')
     return str(file)
+
+def preview_frames(path,size):
+    """Four seconds of scrub frames, decoded off the UI thread at 8 fps."""
+    small=(size[0]//3,size[1]//3)
+    args=command(path,small)
+    pos=args.index('-vf')+1
+    args[pos]=args[pos].replace('fps=30','fps=8')
+    result=sp.run(args+['-frames:v','32','pipe:1'],capture_output=True,timeout=25,check=True)
+    stride=small[0]*small[1]*3
+    return [unpack(result.stdout[n*stride:(n+1)*stride],small) for n in range(32)]
