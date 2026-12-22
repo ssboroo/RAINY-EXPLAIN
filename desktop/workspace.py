@@ -179,7 +179,7 @@ class Session:
             creative.export_canvas_html(path,doc["title"],lines,scenes,lengths=lengths,**opts)
         else:
             prepared = self.prepare(doc,False)
-            if kind in ("manim","hyperframes","givemotion"):
+            if kind in ("manim","hyperframes","givemotion","code2video"):
                 from interchange import external_render
                 external_render(kind,path,doc,prepared,self.check,self.progress_to)
             elif kind == "zip":
@@ -187,7 +187,7 @@ class Session:
                 export_projects(path,doc,prepared,self.check)
             else:
                 render(path,doc["title"],lines,"auto",doc["voice"],doc["speed"],{},
-                       self.progress_to,self.stop.is_set,canvas_plan=scenes,prepared=prepared,
+                       self.progress_to,self.stop.is_set,canvas_plan=scenes,prepared=prepared,motion=(kind=="motion-canvas"),
                        music=doc["music"],volume=doc["volume"],**opts)
         return path.name
 
@@ -272,12 +272,12 @@ class Session:
                     return dict(scenes=plan,model=True)
                 except InterruptedError:
                     raise
-                except (OSError,ValueError,TypeError,KeyError,http.client.HTTPException):
+                except (OSError,RuntimeError,ValueError,TypeError,KeyError,http.client.HTTPException):
                     self.check()
                     return dict(scenes=creative.heuristic_plan(doc["title"],lines),model=False)
             kind = args.get("kind")
             if action=="export":
-                path = self.destination("mp4" if kind in ("manim","hyperframes","givemotion") else kind,doc)
+                path = self.destination("mp4" if kind in ("manim","hyperframes","givemotion","code2video","motion-canvas") else kind,doc)
                 if not path:
                     return
                 if kind=="rainy":

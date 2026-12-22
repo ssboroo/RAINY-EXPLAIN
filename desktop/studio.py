@@ -542,6 +542,14 @@ class Studio:
             winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
+    if '--offline-test' in sys.argv:
+        try:
+            import verify_runtime
+            verify_runtime.verify(Path('samples/engines').resolve())
+        except Exception:
+            Path('offline-failure.txt').write_text(traceback.format_exc(),encoding='utf8')
+            sys.exit(1)
+        sys.exit(0)
     if '--self-test' in sys.argv:
         try:
             assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']

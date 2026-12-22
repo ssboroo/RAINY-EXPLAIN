@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageOps
 from frames import NUM, subjects, plan as layout
 from glyphs import MASKS
+import local_runtime as runtime
 
 WEB = Path(__file__).with_name("web")
 MODEL = "qwen2.5-coder:0.5b"
@@ -101,11 +102,16 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
         prompt = ("Choose a fitting visual effect and color per caption, in order. "
                   "Use chart for numbers. Use hints if uncertain. Return JSON only.\n" +
                   json.dumps({"topic": idea, "hints": group}, ensure_ascii=False))
-        body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
+        if runtime.installed_model():
+            prompt += "\nUse the format "+json.dumps({"scenes":[{"effect":"coffee","accent":COLORS[0]}]})
+            prompt += "\nAllowed effects: "+",".join(EFFECTS)+". Colors: "+",".join(COLORS)
+            decisions = runtime.infer(prompt, schema, check)["scenes"]
+        else:
+            body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
                        "format": schema, "options": {"temperature": 0, "num_predict": 512}},
                        timeout=90, port=url.port or 11434)
+            decisions = json.loads(body["response"])["scenes"]
         check()
-        decisions = json.loads(body["response"])["scenes"]
         if len(decisions) != len(group):
             raise ValueError("Qwen хариуг шалгана уу.")
         for scene, result in zip(group, decisions):
@@ -118,6 +124,8 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
 
 
 def browser_path():
+    if runtime.CHROME.is_file():
+        return str(runtime.CHROME)
     paths = [os.getenv("RAINY_BROWSER"), shutil.which("msedge"), shutil.which("chrome")]
     for root in ["PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"]:
         if os.getenv(root):
@@ -128,15 +136,20 @@ def browser_path():
 
 
 def engine_status():
-    try:
-        models = ollama("/api/tags", timeout=1)["models"]
-        available = any(m.get("name") == MODEL for m in models)
-    except (OSError, ValueError, KeyError, http.client.HTTPException):
-        models,available = None,False
-    return {"canvas": True, "ollama": models is not None, "browser": bool(browser_path()), "manim": bool(shutil.which("manim")),
-            "motion-canvas": (WEB / "motion.js").is_file(),
-            "hyperframes": bool(shutil.which("hyperframes")), "givemotion": bool(shutil.which("givemotion")),
-            "code2video": True, "local_qwen": available}
+    bundled=runtime.installed_model()
+    models=None
+    if not bundled:
+        try:
+            models=ollama("/api/tags",timeout=1)["models"]
+        except (OSError,ValueError,KeyError,http.client.HTTPException):
+            pass
+    status={kind:bool(runtime.command(kind)) for kind in ("manim","hyperframes","givemotion")}
+    status.update({"canvas":True, "browser":bool(browser_path()),
+                   "motion-canvas":(WEB/"motion-render.js").is_file(),
+                   "code2video":runtime.C2V.is_file() and bundled and status["manim"],
+                   "ollama":models is not None,"bundled_qwen":bundled,
+                   "local_qwen":bundled or any(m.get("name")==MODEL for m in models or [])})
+    return status
 
 
 def picture_data(path):
@@ -178,7 +191,7 @@ def export_canvas_html(output, idea, lines, plan=None, **options):
 
 
 @contextmanager
-def canvas_frames(movie):
+def canvas_frames(movie, motion=False):
     """Never navigate to user HTML. Load our own local scripts and pass data separately."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -186,13 +199,14 @@ def canvas_frames(movie):
         try:
             page = browser.new_page(offline=True)
             page.set_content('<canvas></canvas>')
-            for name in ("motion.js", "draw.js"):
+            for name in (("motion-render.js",) if motion else ("motion.js", "draw.js")):
                 if (WEB / name).is_file():
                     page.add_script_tag(path=WEB / name)
-            page.evaluate("async m => {window.draw = await Rainy.player(document.querySelector('canvas'), m)}", movie)
+            player = "motionPlayer" if motion else "Rainy.player"
+            page.evaluate("async m => {window.draw = await "+player+"(document.querySelector('canvas'), m)}", movie)
 
             def frame(n):
-                data = page.evaluate("n=>{draw(n); return document.querySelector('canvas').toDataURL('image/jpeg',.96).split(',')[1]}", n)
+                data = page.evaluate("async n=>{await draw(n); return document.querySelector('canvas').toDataURL('image/jpeg',.96).split(',')[1]}", n)
                 return base64.b64decode(data)
             yield frame
         finally:

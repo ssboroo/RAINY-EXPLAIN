@@ -343,6 +343,8 @@ function bind(){
   });
   $('type').onchange=()=>{
     $('exportNote').textContent=({html:'Дүрслэл, хадмал хадгалагдана. Яриаг тааруулсан бол тухайн хугацааг ашиглана.',
+      'motion-canvas':'Motion Canvas 2D хөдөлгөөнт график, зураг, яриа, хөгжим, хадмал.',
+      code2video:'Code2Video яриаг хэсэглэж, Qwen дүрслэл сонгоно. Manim хэсэг бүрийг зурна. Зураг орохгүй.',
       zip:'Засварлах эх төсөл, ярианы WAV, хадмал болон хугацааны мэдээлэлтэй багц үүсгэнэ.',
       wav:'Арын хөгжимгүй яриа болон SRT хадмал үүсгэнэ.',
       mp4:doc.size.join(' × ')+'  ·  30 кадр/с  ·  H.264 / AAC'})[$('type').value] || 'Сонгосон хөдөлгүүрийн бичвэр, өнгө, хугацааны загварыг ашиглана. Canvas эффект болон зураг орохгүй.';
@@ -370,14 +372,14 @@ async function main(){
   bind();await replace(cfg.doc,true);
   info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
   const status=await api('status');
-  for(const [key,name] of Object.entries({manim:'Manim',hyperframes:'HyperFrames',givemotion:'GiveMotion'})){
+  for(const [key,name] of Object.entries({manim:'Manim',hyperframes:'HyperFrames',givemotion:'GiveMotion','motion-canvas':'Motion Canvas',code2video:'Code2Video + Qwen'})){
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
   }
   $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Ollama-г суулгаж ажиллуулаад засварлагчийг дахин нээнэ үү.';
+  $('model').textContent=status.bundled_qwen?'Qwen2.5 Coder · 398 МБ · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Ollama-г суулгаж ажиллуулаад засварлагчийг дахин нээнэ үү.';
   for(const [k,v] of Object.entries({'motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video'})){
     const r=row('div','',v);
-    r.append(row('b','',k==='code2video'?'Зохиол':k==='motion-canvas'&&status[k]?'Идэвхтэй':status[k]?'Суулгасан':'Төсөл гаргах'));
+    r.append(row('b','',status[k]?'MP4 бэлэн':'Төсөл гаргах'));
     $('engines').append(r);
   }
 }

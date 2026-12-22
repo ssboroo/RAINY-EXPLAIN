@@ -23,7 +23,8 @@ class Planning(unittest.TestCase):
             with self.assertRaises(ValueError):
                 local_plan("Test",LINES,endpoint=url)
 
-    def test_qwen_is_visual_only(self):
+    @patch("creative_engine.runtime.installed_model",return_value=False)
+    def test_qwen_is_visual_only(self,installed):
         lines=LINES*4
         def mock(path,payload,timeout,port):
             self.assertEqual(payload["model"],MODEL)

@@ -13,3 +13,4 @@ node_modules/
 studio-screen.png
 
 /runtime/
+desktop/web/motion-render.js

@@ -1,0 +1,112 @@
+"""Installed private runtimes are resolved relative to the application, never the project."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+FROZEN = getattr(sys,"frozen",False)
+ROOT = (Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parents[1])/"runtime"
+if Path(__file__).parent.name=="code2video":
+    ROOT=Path(__file__).resolve().parents[1]
+CHROME = ROOT/"browser/chrome.exe"
+PYTHON = ROOT/"python/python.exe"
+NODE = ROOT/"js/node.exe"
+GGUF = ROOT/"ai/qwen.gguf"
+LLAMA = ROOT/"ai/llama-completion.exe"
+C2V = ROOT/"code2video/local_agent.py"
+TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
+
+
+def installed_model():
+    return LLAMA.is_file() and GGUF.is_file()
+
+
+def command(kind):
+    if kind=="manim" and PYTHON.is_file():
+        return [str(PYTHON),"-I","-X","utf8","-m","manim"]
+    if kind in TOOLS and NODE.is_file():
+        path=ROOT/"js/node_modules"/TOOLS[kind]
+        if path.is_file():
+            return [str(NODE),str(path)]
+    if not FROZEN and kind in ("manim",*TOOLS):
+        exe=shutil.which(kind)
+        if exe:
+            return [exe]
+    return []
+
+
+def environment():
+    env=dict(os.environ)
+    for name in ("PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
+        env.pop(name,None)
+    env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",
+               GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")
+    if CHROME.is_file():
+        env.update(CHROME_PATH=str(CHROME),PUPPETEER_EXECUTABLE_PATH=str(CHROME),
+                   GIVEMOTION_CHROME=str(CHROME))
+    if (ROOT/"ffmpeg.exe").is_file():
+        paths=[ROOT, NODE.parent, PYTHON.parent]
+        if FROZEN:
+            system=Path(os.environ["SystemRoot"])
+            paths+=[system/"System32",system]
+        else:
+            paths.append(env.get("PATH",""))
+        env["PATH"]=os.pathsep.join(map(str,paths))
+        for tool in ("FFMPEG","FFPROBE"):
+            path=str(ROOT/(tool.lower()+".exe"))
+            env[tool+"_PATH"]=env["HYPERFRAMES_"+tool+"_PATH"]=path
+    return env
+
+
+def execute(cmd, cwd, check, timeout=1800, logname="render.log", output=None):
+    """Wait in short intervals and terminate child renderers when the export is cancelled."""
+    deadline=time.monotonic()+timeout
+    check()
+    log_path=cwd/logname
+    with log_path.open("wb") as log, subprocess.Popen(
+            cmd, cwd=cwd, env=environment(), stdin=subprocess.DEVNULL,
+            stdout=output or log, stderr=log) as proc:
+        try:
+            while proc.poll() is None:
+                check()
+                if time.monotonic()>deadline:
+                    raise TimeoutError("Боловсруулах хугацаа хэтэрлээ.")
+                try:
+                    proc.wait(.15)
+                except subprocess.TimeoutExpired:
+                    pass
+        except BaseException:
+            if os.name=="nt":
+                subprocess.run([str(Path(os.environ["SystemRoot"])/"System32/taskkill.exe"),
+                                "/PID",str(proc.pid),"/T","/F"],capture_output=True)
+            if proc.poll() is None:
+                proc.kill()
+            raise
+    check()
+    if proc.returncode:
+        tail=log_path.read_text(encoding="utf8",errors="replace")[-320:]
+        raise RuntimeError(f"{Path(cmd[0]).stem} ({proc.returncode}) {tail}")
+
+
+def infer(prompt, schema, check):
+    """CPU-only llama.cpp completion with schema-constrained output and no server."""
+    system="Return only one valid JSON object. Match scene order. Do not invent text."
+    text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
+          +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        work=Path(tmp)
+        (work/"prompt.txt").write_text(text,encoding="utf8")
+        (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
+        with (work/"decision.json").open("wb") as out:
+            execute([str(LLAMA),"-m",str(GGUF),"-f","prompt.txt","-jf","schema.json",
+                     "-n","512","-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
+                     "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
+                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=160,output=out)
+        result=(work/"decision.json").read_text(encoding="utf8",errors="replace")
+        if "{" not in result:
+            raise ValueError("Qwen хариу буцаасангүй.")
+        return json.JSONDecoder().raw_decode(result[result.index("{"):])[0]

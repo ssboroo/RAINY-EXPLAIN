@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'desktop/**'
+      - 'tools/prepare_agent.py'
+      - 'tools/offline_runtime.py'
       - 'tools/export_mn.py'
       - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
@@ -16,6 +18,7 @@ permissions:
   actions: read
 jobs:
   pack:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.check.outputs.run }}
@@ -43,15 +46,32 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r desktop/requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
+      - name: Restore the portable runtime
+        uses: actions/cache@v4
+        id: runtime
+        with:
+          path: runtime
+          key: win-x64-runtime-${{ hashFiles('tools/offline_runtime.py') }}
+      - name: Build a fresh offline runtime on a cache miss
+        if: steps.runtime.outputs.cache-hit != 'true'
+        run: python -u tools/offline_runtime.py
       - name: Bundle Motion Canvas for offline playback
         run: |
-          npm install --no-save --no-package-lock '@motion-canvas/core@3.17.2' esbuild@0.25.12
+          npm install --no-save --no-package-lock '@motion-canvas/core@3.17.2' '@motion-canvas/2d@3.17.2' esbuild@0.25.12
           if ($LASTEXITCODE) { exit 1 }
           npx --no-install esbuild desktop/motion-entry.js --bundle --minify --outfile=desktop/web/motion.js
           if ($LASTEXITCODE) { exit 1 }
+          npx --no-install esbuild desktop/motion-render.js --bundle --minify --outfile=desktop/web/motion-render.js --define:import.meta.hot=false
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/prepare_agent.py
+      - name: Exercise all local engines before packaging
+        run: |
+          $env:PYTHONPATH = "$pwd;$pwd/desktop"
+          $env:PYTHONUTF8 = "1"
+          python -u desktop/verify_runtime.py
       - uses: actions/checkout@v5
         with:
           repository: espeak-ng/espeak-ng
@@ -87,7 +107,9 @@ jobs:
           python desktop/icon.py
           pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
+          Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
+          Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
           Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
@@ -104,9 +126,29 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.0-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-3.1-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
+      - name: Verify five installed renderers and bundled Qwen without external network
+        run: |
+          $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
+          $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
+          $bins=@($app)
+          $bins+=(Get-ChildItem "$homeDir\runtime" -Recurse -Filter *.exe | Where-Object { $_.Name -in @('node.exe','ffmpeg.exe','ffprobe.exe','python.exe','chrome.exe','llama-completion.exe') }).FullName
+          if ($bins.Count -lt 7) {throw 'Incomplete installation'}
+          $rules=@()
+          try {
+            foreach ($bin in $bins) {
+              $rules+=New-NetFirewallRule -DisplayName 'RAINY isolated test' -Program $bin -Direction Outbound -Action Block -Profile Any -RemoteAddress '0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' -ErrorAction Stop
+            }
+            $env:PATH="$env:SystemRoot\System32;$env:SystemRoot"
+            $result=Start-Process -FilePath $app -ArgumentList '--offline-test' -PassThru -Wait
+            if (Test-Path offline-failure.txt) { Get-Content offline-failure.txt }
+            if ($result.ExitCode -or !(Test-Path samples/engines/offline.json)) {throw 'Installed offline render failed'}
+            Get-Content samples/engines/offline.json
+          } finally {
+            foreach ($rule in $rules) {Remove-NetFirewallRule -Name $rule.Name}
+          }
       - name: Open installed editor and render MP4 with Mongolian audio
         run: |
           Remove-Item sample.mp4,sample.srt
@@ -114,12 +156,13 @@ jobs:
           if (Test-Path failure.txt) { Get-Content failure.txt }
           if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
-          mkdir samples
+          New-Item -Type Directory -Force samples
           Copy-Item sample.mp4,sample.srt,sample.wav samples/
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
-          name: RAINY-Video-Studio-Win64
+          name: RAINY-Explain-3.1-Offline-Win64
+          compression-level: 0
           path: release/*.exe
           retention-days: 30
           if-no-files-found: error

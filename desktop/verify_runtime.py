@@ -1,0 +1,71 @@
+"""Render each installed engine without PATH tools, external services or credentials."""
+from pathlib import Path
+import json
+import subprocess
+import tempfile
+import wave
+
+import creative_engine as creative
+import local_runtime as rt
+from workspace import Session, fresh, normalize
+
+KINDS=("motion-canvas","manim","code2video","hyperframes","givemotion")
+
+
+def verify(output):
+    output.mkdir(exist_ok=True,parents=True)
+    status=creative.engine_status()
+    print(status,flush=True)
+    if not all(status[k] for k in (*KINDS,"bundled_qwen")):
+        raise RuntimeError(str(status))
+    lines=["Өглөөний кофе.", "Хямдрал 20%."]
+    plan=creative.local_plan("Кофе",lines)
+    assert [s["subtitle"] for s in plan]==lines and plan[1]["title"]=="20%"
+    doc=fresh("Кофе",lines)
+    doc["scenes"]=plan
+    doc["voice"]=3
+    with tempfile.TemporaryDirectory() as tmp:
+        work=Path(tmp)
+        session=Session(work)
+        for i,s in enumerate(doc["scenes"]):
+            name=work/f"tone{i}.wav"
+            subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
+                            f"sine={440+i*110}:duration=0.65",str(name)],check=True)
+            s["record"]=str(name)
+        doc=normalize(doc)
+        doc["size"]=[640,360]
+        report={"model":plan,"engines":{}}
+        errors=[]
+        for kind in KINDS:
+            try:
+                path=output/(kind+".mp4")
+                print("Rendering",kind,flush=True)
+                session.export(doc,path,kind)
+                streams=json.loads(subprocess.check_output([
+                    str(rt.ROOT/"ffprobe.exe"),"-v","error","-show_entries",
+                    "stream=codec_name,width,height,nb_frames,duration","-of","json",str(path)]))["streams"]
+                assert [v["codec_name"] for v in streams]==["h264","aac"],streams
+                with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
+                    total=audio.getnframes()//1600
+                assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
+                assert abs(float(streams[1]["duration"])-total/30)<.06,streams
+                assert path.with_suffix(".srt").read_text(encoding="utf-8-sig").count("-->")==2
+                assert streams[0]["width"]==640 and streams[0]["height"]==360
+                # Verify actual frames and a visible cut, not only a playable container.
+                data=subprocess.check_output([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-i",str(path),
+                        "-vf","scale=64:36,format=gray","-f","rawvideo","-"])
+                tiles=[data[i*2304:(i+1)*2304] for i in (total//4,3*total//4)]
+                assert all(max(tile)-min(tile)>30 for tile in tiles) and tiles[0]!=tiles[1]
+                report["engines"][kind]=streams
+                print(kind,streams,flush=True)
+            except Exception as e:
+                errors.append(kind+" "+repr(e))
+                print(errors[-1],flush=True)
+        report["errors"]=errors
+        (output/"offline.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
+        if errors:
+            raise RuntimeError("\n".join(errors))
+
+
+if __name__=="__main__":
+    verify(Path("preflight").resolve())

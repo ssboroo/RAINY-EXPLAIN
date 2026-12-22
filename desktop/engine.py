@@ -121,7 +121,7 @@ def install(files,root):
 
 def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,cancel=lambda:False,
            size=(1920,1080),pictures=None,music=None,volume=14,overrides=None,transition=12,
-           canvas_plan=None,prepared=None,captions=True):
+           canvas_plan=None,prepared=None,captions=True,motion=False):
     target=Path(target).resolve()
     pictures=pictures or {}
     def check():
@@ -146,7 +146,7 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
         context=contextlib.nullcontext()
         if canvas_plan is not None:
             from creative_engine import timeline,canvas_frames
-            context=canvas_frames(timeline(title,lines,canvas_plan,lengths,size,transition,pictures,captions))
+            context=canvas_frames(timeline(title,lines,canvas_plan,lengths,size,transition,pictures,captions),motion=motion)
             source=['-f','image2pipe','-vcodec','mjpeg']
         else:
             source=['-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}']
