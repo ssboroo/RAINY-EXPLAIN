@@ -3,6 +3,7 @@ import re,io,base64,os,math
 from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
 from glyphs import MASKS
+from footage import is_video,poster,resolve_media
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
@@ -20,6 +21,15 @@ WORDS={
  'cpu':'технолог|оюун|программ|систем|компьютер','palette':'дизайн|өнгө|бүтээл|урлаг',
  'briefcase':'ажил|бизнес|компани|үйлчилгээ','music':'дуу|хөгжим|тоглолт',
  'rocket':'нээлт|эхэл|өсөлт|шинэ','bulb':'санаа|шийдэл|боломж'}
+for key,terms in {
+    'coffee':'coffee|café|kaffee|caffè|kahve','car':'vehicle|автомобиль|voiture',
+    'truck':'shipping|доставка|lieferung|livraison|entrega','shield-check':'safety|security|защита',
+    'cpu':'computer|technology|технология|ordinateur','world':'world|global|monde|welt',
+    'coin':'money|payment|finance|цена|оплата','heart-handshake':'health|care|здоровье',
+    'users':'team|people|équipe|команда','music':'music|musik|музыка',
+    'device-mobile':'smartphone|phone|mobile|телефон','rocket':'launch|growth|рост',
+}.items():
+    WORDS[key]+=r'|\b(?:'+terms+r')\b'
 NUM=re.compile(r'(?<!\w)\d+(?:[.,]\d+)*(?:\s?(?:%|₮|мянга|сая|тэрбум|минут|цаг|хоног|жил|дахин))?')
 def subjects(text):
     hits=[(m.start(),k) for k,rx in WORDS.items() if (m:=re.search(rx,text.casefold()))]
@@ -27,11 +37,11 @@ def subjects(text):
 
 def plan(title,line,i,n):
     s=line.casefold()
-    if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо',s):return 'action'
+    if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо|order now|sign up|join us|закажите|inscrivez-vous|jetzt bestellen',s):return 'action'
     if NUM.search(s):return 'metric'
-    if re.search('эхлээд|дараа нь|алхам|дараал|→',s):return 'flow'
-    if re.search('байршил|хаяг|хүргэ|аял|зам',s):return 'route'
-    if re.search('апп|утас|дэлгэц|цахим',s):return 'phone'
+    if re.search('эхлээд|дараа нь|алхам|дараал|first step|next step|step by step|schritt|étape|paso|шаг|→',s):return 'flow'
+    if re.search('байршил|хаяг|хүргэ|аял|зам|delivery|route|доставка|livraison|entrega',s):return 'route'
+    if re.search('апп|утас|дэлгэц|цахим|mobile|phone|smartphone|телефон|приложение',s):return 'phone'
     if i==0:return 'intro'
     if subjects(line):return 'product'
     return 'type' if i%2 else 'product'
@@ -68,7 +78,7 @@ def backdrop(size,p):
     tiny.putpixel((1,0),Image.new('RGB',(1,1),b).getpixel((0,0)))
     return tiny.resize(size,Image.Resampling.BILINEAR)
 
-def compose(title,lines,i,style,size,picture=None):
+def compose(title,lines,i,style,size,picture=None,read_frame=None):
     w,h=size
     line=lines[i]
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
@@ -98,6 +108,26 @@ def compose(title,lines,i,style,size,picture=None):
     for j,row in enumerate(captions):
         d.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
     photo=None
+    picture=resolve_media(picture)
+    if is_video(picture):
+        if read_frame is None:
+            still=poster(picture,size,os.stat(picture).st_mtime_ns)
+            read_frame=lambda:still
+        # Precompose the safe-zone labels and contrast gradient once per scene.
+        overlay=Image.new('RGBA',size,(0,0,0,0))
+        alpha=Image.new('L',(1,h))
+        alpha.putdata([round(max(150*(1-y/220),212*min(1,(y-bottom+120)/210),0)) for y in range(h)])
+        overlay.putalpha(alpha.resize(size))
+        labels=ImageDraw.Draw(overlay)
+        put(labels,pad,85,title,38,w-2*pad,ink,'lm')
+        for j,row in enumerate(captions):
+            labels.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
+        def footage(t,enter):
+            frame=read_frame().copy()
+            frame.paste(overlay,(0,0),overlay)
+            ImageDraw.Draw(frame).line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
+            return frame
+        return footage
     if picture:
         with Image.open(picture) as src:
             photo=ImageOps.fit(ImageOps.exif_transpose(src).convert('RGB'),(w-pad*2+100,bottom-185+70))

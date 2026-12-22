@@ -4,6 +4,7 @@ from pathlib import Path
 from functools import lru_cache
 from PIL import Image
 from neural import PACK, synthesize
+from languages import EXTRA,ONLINE,OFFLINE
 from narration import spoken, master
 def stamp(t):
     ms=round(t*1000)
@@ -17,6 +18,8 @@ if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
     VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
 DEFAULT_VOICE=70 if len(VOICES)>70 else 0
 if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
+VOICE_IDS=list(range(len(VOICES)))+list(range(82,82+len(EXTRA)))
+VOICES.extend(EXTRA)
 from frames import STYLES
 @lru_cache
 def encoder():
@@ -24,23 +27,23 @@ def encoder():
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 
-def local_wav(line,file):
+def local_wav(line,file,language="mn"):
     base=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))/'speech'
     exe=base/'espeak-ng.exe'
     if not exe.exists():raise RuntimeError('Дотоод дууны багц олдсонгүй.')
-    data=sp.check_output([str(exe),'--path=.', '-v','mn','-s','145','-g','3','--stdout','--stdin'],
-           cwd=base,input=spoken(line).encode('utf8'),timeout=60,stderr=sp.DEVNULL)
+    data=sp.check_output([str(exe),'--path=.', '-v',language,'-s','145','-g','3','--stdout','--stdin'],
+           cwd=base,input=(spoken(line) if language=='mn' else line).encode('utf8'),timeout=60,stderr=sp.DEVNULL)
     file.write_bytes(data)
 
 def audio(folder,i,line,voice,speed,record):
     raw=folder/f'raw{i}.wav'
-    if voice==0:local_wav(line,raw)
-    elif voice>=4:synthesize(line,voice-4,raw)
-    elif voice in (1,2):
+    if voice in OFFLINE:local_wav(line,raw,OFFLINE[voice])
+    elif 4<=voice<82:synthesize(line,voice-4,raw)
+    elif voice in ONLINE:
         import edge_tts
         raw=raw.with_suffix('.mp3')
-        name=['','mn-MN-YesuiNeural','mn-MN-BataaNeural'][voice]
-        try:asyncio.run(asyncio.wait_for(edge_tts.Communicate(spoken(line),name).save(str(raw)),65))
+        name=ONLINE[voice]
+        try:asyncio.run(asyncio.wait_for(edge_tts.Communicate(spoken(line) if voice in (1,2) else line,name).save(str(raw)),65))
         except Exception as exc:raise RuntimeError('Онлайн дууны үйлчилгээ холбогдсонгүй. Дотоод дууг сонгож дахин оролдоно уу.') from exc
     else:
         raw=Path(record)
@@ -60,6 +63,7 @@ def check_lines(text):
 
 
 from frames import compose, FORMATS
+from footage import source, resolve_media
 FPS=30
 
 def assemble(folder,lines,voice,speed,records,progress,check):
@@ -158,18 +162,19 @@ def encode_video(root,output,size,title,lines,style,lengths,pictures,
         try:
             for i,frames in enumerate(lengths):
                 check()
-                draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i))
-                for f in range(frames):
-                    check()
-                    t=f/frames
-                    im=draw(t,1-(1-min(1,5*t))**3)
-                    if prev is not None and f<transition:
-                        u=(f+1)/transition
-                        im=Image.blend(prev,im,u*u*(3-2*u))
-                    proc.stdin.write(im.tobytes())
-                    done+=1
-                    if f%6==0:progress(done/total)
-                prev=im
+                with source(resolve_media(pictures.get(i)),size) as read_frame:
+                    draw=compose(title,lines,i,(overrides or {}).get(i,style),size,pictures.get(i),read_frame)
+                    for f in range(frames):
+                        check()
+                        t=f/frames
+                        im=draw(t,1-(1-min(1,5*t))**3)
+                        if prev is not None and f<transition:
+                            u=(f+1)/transition
+                            im=Image.blend(prev,im,u*u*(3-2*u))
+                        proc.stdin.write(im.tobytes())
+                        done+=1
+                        if f%6==0:progress(done/total)
+                    prev=im
             proc.stdin.close()
             if proc.wait(180):raise RuntimeError('Видео бичихэд алдаа гарлаа.')
         except BaseException:

@@ -1,0 +1,12 @@
+smooth(35)
+render(frames=90,fps=30,size=(960,540),spp=5)
+a=2*pi*frame/frames
+counter=box(20,20,.1,z0=-.1) | mat("walnut")
+saucer=cyl(1.24,.085,segs=96,z0=0) | bevel(rim,.025,segs=3) | mat("ceramic",color=(.09,.25,.31))
+cup=cyl(.74,1.12,segs=96,z0=.085)-cyl(.662,1.18,segs=96,z0=.16) | bevel(top_rim,.028,segs=3) | mat("ceramic",color=(.06,.43,.45))
+handle=torus(.325,.074,segs=64,at=(.922,0,.68),rot=(90,0,0)) | mat("ceramic",color=(.06,.43,.45))
+coffee=cyl(.661,.035,segs=96,z0=1.092) | mat(color=(.19,.075,.04),roughness=.23)
+cream=torus(.577,.018,segs=80,at=(0,0,1.12)) | mat(color=(.87,.59,.31))
+camera((2*sin(a),-5.5,3.34+.65*cos(a)),(0,0,.61),fov=32)
+light("area",at=(-3,-3,5),look=(0,0,.5),size=3,power=420)
+light("area",at=(3,2,3),look=(0,0,1),size=2,power=220,color=(1,.74,.45))

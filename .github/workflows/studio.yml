@@ -15,6 +15,39 @@ permissions:
   contents: read
   actions: read
 jobs:
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [blender, bob, motion, hyperframes]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        if: matrix.engine == 'bob'
+        with:
+          repository: Bndrwe/bob
+          ref: 712bc8f18643416dd6cfafd778940c0ccc965704
+          path: desktop/motion/bob
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: matrix.engine == 'motion' || matrix.engine == 'hyperframes'
+        with:
+          node-version: 22
+      - name: Render and verify motion preset
+        working-directory: desktop/motion
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg ${{ matrix.engine == 'blender' && 'blender' || '' }}
+          bash build.sh "${{ matrix.engine }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preset-${{ matrix.engine }}
+          path: desktop/motion/assets/*.mp4
+          if-no-files-found: error
   pack:
     runs-on: ubuntu-latest
     outputs:
@@ -33,8 +66,8 @@ jobs:
     if: needs.pack.outputs.run == ''
     uses: ./.github/workflows/voicepack.yml
   build:
-    needs: [pack, export]
-    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
+    needs: [pack, export, motion]
+    if: ${{ !cancelled() && needs.motion.result == 'success' && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -74,7 +107,7 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all sv_ttk --copy-metadata sv-ttk --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
           Copy-Item desktop/Tabler-LICENSE.txt dist/
@@ -85,6 +118,11 @@ jobs:
           path: dist/voice
           run-id: ${{ needs.pack.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: preset-*
+          merge-multiple: true
+          path: dist/presets
       - name: Compile and install RAINY EXPLAIN
         run: |
           $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
@@ -92,7 +130,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-3.1-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-3.2-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
       - name: Open installed editor and render MP4 with Mongolian audio
