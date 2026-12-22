@@ -6,6 +6,8 @@ from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
 from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
+from timeline_panel import TimelinePanel
+from creative_engine import export_canvas_html, local_plan, heuristic_plan
 
 if sys.platform=='win32':
     import ctypes,winsound
@@ -90,6 +92,8 @@ class Studio:
         top.pack(fill='x',padx=20,pady=10)
         label(top,'▶   RAINY   /   EXPLAIN   3.0',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
+        btn(top,'Canvas HTML',self.export_canvas,side='right')
+        btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
         btn(top,'Санаанаас видео',self.quick_video,True,'right')
@@ -105,10 +109,8 @@ class Studio:
         self.status.pack(fill='x')
         self.bar=ttk.Progressbar(bottom)
         self.bar.pack(fill='x',pady=4)
-        self.strip=tk.Canvas(root,height=66,bg=BG,cursor='hand2',highlightthickness=0)
-        self.strip.pack(side='bottom',fill='x',padx=25,pady=(8,0))
-        self.strip.bind('<Configure>',lambda e:self.timeline())
-        self.strip.bind('<MouseWheel>',lambda e:self.strip.xview_scroll(-1 if e.delta>0 else 1,'units'))
+        self.strip=TimelinePanel(root,self.jump)
+        self.strip.pack(side='bottom',fill='x',padx=18,pady=(8,0))
         body=frame(root)
         body.pack(fill='both',expand=True,padx=20)
         body.grid_rowconfigure(0,weight=1)
@@ -228,10 +230,11 @@ class Studio:
 
     def pick_music(self):
         name=fd.askopenfilename(filetypes=[('Хөгжим','*.mp3 *.wav *.m4a *.ogg *.flac')])
-        if name:self.music=name;self.musicbtn.config(text='♫ '+Path(name).stem[:12])
+        if name:
+            self.music=name;self.musicbtn.config(text='♫ '+Path(name).stem[:12]);self.timeline_key=None;self.timeline()
 
     def clear_music(self):
-        self.music='';self.musicbtn.config(text='+ Хөгжим')
+        self.music='';self.musicbtn.config(text='+ Хөгжим');self.timeline_key=None
 
     def toggle(self):
         self.playing=not self.playing
@@ -259,39 +262,63 @@ class Studio:
         self.refresh()
 
     def timeline(self):
-        lines=[l.strip() for l in self.text.get('1.0','end').splitlines() if l.strip()][:60]
-        width=max(1,self.strip.winfo_width())
-        title_text=self.title.get()
-        key=(lines,self.index,width,tuple(self.pictures.items()),tuple(self.records),tuple(self.overrides.items()),self.style.get(),self.format.get(),title_text)
-
+        lines=[line.strip() for line in self.text.get('1.0','end').splitlines() if line.strip()][:60]
+        key=(tuple(lines),self.index,tuple(self.pictures.items()),
+             tuple(self.records.items()),self.music)
         if key==self.timeline_key:return
         self.timeline_key=key
-        self.strip.delete('all')
-        step=max(232,min(340,width//max(1,len(lines))))
-        for i,line in enumerate(lines):
-            x=i*step
-            tag='clip'+str(i)
-            color=ACCENT if i==self.index else MUTED
-            self.strip.create_rectangle(x+1,2,x+step-7,63,fill='#203d48' if i==self.index else PANEL,outline=color if i==self.index else '#2c3649',tags=tag)
-            if abs(i-self.index)<=4:
-                mode=self.overrides.get(i,STYLES[self.style.get()])
-                ident=(title_text,line,len(lines),mode,self.pictures.get(i),self.format.get())
-                try:
-                    if self.thumbs.get(i,(None,))[0]!=ident:
-                        image=compose(title_text,lines,i,mode,FORMATS[self.format.get()],self.pictures.get(i))(.55,1)
-                        image.thumbnail((78,52))
-                        self.thumbs[i]=(ident,ImageTk.PhotoImage(image))
-                    self.strip.create_image(x+46,32,image=self.thumbs[i][1],tags=tag)
-                except (OSError,ValueError,IndexError):pass
-            else:self.strip.create_text(x+46,32,text='▶',fill=MUTED,tags=tag)
-            title=f'{i+1:02d}   '+('Зураг' if i in self.pictures else 'Дүрслэл')+('  •  WAV' if i in self.records else '')
-            self.strip.create_text(x+94,19,text=title,fill=color,font=('Segoe UI',9,'bold'),anchor='w',tags=tag)
-            limit=max(8,(step-104)//10)
-            self.strip.create_text(x+94,43,text=line[:limit]+('…' if len(line)>limit else ''),fill=INK,anchor='w',tags=tag)
-            self.strip.tag_bind(tag,'<Button-1>',lambda e,j=i:self.jump(j))
-        length=max(1,len(lines)*step)
-        self.strip.configure(scrollregion=(0,0,length,66))
-        self.strip.xview_moveto(max(0,(self.index*step-width*.42)/length))
+        self.strip.update(lines,self.pictures,self.records,self.music,self.index)
+
+    def export_canvas(self):
+        try:
+            title,lines,*_=self.values()
+            name=fd.asksaveasfilename(defaultextension='.html',
+                                      filetypes=[('Offline Canvas видео','*.html')])
+            if not name:return
+            export_canvas_html(name,title,lines)
+            self.status.config(text='Canvas HTML хадгаллаа: '+Path(name).name)
+        except Exception as exc:
+            msg.showerror('Canvas дүрслэл',str(exc))
+
+    def ai_scene_plan(self):
+        try:
+            title,lines,*_=self.values()
+        except Exception as exc:
+            msg.showwarning('Текст',str(exc));return
+        dialog=tk.Toplevel(self.root,bg=PANEL)
+        dialog.title('Локал AI дүрслэлийн төлөвлөгөө')
+        dialog.geometry('680x480')
+        content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
+                        wrap='word',font=('Segoe UI',11))
+        content.pack(fill='both',expand=True,padx=14,pady=12)
+        content.insert('1.0','Qwen2.5 Coder локал Ollama (127.0.0.1:11434) ашиглана.\\n'
+                       'AI байхгүй үед дүрслэлийн автомат төлөвлөгөө гаргана.\\n\\n')
+        def run_plan():
+            try:
+                scenes=local_plan(title,lines)
+                source='Локал Qwen2.5 Coder'
+            except Exception:
+                scenes=heuristic_plan(title,lines)
+                source='Дүрмийн хөдөлгүүр (AI холбогдоогүй)'
+            content.after(0,lambda:show(scenes,source))
+        def show(scenes,source):
+            content.delete('1.0','end')
+            content.insert('1.0',source+'\\n\\n'+json.dumps(scenes,ensure_ascii=False,indent=2))
+            self.ai_plan=scenes
+        def save_html():
+            if not hasattr(self,'ai_plan'):
+                msg.showwarning('Дүрслэл','Эхлээд төлөвлөгөө үүсгэнэ үү.',parent=dialog);return
+            name=fd.asksaveasfilename(defaultextension='.html',
+                                      filetypes=[('Canvas видео','*.html')],parent=dialog)
+            if name:
+                export_canvas_html(name,title,lines,self.ai_plan)
+                self.status.config(text='AI Canvas HTML хадгаллаа: '+Path(name).name)
+        actions=tk.Frame(dialog,bg=PANEL);actions.pack(fill='x',padx=14,pady=12)
+        tk.Button(actions,text='Canvas HTML хадгалах',command=save_html,bg=ACCENT,
+                  fg=BG,relief='flat',padx=12,pady=8).pack(side='right')
+        tk.Button(actions,text='Төлөвлөгөө үүсгэх',command=lambda:threading.Thread(
+            target=run_plan,daemon=True).start(),bg='#233853',fg=INK,
+            relief='flat',padx=12,pady=8).pack(side='left')
 
     def schedule(self,event=None):
         if event and event.widget is self.text:
