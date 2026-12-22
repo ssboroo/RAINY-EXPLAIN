@@ -31,19 +31,29 @@ def load():
     opt.log_severity_level=3
     return meta,ort.InferenceSession(str(PACK/'mn.onnx'),opt,providers=['CPUExecutionProvider'])
 
-def synthesize(line,speaker,out):
+# noise scale, duration multiplier, duration noise, target letters per second
+VOICE_PROFILES={
+    "neutral":(.48,1.00,.34,11.5),
+    "clear":(.36,1.05,.23,10.9),
+    "warm":(.43,1.10,.28,10.4),
+    "lively":(.57,.93,.42,12.4)
+}
+
+def synthesize(line,speaker,out,profile="neutral"):
+    noise,duration,rhythm,target=VOICE_PROFILES[profile]
     import numpy as np
     meta,session=load()
     rate=meta['rate']
     with wave.open(str(out),'wb') as w:
         w.setparams((1,2,rate,0,'NONE',''))
+        previous=''
         for i,phrase in enumerate(phrases_for(line)):
             ids=encode(phrase,meta)
             inputs={'input':np.array([ids],np.int64),'input_lengths':np.array([len(ids)],np.int64),
                     'scales':np.array([.48,1,.34],np.float32),'sid':np.array([meta['speakers'][speaker]],np.int64)}
             # Compare two independent duration/prosody samples for the same speaker.
             candidates=[]
-            for scales in ((.48,1,.34),(.54,.96,.48)):
+            for scales in ((noise,duration,rhythm),(noise+.06,duration*.96,rhythm+.10)):
                 inputs['scales']=np.array(scales,np.float32)
                 y=session.run(None,inputs)[0].reshape(-1)
                 if not 1000<len(y)<rate*70 or not np.isfinite(y).all() or abs(y).max()<.002:continue
@@ -54,11 +64,17 @@ def synthesize(line,speaker,out):
                 y=y[max(0,nonzero[0]-4)*block:(nonzero[-1]+8)*block].copy()
                 longest=max(0,np.diff(nonzero).max()-1)*.02
                 pace=sum(c.isalnum() for c in phrase)*rate/len(y)
-                penalty=abs(np.log(max(.01,pace)/11.5))+max(0,longest-.45)*1.45
+                penalty=(abs(np.log(max(.01,pace)/target))+max(0,longest-.45)*1.45
+                         +8*float(np.mean(np.abs(y)>.985)))
                 candidates.append((penalty,y))
             if not candidates:raise ValueError('Өөр хоолой сонгож дахин оролдоно уу.')
             y=min(candidates,key=lambda item:item[0])[1]
-            if i:w.writeframes(bytes(2*int(rate*.18)))
+            y=y-np.mean(y)
+            y*=min(1.,.96/max(.001,float(np.max(np.abs(y)))))
+            if i:
+                pause=.32 if previous.endswith(('.', '!', '?','…')) else .19 if previous.endswith((',',':',';')) else .09
+                w.writeframes(bytes(2*int(rate*pause*duration)))
+            previous=phrase
             ramp=np.linspace(0,1,int(rate*.008))
             y[:len(ramp)]*=ramp
             y[-len(ramp):]*=ramp[::-1]

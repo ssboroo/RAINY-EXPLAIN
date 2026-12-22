@@ -15,6 +15,7 @@
   <button id="open" data-i="open">Нээх</button>
   <button id="save" data-i="save">Хадгалах</button>
   <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80"><span id="dirty"></span></div>
+  <button id="keys">Товчлол <kbd>F1</kbd></button>
   <button id="export" class="primary" data-i="export">Экспорт</button>
 </header>
 <main>
@@ -31,21 +32,40 @@
       <button class="add" id="add" data-i="plus">Үзэгдэл нэмэх</button>
     </div>
     <div class="pane" id="media" hidden>
-      <strong>Сонгосон үзэгдэлд</strong>
-      <button id="photo" data-i="photo">Зураг оруулах</button>
-      <button id="record" data-i="mic">Дууны бичлэг оруулах</button>
-      <button id="detach" data-i="delete">Зураг, бичлэг салгах</button>
-      <p id="files"></p>
+      <div class="row"><strong>Давхарга</strong><small class="end">Бүх MP4</small></div>
+      <div class="row"><button id="asset" class="primary grow" data-i="plus">Зураг, видео</button>
+        <button id="chooseSymbol" data-i="stars">Дүрс</button></div>
+      <small>PNG, SVG, JPG, WebP, BMP · MP4, MOV, MKV, WebM, GIF. Бичлэгийг дуугүй давтана.</small>
+      <div id="layerTools" hidden>
+        <div class="row"><b class="grow" id="layerName"></b><button id="clearLayer" data-i="delete" title="Давхаргыг салгах"></button></div>
+        <div class="row"><div id="anchors" aria-label="Байрлал"></div>
+        <div class="grow sliders">
+          <label><span>Хэмжээ <output id="scaleText"></output></span><input id="scale" type="range" min="10" max="100"></label>
+          <label><span>Тодрол <output id="opacityText"></output></span><input id="opacity" type="range" min="10" max="100"></label>
+        </div></div>
+      </div>
+      <hr><strong>Үндсэн зураг ба яриа</strong>
+      <div class="row"><button class="grow" id="photo" data-i="photo">Үндсэн зураг</button><button id="detach" data-i="delete" title="Үндсэн зургийг салгах"></button></div>
+      <div class="row"><button class="grow" id="record" data-i="mic">Өөрийн яриа</button><button id="unrecord" data-i="delete" title="Ярианы бичлэгийг салгах"></button></div>
+      <small id="files"></small>
       <hr><strong>Бусад төсөл</strong>
       <button id="code2" data-i="open">Code2Video зохиол нээх</button>
       <button id="external" data-i="export">Хөдөлгүүрийн төсөл гаргах</button>
     </div>
     <div class="pane" id="audio" hidden>
-      <strong>Яриа</strong>
-      <label>Хоолой<select id="voice"></select></label>
-      <label>Унших хурд<select id="speed"></select></label>
-      <small id="voiceNote"></small>
-      <button id="prepare" data-i="mic">Яриа үүсгэж хугацаа тааруулах</button>
+      <div class="row"><strong>Уншлага</strong><small id="voiceNote" class="end"></small></div>
+      <label>Төслийн хоолой<select id="voice"></select></label>
+      <div class="row"><label class="grow">Өнгө аяс<select id="profile"><option value="neutral">Энгийн</option><option value="clear">Тод</option><option value="warm">Намуухан</option><option value="lively">Эрчтэй</option></select></label>
+        <label class="grow">Хурд<select id="speed"></select></label></div>
+      <div class="row"><label class="grow">Өндөр<select id="pitch" title="Хагас тон"></select></label>
+        <label class="grow">Завсар<select id="pause"></select></label></div>
+      <section class="sample">
+        <label><span id="speakerLabel"></span><select id="speaker"><option value="-1">Төслийн хоолой</option></select></label>
+        <label>Дуудлага · хадмал өөрчлөхгүй<input id="readAs" maxlength="155" placeholder="Өгүүлбэрийг дуудах хэлбэрээр бичнэ"></label>
+        <button id="listen" class="primary" data-i="play">Хоолой сонсох</button>
+        <div id="sampleInfo" hidden><canvas width="384" height="32" id="wave"></canvas><time id="elapsed"></time></div>
+      </section>
+      <button id="prepare" data-i="wave">Яриа тааруулах · Бүгд</button>
       <hr><strong>Арын хөгжим</strong>
       <div class="row"><button id="music" data-i="audio">Хөгжим нэмэх</button><button id="clearMusic" data-i="delete" title="Хөгжим салгах"></button></div>
       <label>Чанга сул <output id="volText"></output><input type="range" min="0" max="40" id="volume"></label>
@@ -59,7 +79,7 @@
       <hr><strong>Шууд MP4 гаргах</strong>
       <div id="engines"></div>
       <p>Яриа, тоон утгыг хэвээр хадгалж үзэгдэл бүрд өнгө ба хөдөлгөөн сонгоно. Загваргүй үед түлхүүр үгийг ашиглана.</p>
-      <small>Хөдөлгүүр бүрийн дүрслэл өөр. Хувийн зургийг Motion Canvas болон үндсэн MP4-д ашиглана. Яриа, хадмалыг WAV, SRT файлаар давхар хадгална.</small>
+      <small>Хөдөлгүүр бүрийн дүрслэл өөр. Хувийн зургийг Motion Canvas болон үндсэн MP4-д ашиглана. Давхарга бүх MP4-д орно.</small>
     </div>
   </section>
   <section id="monitor">
@@ -118,6 +138,14 @@
   </select></label>
   <p id="exportNote"></p>
   <div class="row"><button data-close>Буцах</button><button class="end primary" id="start">Хадгалах</button></div>
+</dialog>
+<dialog id="symbolsBox">
+  <div class="row"><strong>Дүрс сонгох</strong><button class="end" data-close>Хаах</button></div>
+  <div id="symbols"></div><small>Дүрс нь үзэгдлийн өнгийг дагана. Өнгийг баруун талын тохиргооноос солино.</small>
+</dialog>
+<dialog id="keysBox">
+  <div class="row"><strong>Гарын товчлол</strong><button class="end" data-close>Хаах · Esc</button></div>
+  <div id="bindings"></div><small>Үсгэн товчнууд монгол, англи байрлалд ижил. Текст бичиж байх үед засварлах товчууд тухайн талбарт үйлчилнэ.</small>
 </dialog>
 <dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><button id="cancel">Цуцлах</button></dialog>
 </body></html>

@@ -23,6 +23,26 @@ def number(n,attr=False):
             return number(a,True)+' '+(joined if b or attr else plain)+(' '+number(b,attr) if b else '')
 
 def spoken(text):
+    # Apply spoken forms only to synthesis, never to subtitles or titles.
+    abbreviations={"AI":"эй ай","SVG":"эс ви жи","PNG":"пи эн жи","JPEG":"жэй пэг",
+                   "MP3":"эм пи гурав","MP4":"эм пи дөрөв","WAV":"вэйв","PDF":"пи ди эф",
+                   "QR":"кью ар","USB":"юу эс би","IT":"ай ти","SMS":"эс эм эс",
+                   "HD":"эйч ди","ChatGPT":"чат жи пи ти","OpenAI":"өү пэн эй ай",
+                   "YouTube":"юү түб","Facebook":"фэйсбүүк","RAINY":"рэйни","EXPLAIN":"эксплэйн"}
+    for word,value in abbreviations.items():
+        text=re.sub(r'(?<!\w)'+word+r'(?!\w)',value,text,flags=re.I)
+    def date_words(m):
+        from datetime import date
+        year,month,day=map(int,m.groups())
+        try: date(year,month,day)
+        except ValueError: return m[0]
+        ordinal=['нэгдүгээр','хоёрдугаар','гуравдугаар','дөрөвдүгээр','тавдугаар',
+                 'зургаадугаар','долдугаар','наймдугаар','есдүгээр','аравдугаар',
+                 'арван нэгдүгээр','арван хоёрдугаар'][month-1]
+        return number(year,True)+' оны '+ordinal+' сарын '+number(day)
+    text=re.sub(r'(?<!\d)(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)',date_words,text)
+    text=re.sub(r'(?i)(утас|дугаар|холбоо барих)\s*[:.]?\s*(\d{4})[ -]?(\d{4})(?!\d)',
+                lambda m:m[1]+' '+', '.join(' '.join(DIGITS[int(n)] for n in part) for part in m.groups()[1:]),text)
     def clock(m):
         hour,minute=map(int,m.groups())
         phrase=number(hour,True)+' цаг'
@@ -105,7 +125,7 @@ def phrases_for(line):
         text=text[cut:].strip()
     return parts+[text] if text else parts
 
-def master(raws,dest,speed,encoder='ffmpeg'):
+def master(raws,dest,speed,encoder='ffmpeg',pitch=0,profile='neutral'):
     args=[encoder,'-nostdin','-loglevel','error','-y']
     filters=[]
     for j,raw in enumerate(raws):
@@ -113,7 +133,15 @@ def master(raws,dest,speed,encoder='ffmpeg'):
         gap=',apad=pad_dur=0.19' if j<len(raws)-1 else ''
         filters.append(f'[{j}:a]aresample=48000,aformat=channel_layouts=mono,asetpts=PTS-STARTPTS{gap}[v{j}]')
     join=''.join(f'[v{j}]' for j in range(len(raws)))
-    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=65,lowpass=f=10000,adeclick,atempo={speed/100},acompressor=threshold=0.14:ratio=2:attack=10:release=120,loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,afade=t=in:d=0.012,adelay=210:all=1[out]')
+    # Compensate pitch changes in tempo so the speed control stays independent.
+    ratio=2**(pitch/12)
+    eq={"neutral":"","warm":"equalizer=f=210:t=q:w=1:g=2,",
+        "clear":"equalizer=f=3000:t=q:w=1:g=2.5,",
+        "lively":"equalizer=f=4500:t=q:w=1:g=1.8,"}[profile]
+    tuning=f'asetrate={round(48000*ratio)},aresample=48000,' if pitch else ''
+    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=65,lowpass=f=10000,adeclick,'
+                    f'{eq}{tuning}atempo={speed/100/ratio},acompressor=threshold=0.14:ratio=2:attack=10:release=120,'
+                    'loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,afade=t=in:d=0.012,adelay=210:all=1[out]')
     sp.run([*args,'-filter_complex',';'.join(filters),'-map','[out]','-c:a','pcm_s16le',dest],check=True,timeout=90)
     check_audio(dest)
 

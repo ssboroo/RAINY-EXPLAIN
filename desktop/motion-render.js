@@ -33,9 +33,9 @@ window.motionPlayer = async function (canvas, movie) {
       const disc=new Circle({size:radius*2.22,fill:color,opacity:.1});
       art.add([disc,ring]);
       if(clip.photo){
-        const mask=new Circle({size:radius*2,clip:true});
-        mask.add(new Img({src:clip.photo,width:radius*2,height:radius*2}));
-        art.add(mask);
+        const ratio=clip.aspect||1;
+        art.add(new Img({src:clip.photo,width:radius*1.9*Math.min(1,ratio),
+                         height:radius*1.9/Math.max(1,ratio)}));
       }
       const bars=[];
       if(!clip.photo){

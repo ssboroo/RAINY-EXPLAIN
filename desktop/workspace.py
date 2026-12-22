@@ -1,5 +1,6 @@
 """Local desktop bindings. No listening socket, remote page or model-supplied script."""
 import asyncio
+from collections import OrderedDict
 import http.client
 import json
 import os
@@ -14,13 +15,14 @@ from tkinter import filedialog as fd, messagebox
 import tkinter as tk
 
 import creative_engine as creative
-from engine import VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
+from neural import VOICE_PROFILES
+from engine import audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
 AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
-PICTURES = (".png", ".jpg", ".jpeg", ".webp")
 DEMO = ["Нарны аймгийн зургаа дахь гараг бол Санчир.",
         "Түүний цагираг мөс, чулуулгаас бүрддэг.",
         "Гараг нарыг тойрохдоо бараг 30 жил зарцуулдаг.",
@@ -30,7 +32,7 @@ DEMO = ["Нарны аймгийн зургаа дахь гараг бол Са�
 
 def fresh(title, lines):
     return dict(title=title, size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
-                volume=14, music="", fade=12, captions=True, scenes=creative.heuristic_plan(title, lines))
+                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10, scenes=creative.heuristic_plan(title, lines))
 
 
 def normalize(doc):
@@ -47,17 +49,31 @@ def normalize(doc):
         raise ValueError("Гарчигт 1–80 тэмдэгт бичнэ үү.")
     clean = fresh(title, lines)
     for key, choices in (("speed", range(75,131,5)), ("voice", range(len(VOICES))),
-                         ("volume", range(41)), ("fade", (0,6,12,24))):
+                         ("volume", range(41)), ("fade", (0,6,12,24)),
+                         ("pitch",range(-4,5)), ("pause",(0,6,10,15,24,30))):
         value = doc.get(key, clean[key])
         if type(value) is not int or value not in choices:
             raise ValueError("Төслийн тохиргоо буруу байна.")
         clean[key] = value
+    clean["profile"]=doc.get("profile","neutral")
+    if clean["profile"] not in VOICE_PROFILES:
+        raise ValueError("Уншлагын горим буруу байна.")
     if tuple(doc["size"]) not in FORMATS.values():
         raise ValueError("Видеоны хэмжээ буруу байна.")
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
         scene["icon"] = clean["scenes"][i]["icon"]
+        scene.update(layer_settings(scenes[i]))
+        speaker=scenes[i].get("speaker",-1)
+        if type(speaker) is not int or speaker not in (-1,0,*range(3,len(VOICES))):
+            raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
+        scene["speaker"]=speaker
+        read_as=scenes[i].get("readAs","").strip()
+        if read_as:
+            if len(read_as.splitlines())!=1:raise ValueError("Дуудлагыг нэг мөрөнд оруулна уу.")
+            check_lines(read_as)
+        scene["readAs"]=read_as
         for field in ("picture","record"):
             scene[field] = scenes[i].get(field,"")
     clean["scenes"] = plan
@@ -90,14 +106,24 @@ def read_project(path):
     return normalize(data)
 
 
+def voice_for(doc,scene):
+    speaker=scene.get("speaker",-1)
+    return doc["voice"] if speaker==-1 else speaker
+
+
+def clip_key(doc,scene):
+    speaker=voice_for(doc,scene)
+    value=scene.get("readAs") or scene["subtitle"]
+    if speaker==3:
+        p=Path(scene.get("record",""))
+        if not p.is_file():
+            raise ValueError("Өөрийн бичлэг сонгосон үзэгдэлд дуу оруулна уу.")
+        value=(str(p),p.stat().st_mtime_ns,p.stat().st_size)
+    return speaker,value,doc["speed"],doc.get("pitch",0),doc.get("profile","neutral")
+
+
 def audio_key(doc):
-    def stamp(name):
-        p = Path(name)
-        if not name or not p.is_file():
-            raise ValueError("Үзэгдэл бүрд дууны бичлэг оруулна уу.")
-        return name, p.stat().st_mtime_ns, p.stat().st_size
-    return (doc["voice"],doc["speed"],tuple((s["subtitle"],stamp(s["record"]) if doc["voice"]==3 else None)
-                                           for s in doc["scenes"]))
+    return (doc.get("pause",10),tuple((s["subtitle"],clip_key(doc,s)) for s in doc["scenes"]))
 
 
 def peaks(path):
@@ -120,6 +146,11 @@ class Session:
         self.cached = None
         self.track = None
         self.version = 0
+        self.samples=OrderedDict()
+        self.sample=None
+        self.sample_id=0
+        self.proxies={}
+        self.clips={}
 
     def check(self):
         if self.stop.is_set():
@@ -139,10 +170,54 @@ class Session:
 
     def validate(self, doc):
         doc = normalize(doc)
-        for name in [doc["music"], *(s[k] for s in doc["scenes"] for k in ("picture","record"))]:
+        for name in [doc["music"], *(s[k] for s in doc["scenes"] for k in ("picture","record","asset"))]:
             if name and (str(name).startswith(("//","\\")) or str(Path(name).resolve()) not in self.allowed):
                 raise ValueError("Медиа файлаа дахин сонгоно уу.")
         return doc
+
+    def clip(self,doc,index):
+        scene=doc["scenes"][index]
+        key=clip_key(doc,scene)
+        if key not in self.samples:
+            self.check()
+            folder=Path(tempfile.mkdtemp(dir=self.root))
+            try:
+                part=audio(folder,0,scene.get("readAs") or scene["subtitle"],key[0],
+                           doc["speed"],scene.get("record",""),doc.get("profile","neutral"),doc.get("pitch",0))
+                self.check()
+                self.samples[key]=part
+            except Exception:
+                shutil.rmtree(folder,ignore_errors=True)
+                raise
+            for raw in folder.glob("raw*"):
+                raw.unlink(missing_ok=True)
+            if len(self.samples)>96:
+                _,old=self.samples.popitem(last=False)
+                shutil.rmtree(old.parent,ignore_errors=True)
+        self.samples.move_to_end(key)
+        return self.samples[key]
+
+    def preview_voice(self,doc,index):
+        self.sample=self.clip(doc,index)
+        self.sample_id+=1
+        with wave.open(str(self.sample),"rb") as w:
+            return dict(url=f"voice/{self.sample_id}.wav",seconds=w.getnframes()/48000,
+                        peaks=peaks(self.sample))
+
+    def visual(self,name):
+        p=Path(name)
+        if str(name).startswith(("//",chr(92))) or str(p.resolve()) not in self.allowed or p.suffix.lower() not in LAYERS:
+            raise ValueError("Медиа файлаа сонгоно уу.")
+        if p.suffix.lower() in PICTURES:
+            return creative.picture_data(name)
+        stamp=(name,p.stat().st_size,p.stat().st_mtime_ns)
+        if stamp not in self.proxies:
+            dest=self.root/f"video{len(self.proxies)}.webm"
+            proxy(p,dest,self.check)
+            key=f"clips/{dest.name}"
+            self.proxies[stamp]=key
+            self.clips[key]=dest
+        return self.proxies[stamp]
 
     def prepare(self, doc, preview):
         key = audio_key(doc)
@@ -150,9 +225,14 @@ class Session:
         if not self.cached or self.cached[0] != key:
             folder = Path(tempfile.mkdtemp(dir=self.root))
             try:
+                def supply(index):
+                    part=folder/f"dub{index}.wav"
+                    shutil.copyfile(self.clip(doc,index),part)
+                    return part
                 lengths = assemble(folder,lines,doc["voice"],doc["speed"],
-                                   {i:s["record"] for i,s in enumerate(doc["scenes"])},
-                                   lambda n:self.progress_to(n*(3.8 if preview else 1)),self.check)
+                                   {i:s.get("record","") for i,s in enumerate(doc["scenes"])},
+                                   lambda n:self.progress_to(n*(3.8 if preview else 1)),self.check,
+                                   clip_provider=supply,pause=doc.get("pause",10))
                 self.check()
             except Exception:
                 shutil.rmtree(folder,ignore_errors=True)
@@ -169,10 +249,23 @@ class Session:
         return dict(lengths=lengths, audio=f"mix/{self.version}.wav",
                     peaks=[peaks(folder/f"dub{i}.wav") for i in range(len(lines))])
 
-    def export(self, doc, path, kind):
+    def export(self,doc,path,kind):
+        layers=any(s.get("asset") or s.get("symbol") for s in doc["scenes"])
+        if layers and kind in ("mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
+            with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                base=Path(tmp)/"base.mp4"
+                self.export_base(doc,base,kind,lambda n:self.progress_to(n*.85))
+                self.check()
+                self.progress_to(87)
+                composite(base,path,doc["scenes"],self.cached[2],doc["size"],self.check)
+                self.progress_to(100)
+                return path.name
+        return self.export_base(doc,path,kind,self.progress_to)
+
+    def export_base(self, doc, path, kind, progress):
         scenes = doc["scenes"]
         lines = [s["subtitle"] for s in scenes]
-        photos = {i:s["picture"] for i,s in enumerate(scenes) if s["picture"]}
+        photos = {i:s["picture"] for i,s in enumerate(scenes) if s.get("picture")}
         opts = dict(pictures=photos,size=doc["size"],transition=doc["fade"],captions=doc["captions"])
         if kind == "html":
             lengths = self.cached[2] if self.cached and self.cached[0] == audio_key(doc) else None
@@ -181,13 +274,13 @@ class Session:
             prepared = self.prepare(doc,False)
             if kind in ("manim","hyperframes","givemotion","code2video"):
                 from interchange import external_render
-                external_render(kind,path,doc,prepared,self.check,self.progress_to)
+                external_render(kind,path,doc,prepared,self.check,progress)
             elif kind == "zip":
                 from interchange import export_projects
                 export_projects(path,doc,prepared,self.check)
             else:
                 render(path,doc["title"],lines,"auto",doc["voice"],doc["speed"],{},
-                       self.progress_to,self.stop.is_set,canvas_plan=scenes,prepared=prepared,motion=(kind=="motion-canvas"),
+                       progress,self.stop.is_set,canvas_plan=scenes,prepared=prepared,motion=(kind=="motion-canvas"),
                        music=doc["music"],volume=doc["volume"],**opts)
         return path.name
 
@@ -202,7 +295,8 @@ class Session:
 
     def open(self, kind):
         patterns = {"open":("Төсөл", "*.rainy *.txt *.json"), "code2":("Code2Video", "*.json"),
-                    "photo":("Зураг", "*.jpg *.jpeg *.webp *.png")}
+                    "photo":("Зураг", " ".join("*"+k for k in PICTURES)),
+                    "asset":("Зураг, видео", " ".join("*"+k for k in LAYERS))}
         name = self.dialog(fd.askopenfilename,filetypes=[patterns.get(kind,("Дуу","*.wav *.mp3 *.m4a *.ogg *.flac"))])
         if not name:
             return
@@ -212,8 +306,9 @@ class Session:
             for scene in doc["scenes"]:
                 self.permit(scene.get("picture"),PICTURES)
                 self.permit(scene.get("record"),AUDIO)
+                self.permit(scene.get("asset"),LAYERS)
             return doc
-        self.permit(name,PICTURES if kind=="photo" else AUDIO)
+        self.permit(name,{"photo":PICTURES,"asset":LAYERS}.get(kind,AUDIO))
         return name
 
     def destination(self, kind, doc):
@@ -250,18 +345,16 @@ class Session:
         if action=="new":
             title,text,_=storyboard(args["title"],args["script"])
             return fresh(title,text.splitlines())
-        if action=="image":
-            if str(args).startswith(("//","\\")) or str(Path(args).resolve()) not in self.allowed or Path(args).suffix.lower() not in PICTURES:
-                raise ValueError("Зургийг сонгоно уу.")
-            return await asyncio.to_thread(creative.picture_data,args)
         if self.busy:
             raise ValueError("Боловсруулж байна.")
-        if action in ("open","code2","record","music","photo"):
+        if action in ("open","code2","record","music","photo","asset"):
             return self.open(action)
         self.stop.clear()
         self.progress = 0
         self.busy = True
         try:
+            if action=="image":
+                return await asyncio.to_thread(self.visual,args)
             if action=="pull":
                 return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
             doc = self.validate(args["doc"])
@@ -286,11 +379,20 @@ class Session:
                         part.write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf8")
                         os.replace(part,path)
                     return path.name
-            if ((action=="prepare" or (action=="export" and kind!="html")) and doc["voice"] in (1,2)
-                    and (not self.cached or self.cached[0]!=audio_key(doc))):
-                if not self.dialog(messagebox.askyesno,title="Онлайн дуу",
-                                   message="Ярианы текстийг Microsoft руу илгээх үү?"):
+            if action in ("listen","prepare") or (action=="export" and kind!="html"):
+                if action=="listen":
+                    index=args["index"]
+                    if type(index) is not int or not 0<=index<len(doc["scenes"]):
+                        raise ValueError("Үзэгдэл сонгоно уу.")
+                    requested=[doc["scenes"][index]]
+                else:
+                    requested=doc["scenes"]
+                if (any(voice_for(doc,s) in (1,2) and clip_key(doc,s) not in self.samples for s in requested)
+                        and not self.dialog(messagebox.askyesno,title="Онлайн дуу",
+                            message="Онлайн хоолойгоор уншуулах бичвэрийг Microsoft руу илгээх үү?")):
                     return
+                if action=="listen":
+                    return await asyncio.to_thread(self.preview_voice,doc,index)
             if action=="prepare":
                 return await asyncio.to_thread(self.prepare,doc,True)
             if action=="export":
@@ -311,9 +413,15 @@ async def mount(context, page, session):
             if key=="motion.js" and not path.exists():
                 return await req.fulfill(content_type="application/javascript",body="")
             return await req.fulfill(path=str(path))
-        if key == f"mix/{session.version}.wav" and session.track:
-            with session.track.open("rb") as track:
-                total = session.track.stat().st_size
+        media=session.clips.get(key)
+        mime="video/webm"
+        if key == f"mix/{session.version}.wav":
+            media,mime=session.track,"audio/wav"
+        if key == f"voice/{session.sample_id}.wav":
+            media,mime=session.sample,"audio/wav"
+        if media and media.is_file():
+            with media.open("rb") as track:
+                total = media.stat().st_size
                 rng = re.fullmatch(r"bytes=(\d+)-(\d*)",req.request.headers.get("range",""))
                 lo = int(rng[1]) if rng else 0
                 hi = min(total-1, int(rng[2]) if rng and rng[2] else total-1, lo+2097151 if rng else total-1)
@@ -324,7 +432,7 @@ async def mount(context, page, session):
                 if rng:
                     headers["Content-Range"]=f"bytes {lo}-{hi}/{total}"
                 return await req.fulfill(status=206 if rng else 200,headers=headers,
-                                         content_type="audio/wav",body=track.read(hi-lo+1))
+                                         content_type=mime,body=track.read(hi-lo+1))
         return await req.fulfill(status=404)
 
     async def bridge(source,action,args=None):
@@ -373,6 +481,12 @@ async def run_editor(test=False):
                         assert await page.locator("#engines button:enabled").count()==5
                         assert await page.locator("#type option").count()==9
                         await page.screenshot(path="samples/engines/editor.png")
+                        await page.keyboard.press("Control+Enter")
+                        await page.wait_for_selector("#sampleInfo",timeout=45000)
+                        await page.screenshot(path="samples/engines/voice.png")
+                        await page.keyboard.press("F1")
+                        await page.wait_for_selector("#bindings .row")
+                        await page.keyboard.press("Escape")
                         await page.click('[data-tab="script"]')
                     await page.click("#copy")
                     assert await page.locator(".card").count()==len(DEMO)+1

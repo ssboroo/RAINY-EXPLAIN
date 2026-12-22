@@ -9,6 +9,7 @@ import wave
 import creative_engine as creative
 import local_runtime as rt
 from workspace import Session, fresh, normalize
+from media_assets import LAYERS
 
 KINDS=("motion-canvas","manim","code2video","hyperframes","givemotion")
 
@@ -42,9 +43,20 @@ def verify(output):
                 subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
                                 f"sine={440+i*110}:duration=0.65",str(name)],check=True)
                 s["record"]=str(name)
+        # Check imported SVG and an icon through every rendering path.
+        badge=work/"badge.svg"
+        badge.write_text('<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">'
+                         '<circle cx="50" cy="50" r="45" fill="#ffad52"/>'
+                         '<path d="M39 30L72 50L39 70Z" fill="#1c1937"/></svg>',encoding="utf8")
+        doc["scenes"][0].update(asset=str(badge),anchor=2,scale=14)
+        doc["scenes"][1].update(symbol="gift",anchor=2,scale=14,opacity=85)
+        doc.update(profile="clear",pitch=1,pause=6)
         doc=normalize(doc)
         doc["size"]=[640,360]
-        report={"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
+        sample=session.preview_voice(doc,0)
+        with wave.open(str(session.sample),"rb") as wave_in:
+            preview=wave_in.readframes(wave_in.getnframes())
+        report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
         for kind in KINDS:
             try:
@@ -59,7 +71,7 @@ def verify(output):
                 with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
                     assert audio.getframerate()==48000 and audio.getnframes()%1600==0
                     total=audio.getnframes()//1600
-                    assert any(audio.readframes(audio.getnframes())), "Empty narration"
+                    assert any(preview) and audio.readframes(len(preview)//2)==preview, "Preview mismatch"
                 assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
                 assert abs(float(streams[1]["duration"])-total/30)<.06,streams
                 captions=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")
@@ -70,6 +82,9 @@ def verify(output):
                         "-vf","scale=64:36,format=gray","-f","rawvideo","-"])
                 tiles=[data[i*2304:(i+1)*2304] for i in (total//4,3*total//4)]
                 assert all(max(tile)-min(tile)>30 for tile in tiles) and tiles[0]!=tiles[1]
+                if kind=="motion-canvas":
+                    session.permit(path,LAYERS)
+                    assert session.visual(str(path)).startswith("clips/")
                 report["engines"][kind]=streams
                 print(kind,streams,flush=True)
             except Exception as e:

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image, ImageOps
+from PIL import Image
 from frames import NUM, subjects, plan as layout
 from glyphs import MASKS
 import local_runtime as runtime
@@ -160,11 +160,8 @@ def engine_status():
 
 
 def picture_data(path):
-    with Image.open(path) as src:
-        src.thumbnail((1920, 1920))
-        output = io.BytesIO()
-        ImageOps.exif_transpose(src).convert("RGB").save(output, "JPEG", quality=92)
-    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
+    from media_assets import still
+    return "data:image/png;base64," + base64.b64encode(still(path)).decode()
 
 
 def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=12,
@@ -181,6 +178,9 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
         if pictures and pictures.get(i):
             scene["photo"] = picture_data(pictures[i])
+            from media_assets import still
+            with Image.open(io.BytesIO(still(pictures[i]))) as image:
+                scene["aspect"] = image.width/image.height
     return dict(scenes=scenes, icons=icons, size=size, fade=transition, captions=captions)
 
 

@@ -113,8 +113,7 @@ window.Rainy = (() => {
       if(im) g.drawImage(im,cx-r,cy-r,2*r,2*r);
     };
     if(s.photo && images.get(s.photo)) {
-      const im=images.get(s.photo), k=Math.max(600/im.width,560/im.height)*(1+.07*t);
-      g.beginPath();g.roundRect(-300,-280,600,560,52);g.clip();
+      const im=images.get(s.photo), k=Math.min(600/im.width,560/im.height)*(.94+.06*t);
       g.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);
     } else if(space) {
       g.rotate(-.35+.075*t);
@@ -219,5 +218,5 @@ window.Rainy = (() => {
     measure(m);await preload(m);
     return n=>paint(canvas,m,Math.max(0,Math.min(n,m.frames-1)));
   }
-  return {measure,at,paint,preload,player};
+  return {measure,at,paint,preload,player,mask:url=>images.get(url)};
 })();

@@ -114,3 +114,28 @@ progress{width:100%;accent-color:var(--mint)}
   #engines{gap:4px}
   #engines button{padding:6px 10px}
 }
+#media,#audio,.sample,#layerTools{gap:10px}
+#media hr,#audio hr{margin:2px 0}
+#media small{overflow-wrap:anywhere}
+#layerTools,.sample{background:#22262e;border-radius:9px;padding:12px;display:flex;flex-direction:column}
+#layerName{color:var(--mint);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500}
+#anchors,#symbols,#bindings,.sliders{display:grid;gap:5px}
+#anchors{grid-template-columns:repeat(3,22px);gap:3px;margin-right:8px}
+#anchors button{height:21px;background:#414956;padding:0;border-radius:4px}
+#anchors button.on{background:var(--mint);box-shadow:inset 0 0 0 3px #34b6a5}
+#anchors button:hover{background:#99eadb}
+.sliders{gap:14px}
+.sliders output{float:right;color:var(--mint)}
+#symbols{grid-template-columns:repeat(5,1fr);gap:8px}
+#symbols button{padding:12px}
+#symbols canvas{width:32px;height:32px}
+#sampleInfo{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--mint)}
+#wave{width:0;height:25px;flex:1}
+#voiceNote{font-size:11px}
+#audio select,#audio input:not([type=range]){padding:6px 8px}
+#audio label{min-width:0}
+#keysBox{width:min(680px,95vw)}
+#bindings{grid-template-columns:1fr 1fr;column-gap:26px}
+#bindings .row{padding:5px 0;border-bottom:1px solid var(--line)}
+kbd{display:inline-block;font:600 12px ui-monospace,monospace;color:#93efdc;border:1px solid #43505a;border-radius:4px;padding:3px 6px;background:#22262d}
+@media(max-width:1150px){header{padding:0 4px}.logo{margin-right:2px}.name{max-width:22%}#keys{font-size:0;gap:0}}

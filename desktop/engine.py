@@ -35,10 +35,10 @@ def local_wav(line,file):
            cwd=base,input=spoken(line).encode('utf8'),timeout=60,stderr=sp.DEVNULL)
     file.write_bytes(data)
 
-def audio(folder,i,line,voice,speed,record):
+def audio(folder,i,line,voice,speed,record,profile='neutral',pitch=0):
     raw=folder/f'raw{i}.wav'
     if voice==0:local_wav(line,raw)
-    elif voice>=4:synthesize(line,voice-4,raw)
+    elif voice>=4:synthesize(line,voice-4,raw,profile)
     elif voice in (1,2):
         import edge_tts
         raw=raw.with_suffix('.mp3')
@@ -50,7 +50,7 @@ def audio(folder,i,line,voice,speed,record):
         if not raw.is_file():raise ValueError(f'{i+1}-р хэсгийн бичлэгийг сонгоно уу.')
         raw=raw.resolve()
     dest=folder/f'dub{i}.wav'
-    master([raw],dest,speed,encoder())
+    master([raw],dest,speed,encoder(),pitch,profile)
     return dest
 
 def check_lines(text):
@@ -65,7 +65,7 @@ def check_lines(text):
 from frames import compose, FORMATS
 FPS=30
 
-def assemble(folder,lines,voice,speed,records,progress,check):
+def assemble(folder,lines,voice,speed,records,progress,check,clip_provider=None,pause=10):
     durations=[]
     captions=[]
     elapsed=0
@@ -74,10 +74,10 @@ def assemble(folder,lines,voice,speed,records,progress,check):
         mix.setparams((1,2,48000,0,'NONE',''))
         for i,line in enumerate(lines):
             check()
-            part=audio(folder,i,line,voice,speed,records.get(i,''))
+            part=clip_provider(i) if clip_provider else audio(folder,i,line,voice,speed,records.get(i,''))
             with wave.open(str(part),'rb') as w:
                 count=w.getnframes()
-                frames=(count+1599)//1600+10
+                frames=(count+1599)//1600+pause
                 mix.writeframes(w.readframes(count))
                 mix.writeframes(bytes(2*(1600*frames-count)))
             start=elapsed
