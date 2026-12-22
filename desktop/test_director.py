@@ -8,6 +8,10 @@ assert predict('Кофе','Кофе захиалаарай')==7
 assert not plan('','Өсөлт 25%',0,3,50)['three']
 assert plan('','Сансрын пуужин',0,2,50)['three']
 with zipfile.ZipFile(HOME/'objects.zip') as archive:
+    for name in archive.namelist():
+        stem=Path(name).stem
+        number,label=stem.split('-',1)
+        assert predict('',label)==int(number),label
     assert len(archive.namelist())==32 and not archive.testzip()
 with tempfile.TemporaryDirectory() as folder:
     root=Path(folder)
