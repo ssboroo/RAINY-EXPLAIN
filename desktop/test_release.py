@@ -3,6 +3,8 @@ import tempfile
 from pathlib import Path
 
 def verify_install(app):
+    from test_objects import verify_objects
+    verify_objects()
     import voice_clone as vc
     import creative,vector_art
     from engine import audio,encoder,DEFAULT_VOICE

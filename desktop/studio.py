@@ -104,7 +104,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.4',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   3.5',ACCENT,15).pack(side='left')
         btn(top,'Загвар, хадмал',lambda:open_design(self,FADES),side='right')
         btn(top,'Хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
@@ -187,7 +187,7 @@ class Studio:
         btn(row,'Хадмал',lambda:open_design(self,FADES,1),side='right')
         row=frame(right,PANEL);row.pack(fill='x',padx=14,pady=6)
         btn(row,'+ Дүрс',self.pick_image)
-        btn(row,'SVG',self.vector_dialog)
+        btn(row,'SVG · 3D',self.vector_dialog)
         btn(row,'Хөдөлгөөн',self.gallery)
         btn(row,'+ Бичлэг',self.attach)
         btn(row,'Салгах',self.detach)

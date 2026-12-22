@@ -12,6 +12,7 @@ STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':
         'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action','3D ертөнц':'world'}
 STYLES.update(editorial.LAYOUTS)
 STYLES['Вектор дүрс']='vector'
+STYLES.update({'AI · SVG':'ai_svg','AI · 3D':'ai_3d'})
 WORDS={
  'truck':'хүргэл|хүргэ|тээвэр|ачаа|delivery','shopping-cart':'сагс|худалда|дэлгүүр|захиал|shop',
  'device-mobile':'апп|утас|татаж|гар ут|app','coffee':'кафе|кофе|цай|хоол|ресторан|coffee',
@@ -123,9 +124,17 @@ def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,wor
     sub=subtitles.layer(line,size,caption)
     def finish(draw):
         return lambda t,enter:sub(draw(t,enter),t)
+    art_spec=None
+    if not picture and mode in ('ai_svg','ai_3d'):
+        import object_ai
+        _,art_spec=object_ai.generate(line.strip() or title)
+        if mode=='ai_3d':
+            world=art_spec
+            mode='world'
+        else:mode='vector'
     if (picture and str(picture).lower().endswith('.svg')) or (not picture and mode=='vector'):
         import vector_art
-        data=vector_art.read(picture) if picture else vector_art.illustration(line+' '+title,accent)
+        data=object_ai.svg(art_spec) if art_spec else vector_art.read(picture) if picture else vector_art.illustration(line+' '+title,accent)
         side=round(min(w*.84,h*.62))
         animate=vector_art.animation(data,(side,side),duration)
         put(d,w//2,round(h*.094),title,43,w-2*pad,ink)

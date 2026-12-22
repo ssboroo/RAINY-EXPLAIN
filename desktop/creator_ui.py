@@ -33,51 +33,100 @@ def script_button(parent,box,idea,script,model,pool):
     button.pack(side='left',padx=6)
 
 def vector_dialog(app):
+    import object_ai as ai
+    from world import scene3d
+    from PIL import Image
     win=tk.Toplevel(app.root)
-    win.title('Вектор зураг зохиох')
+    win.title('Дүрс зохиох  ·  SVG / 3D')
     win.transient(app.root)
     win.grab_set()
-    body=ttk.Frame(win,padding=18)
+    body=ttk.Frame(win,padding=16)
     body.pack(fill='both',expand=True)
-    ttk.Label(body,text='Зурах зүйлээ тайлбарлана уу').pack(anchor='w')
-    idea=ttk.Entry(body,width=53)
+    ttk.Label(body,text='Юу дүрслэх вэ?',font=('Segoe UI',14,'bold')).pack(anchor='w')
+    idea=ttk.Entry(body,width=58)
     lines=[x for x in app.text.get('1.0','end').splitlines() if x.strip()]
     idea.insert(0,lines[app.index] if app.index<len(lines) else app.title.get())
-    idea.pack(fill='x',pady=6)
+    idea.pack(fill='x',pady=7)
+    controls=ttk.Frame(body)
+    controls.pack(fill='x')
+    kind=ttk.Combobox(controls,state='readonly',values=['Автомат',*ai.LABELS],width=18)
+    kind.current(0)
+    kind.pack(side='left')
     preview=ttk.Label(body,anchor='center')
-    preview.pack(fill='both',expand=True)
-    bar=ttk.Frame(body)
-    bar.pack(pady=8)
-    model=ttk.Entry(bar,width=16)
-    model.insert(0,'qwen3:4b')
-    model.pack(side='right')
-    def show(data):
-        image=vector_art.animation(data,(320,320),4)(.35)
+    preview.pack(pady=9)
+    status=ttk.Label(body,text='Зүүн талд SVG, баруун талд 3D дүрс харагдана.')
+    status.pack()
+    actions=ttk.Frame(body)
+    actions.pack(pady=8)
+    state={'variant':0}
+    def show(result):
+        name,data,spec,image=result
+        state.update(data=data,spec=spec)
         preview.photo=ImageTk.PhotoImage(image)
         preview.configure(image=preview.photo)
-        preview.data=data
-    def local():
-        text=idea.get()
-        name=model.get().strip()
-        submit(win,app.proxy_pool,button,lambda:vector_art.local_svg(text,name),show)
-    def quick():
-        show(vector_art.illustration(idea.get(),app.theme[2] if app.theme else '#63edcf'))
-    def save():
-        dest=filedialog.asksaveasfilename(parent=win,filetypes=[('SVG','*.svg')],defaultextension='.svg')
-        if not dest:return
-        if Path(dest).suffix.lower()!='.svg':return messagebox.showerror('SVG','SVG өргөтгөл сонгоно уу.',parent=win)
-        try:Path(dest).write_text(preview.data,encoding='utf8')
-        except OSError as exc:return messagebox.showerror('SVG',str(exc),parent=win)
-        app.pictures[app.index]=dest
+        status.configure(text=name+('    ·    SVG     /     3D' if spec else '    ·    SVG'))
+        save_svg.configure(state='normal')
+        for b in (save_model,insert):b.configure(state='normal' if spec else 'disabled')
+    def build():
+        text=idea.get().strip()
+        choice=kind.get()
+        number=state['variant']
+        state['variant']+=1
+        def job():
+            label,spec=ai.generate(text,number,choice)
+            data=ai.svg(spec)
+            image=Image.new('RGB',(500,230),'#182336')
+            art=vector_art.animation(data,(224,224),4)(0)
+            image.paste(art,(10,3),art)
+            frame=scene3d(text,[text],0,(504,460),spec)(.81)
+            image.paste(frame.resize((252,230),Image.Resampling.LANCZOS),(248,0))
+            return label,data,spec,image
+        submit(win,app.proxy_pool,button,job,show)
+    def apply(path=None):
+        i=app.index
+        if path:
+            app.pictures[i]=path
+            app.overrides[i]='vector'
+        else:
+            app.worlds[i]=state['spec']
+            app.pictures.pop(i,None)
+            app.overrides[i]='world'
         app.frame_key=app.timeline_key=None
-        app.thumbs.pop(app.index,None)
+        app.thumbs.pop(i,None)
         win.destroy()
         app.refresh()
-    ttk.Button(bar,text='Сэдвээр үүсгэх',command=quick).pack(side='left')
-    button=ttk.Button(bar,text='Ollama-аар зурах',command=local)
-    button.pack(side='left',padx=6)
-    ttk.Button(body,text='SVG хадгалж үзэгдэлд оруулах',style='Accent.TButton',command=save).pack(fill='x')
-    quick()
+    def save(ext):
+        path=filedialog.asksaveasfilename(parent=win,filetypes=[(ext.upper(),'*.'+ext)],defaultextension='.'+ext)
+        if not path:return
+        try:
+            if Path(path).suffix.lower()!='.'+ext:raise ValueError('Файлын өргөтгөл буруу байна.')
+            if ext=='glb':Path(path).write_bytes(ai.glb(state['spec']))
+            else:
+                Path(path).write_text(state['data'],encoding='utf8')
+                apply(path)
+        except (OSError,ValueError) as exc:messagebox.showerror('Хадгалах',str(exc),parent=win)
+    button=ttk.Button(controls,text='Дотоод AI · Үүсгэх',style='Accent.TButton',command=build)
+    button.pack(side='right')
+    save_svg=ttk.Button(actions,text='SVG хадгалж оруулах',command=lambda:save('svg'),state='disabled')
+    save_model=ttk.Button(actions,text='GLB хадгалах',command=lambda:save('glb'),state='disabled')
+    insert=ttk.Button(actions,text='3D оруулах',command=apply,state='disabled',style='Accent.TButton')
+    for b in (save_svg,save_model,insert):b.pack(side='left',padx=4)
+    bar=ttk.Frame(body)
+    bar.pack(fill='x',pady=5)
+    model=ttk.Entry(bar,width=15)
+    model.insert(0,'qwen3:4b')
+    model.pack(side='right')
+    def single(data):
+        show(('Вектор',data,None,vector_art.animation(data,(230,230),4)(.35)))
+    def local():
+        text,name=idea.get(),model.get().strip()
+        submit(win,app.proxy_pool,other,lambda:vector_art.local_svg(text,name),single)
+    def quick():
+        single(vector_art.illustration(idea.get(),app.theme[2] if app.theme else '#63edcf'))
+    ttk.Button(bar,text='Сэдвийн SVG',command=quick).pack(side='left')
+    other=ttk.Button(bar,text='SVG · Ollama',command=local)
+    other.pack(side='right',padx=6)
+    if idea.get().strip():build()
 
 def voices(app):
     import voice_clone
