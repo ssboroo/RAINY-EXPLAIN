@@ -204,8 +204,8 @@ window.Rainy = (() => {
     const k=String(i+1).padStart(2,'0');
     rect(W*.065,H*.077,40,6,3,a);
     words(k+'   /   '+String(m.scenes.length).padStart(2,'0'), W*.065+58,H*.077,180,22,1,'left','#f3f6ffbd');
-    g.globalAlpha=.32+.68*u;
-    words(title,left,ty+(1-u)*42,limit,wide?106:82,wide?3:2,align,'#fff8ef',800);
+    g.globalAlpha=.85+.15*u;
+    words(title,left,ty+(1-u)*22,limit,wide?106:82,wide?3:2,align,'#fff8ef',800);
     g.globalAlpha=1;
     if(m.captions && s.subtitle){
       const cw=W*.89;

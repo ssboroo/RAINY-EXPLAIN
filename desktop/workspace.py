@@ -1,10 +1,10 @@
 """Local desktop bindings. No listening socket, remote page or model-supplied script."""
 import asyncio
+import http.client
 import json
 import os
 import re
 import shutil
-import sys
 import tempfile
 import threading
 import wave
@@ -15,7 +15,6 @@ import tkinter as tk
 
 import creative_engine as creative
 from engine import VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
-from frames import subjects
 from glyphs import MASKS
 from studio import storyboard
 
@@ -141,7 +140,7 @@ class Session:
     def validate(self, doc):
         doc = normalize(doc)
         for name in [doc["music"], *(s[k] for s in doc["scenes"] for k in ("picture","record"))]:
-            if name and str(Path(name).resolve()) not in self.allowed:
+            if name and (str(name).startswith(("//","\\")) or str(Path(name).resolve()) not in self.allowed):
                 raise ValueError("Медиа файлаа дахин сонгоно уу.")
         return doc
 
@@ -252,7 +251,7 @@ class Session:
             title,text,_=storyboard(args["title"],args["script"])
             return fresh(title,text.splitlines())
         if action=="image":
-            if str(Path(args).resolve()) not in self.allowed or Path(args).suffix.lower() not in PICTURES:
+            if str(args).startswith(("//","\\")) or str(Path(args).resolve()) not in self.allowed or Path(args).suffix.lower() not in PICTURES:
                 raise ValueError("Зургийг сонгоно уу.")
             return await asyncio.to_thread(creative.picture_data,args)
         if self.busy:
@@ -263,6 +262,8 @@ class Session:
         self.progress = 0
         self.busy = True
         try:
+            if action=="pull":
+                return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
             doc = self.validate(args["doc"])
             if action=="plan":
                 lines=[s["subtitle"] for s in doc["scenes"]]
@@ -271,7 +272,7 @@ class Session:
                     return dict(scenes=plan,model=True)
                 except InterruptedError:
                     raise
-                except (OSError,ValueError,TypeError,KeyError,creative.http.client.HTTPException):
+                except (OSError,ValueError,TypeError,KeyError,http.client.HTTPException):
                     self.check()
                     return dict(scenes=creative.heuristic_plan(doc["title"],lines),model=False)
             kind = args.get("kind")

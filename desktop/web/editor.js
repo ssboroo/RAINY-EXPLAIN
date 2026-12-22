@@ -98,7 +98,7 @@ function seek(frame,follow=false){
   }
 }
 function select(i){
-  pause();const s=movie.scenes[i];if(s)seek(s.start+Math.round(s.frames*.38),true);
+  pause();const s=movie.scenes[i];if(s)seek(s.start+(i?Math.min(movie.fade,s.frames-1):0),true);
 }
 function drop(el,i) {
   el.draggable=true;
@@ -210,7 +210,10 @@ async function prepare(){
 }
 async function play(){
   if(playing)return pause();
-  if(sound&&!prepared&&!(await prepare()))return;
+  if(sound&&!prepared){
+    try{if(!(await prepare()))return}
+    catch(error){info(error.message+' Дуугүй үзэх бол чанга яригчийг унтраана уу.');return}
+  }
   if(pos>=movie.frames-1)seek(0);
   if(sound){audio.currentTime=pos/30;await audio.play()}
   playing=true;icon($('play'),'pause');clock=performance.now()-pos/.03;
@@ -257,7 +260,18 @@ function editText(id,target,field){
       const s=movie.scenes[idx];seek(s.start+Math.floor(s.frames*.38));
     },120);
   };
-  input.onblur=()=>{clearTimeout(timer);if(input.tracked)refresh()};
+  input.onblur=async()=>{
+    if(!input.tracked)return;
+    clearTimeout(timer);
+    const ref=doc;
+    updateMovie();dirty();
+    if(id!=='heading'){
+      const hints=await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)});
+      if(ref!==doc)return;
+      doc.scenes.forEach((s,i)=>{if(hints[i])s.icon=hints[i].icon});
+    }
+    if(ref===doc)requestAnimationFrame(()=>{if(ref===doc&&!playing)refresh()});
+  };
 }
 function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
@@ -316,6 +330,12 @@ function bind(){
   });
   on('clearMusic',()=>{mark();doc.music='';refresh()});
   on('detach',()=>{mark();selected().picture='';selected().record='';refresh()});
+  on('pull',async()=>{
+    pause();
+    if(await work('Qwen татаж байна…','pull')){
+      $('model').textContent='Ollama · Дотоод загвар бэлэн';$('pull').hidden=true;
+    }
+  });
   on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
   on('save',async()=>{pause();const name=await api('export',{doc,kind:'rainy'});if(name){saved=snap();dirty();info('Хадгаллаа · '+name)}});
   for(const id of ['external','export'])on(id,()=>{
@@ -353,7 +373,8 @@ async function main(){
   for(const [key,name] of Object.entries({manim:'Manim',hyperframes:'HyperFrames',givemotion:'GiveMotion'})){
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
   }
-  $('model').textContent=status.local_qwen?'Ollama · Дотоод загвар бэлэн':'Ollama-д загвар олдсонгүй. Суулгах команд — ollama pull qwen2.5-coder:0.5b';
+  $('pull').hidden=!status.ollama||status.local_qwen;
+  $('model').textContent=status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Ollama-г суулгаж ажиллуулаад засварлагчийг дахин нээнэ үү.';
   for(const [k,v] of Object.entries({'motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video'})){
     const r=row('div','',v);
     r.append(row('b','',k==='code2video'?'Зохиол':k==='motion-canvas'&&status[k]?'Идэвхтэй':status[k]?'Суулгасан':'Төсөл гаргах'));

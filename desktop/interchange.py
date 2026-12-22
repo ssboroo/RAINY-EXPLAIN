@@ -108,8 +108,8 @@ def projects(doc, lengths):
                 "import motionCanvas from '@motion-canvas/vite-plugin';\n"
                 "export default defineConfig({plugins:[motionCanvas()]});\n",
             "MotionCanvas/package.json":json.dumps({"private":True,"scripts":{"start":"vite"},
-                "dependencies":{**{"@motion-canvas/"+k:"3.17.2" for k in ["core","2d","vite-plugin"]},
-                                "vite":"^5.4.21"}},indent=2),
+                "dependencies":{**{"@motion-canvas/"+k:"3.17.2" for k in ["core","2d","ui","vite-plugin"]},
+                                "vite":"^5.4.21","typescript":"^5.2.2"}},indent=2),
             "README.txt":"""Хавтас бүрд засварлах эх төсөл бий. Үндсэн дүрслэлийг Canvas MP4 сонголтоор гаргана.
 Эдгээр загвар ярианы хугацаа, бичвэр, өнгийг ашиглана. Зураг, хөгжим, Canvas эффект тусдаа үлдэнэ.
 HyperFrames хавтас дотор hyperframes render

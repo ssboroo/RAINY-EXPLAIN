@@ -59,6 +59,10 @@ def heuristic_plan(idea, lines):
         title = idea if i == 0 else " ".join(line.split()[:4]).strip(".,!?")
         if effect == "chart" and NUM.search(line):
             title = NUM.search(line).group()
+        if i and effect == "phone":
+            title = " ".join(line.split()[:2]).strip(".,!?")
+        if i and effect == "route" and "хүргэ" in line.casefold():
+            title = "Хүргэлт"
         scenes.append(dict(title=title[:80], subtitle=line, effect=effect, icon=(subjects(line) or subjects(idea) or ["bulb"])[0], accent=COLORS[i % len(COLORS)]))
     return scenes
 
@@ -125,10 +129,11 @@ def browser_path():
 
 def engine_status():
     try:
-        available = any(m.get("name") == MODEL for m in ollama("/api/tags", timeout=1)["models"])
+        models = ollama("/api/tags", timeout=1)["models"]
+        available = any(m.get("name") == MODEL for m in models)
     except (OSError, ValueError, KeyError, http.client.HTTPException):
-        available = False
-    return {"canvas": True, "browser": bool(browser_path()), "manim": bool(shutil.which("manim")),
+        models,available = None,False
+    return {"canvas": True, "ollama": models is not None, "browser": bool(browser_path()), "manim": bool(shutil.which("manim")),
             "motion-canvas": (WEB / "motion.js").is_file(),
             "hyperframes": bool(shutil.which("hyperframes")), "givemotion": bool(shutil.which("givemotion")),
             "code2video": True, "local_qwen": available}
@@ -192,3 +197,29 @@ def canvas_frames(movie):
             yield frame
         finally:
             browser.close()
+
+
+def pull_model(progress,check):
+    """Explicit download action, separate from offline planning. No project data is sent."""
+    conn = http.client.HTTPConnection("127.0.0.1",11434,timeout=35)
+    try:
+        check()
+        conn.request("POST","/api/pull",json.dumps({"model":MODEL,"stream":True}),
+                     {"Content-Type":"application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Ollama загварыг татаж чадсангүй.")
+        while True:
+            check()
+            line = response.readline(65536)
+            if not line:
+                raise ValueError("Загварын таталт тасарлаа.")
+            event = json.loads(line)
+            if event.get("error"):
+                raise ValueError("Ollama · " + str(event["error"])[:200])
+            if event.get("status") == "success":
+                return True
+            if event.get("total",0) > 1_000_000:
+                progress(min(99,event.get("completed",0)*100/event["total"]))
+    finally:
+        conn.close()
