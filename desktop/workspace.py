@@ -367,6 +367,13 @@ async def run_editor(test=False):
                 await mount(context,page,session)
                 if test:
                     await page.screenshot(path="studio-screen.png")
+                    if creative.runtime.FROZEN:
+                        await page.click('[data-tab="ai"]')
+                        await page.wait_for_selector("#engines button:enabled")
+                        assert await page.locator("#engines button:enabled").count()==5
+                        assert await page.locator("#type option").count()==9
+                        await page.screenshot(path="samples/engines/editor.png")
+                        await page.click('[data-tab="script"]')
                     await page.click("#copy")
                     assert await page.locator(".card").count()==len(DEMO)+1
                     await page.click("#undo")

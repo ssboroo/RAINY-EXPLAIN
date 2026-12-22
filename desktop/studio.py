@@ -90,7 +90,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   3.0',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   3.1  ·  Classic',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Canvas HTML',self.export_canvas,side='right')
         btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')
@@ -291,8 +291,8 @@ class Studio:
         content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
                         wrap='word',font=('Segoe UI',11))
         content.pack(fill='both',expand=True,padx=14,pady=12)
-        content.insert('1.0','Qwen2.5 Coder локал Ollama (127.0.0.1:11434) ашиглана.\\n'
-                       'AI байхгүй үед дүрслэлийн автомат төлөвлөгөө гаргана.\\n\\n')
+        content.insert('1.0','Qwen2.5 Coder өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
+                       'Загвар ажиллахгүй бол түлхүүр үгээр дүрслэл сонгоно.\n\n')
         def run_plan():
             try:
                 scenes=local_plan(title,lines)
@@ -303,7 +303,7 @@ class Studio:
             content.after(0,lambda:show(scenes,source))
         def show(scenes,source):
             content.delete('1.0','end')
-            content.insert('1.0',source+'\\n\\n'+json.dumps(scenes,ensure_ascii=False,indent=2))
+            content.insert('1.0',source+'\n\n'+json.dumps(scenes,ensure_ascii=False,indent=2))
             self.ai_plan=scenes
         def save_html():
             if not hasattr(self,'ai_plan'):

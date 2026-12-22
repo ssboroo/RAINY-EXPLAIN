@@ -17,6 +17,25 @@ LINES = ["Шинэхэн кофе.", "Үнэ 20% буурлаа."]
 
 
 class Planning(unittest.TestCase):
+    def test_missing_installed_model_does_not_contact_ollama(self):
+        with patch("creative_engine.runtime.FROZEN",True), \
+             patch("creative_engine.runtime.installed_model",return_value=False), \
+             patch("creative_engine.http.client.HTTPConnection") as connection:
+            with self.assertRaises(ValueError):
+                local_plan("Кофе",LINES)
+            with self.assertRaises(ValueError):
+                pull_model(lambda n:None,lambda:None)
+            connection.assert_not_called()
+
+    def test_hide_captions_keeps_storyboard_and_titles(self):
+        doc=fresh("Кофе",LINES)
+        doc["captions"]=False
+        source=projects(doc,[40,60])
+        for name in ("HyperFrames/index.html","GiveMotion/index.html"):
+            self.assertNotIn("<p>",source[name])
+            self.assertIn("20%",source[name])
+        self.assertIn(LINES[1],source["Code2Video/storyboard.json"])
+
     def test_loopback_only(self):
         for url in ["http://127.0.0.1:1@example.org/api/generate", "http://localhost:11434/other",
                     "http://192.168.0.2/api/generate"]:
