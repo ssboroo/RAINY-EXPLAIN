@@ -63,3 +63,4 @@ def synthesize(line,speaker,out):
             y[:len(ramp)]*=ramp
             y[-len(ramp):]*=ramp[::-1]
             w.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes())
+

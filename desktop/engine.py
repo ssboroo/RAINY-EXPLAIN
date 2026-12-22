@@ -1,11 +1,13 @@
-"""Windows desktop renderer. One line per scene. No classroom server."""
+"""Windows desktop renderer. One line per scene."""
 import asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
 from neural import PACK, synthesize
 from narration import spoken, master
-from movie import stamp
+def stamp(t):
+    ms=round(t*1000)
+    return f'{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}'
 
 if sys.platform=='win32':
     os.environ.setdefault('FONT',str(Path(os.environ['WINDIR'])/'Fonts'/'arialbd.ttf'))
@@ -15,8 +17,7 @@ if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
     VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
 DEFAULT_VOICE=70 if len(VOICES)>70 else 0
 if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
-STYLES={'Автомат':'auto','Нарны аймаг':'solar','Дэлхий ба Сар':'earth','Атомын бүтэц':'atoms','Ургамал':'plant','Үгийн зураглал':'map','Эргэлдэх шоо':'cube','Гол санаа':'focus'}
-
+from frames import STYLES
 @lru_cache
 def encoder():
     if os.getenv('STUDIO_TEST_FFMPEG') and not getattr(sys,'frozen',False):return shutil.which('ffmpeg')
@@ -151,3 +152,4 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
         check()
         install(files+[(root/'final.mp4',target)],root)
         progress(100)
+

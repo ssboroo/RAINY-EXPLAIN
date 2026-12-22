@@ -153,3 +153,4 @@ def synthesize(folder,lines,speaker=None,speed=100):
         offset+=len(group)
         files.append(mastered)
     return files
+

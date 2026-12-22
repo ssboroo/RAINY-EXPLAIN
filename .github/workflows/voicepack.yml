@@ -33,3 +33,4 @@ jobs:
           name: RAINY-MN-ONNX
           path: voice/
           retention-days: 14
+

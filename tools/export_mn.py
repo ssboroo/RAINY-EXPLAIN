@@ -33,3 +33,4 @@ for text in (sample,'Бороо орно.'):
     audio=session.run(None,{x.name:feed[x.name] for x in session.get_inputs()})[0].reshape(-1)
     print('AUDIO',len(audio),float(abs(audio).max()))
     assert len(audio)>5000 and np.isfinite(audio).all() and abs(audio).max()>.01
+

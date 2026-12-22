@@ -13,7 +13,7 @@ def prepare(source,dest):
     for obj in (cfg,cfg['model_args']):
         obj['speakers_file']=str(dest/'speakers.pth')
         obj['d_vector_file']=None
-        # Reduce random duration drift when a lesson is regenerated.
+        # Reduce random duration drift when a video is regenerated.
         for name,limit in [('inference_noise_scale_dp',0.45),('inference_noise_scale',0.55)]:
             if isinstance(obj.get(name),(int,float)):
                 obj[name]=min(obj[name],limit)
@@ -23,3 +23,4 @@ def prepare(source,dest):
 if __name__=='__main__':
     import sys
     prepare(*sys.argv[1:])
+

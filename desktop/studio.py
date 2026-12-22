@@ -1,10 +1,10 @@
-"""RAINY Video Studio for Windows x64."""
+"""RAINY EXPLAIN for Windows x64."""
 import json, os, sys, subprocess, tempfile, threading, queue, traceback
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
-from demo import WATER
+SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
 from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
 
 if sys.platform=='win32':
@@ -19,8 +19,8 @@ if sys.platform=='win32':
 INK='#e7f1ff'
 MUTED='#a5b8d4'
 BG='#0b0f18'
-PANEL='#171e2e'
-ACCENT='#62efd1'
+PANEL='#161d2a'
+ACCENT='#70f3d1'
 FADES={'Шууд':0,'0.2 сек':6,'0.4 сек':12,'0.8 сек':24}
 
 def storyboard(idea,script):
@@ -43,28 +43,13 @@ def storyboard(idea,script):
     if not lines or len(lines)>60:
         raise ValueError('Ярих текстээ оруулна уу. Нэг видеонд 60 хүртэл үзэгдэл багтана.')
     check_lines('\n'.join(lines))
-    patterns=[
-        ('atoms',r'\b(?:атом|электрон|протон|нейтрон)'),
-        ('earth',r'дэлхий ба сар|сарны тойрог|сар дэлхий|дэлхийг тойр'),
-        ('solar',r'нарны аймаг|\bгариг|сансар|ангараг|бархасбадь'),
-        ('plant',r'ургамал|фотосинтез|соёол|навч|цэцэг'),
-        ('cube',r'геометр|\bкуб|\bшоо|гурван хэмжээст')]
-    def match(value):
-        return next((mode for mode,rx in patterns if re.search(rx,value.casefold())),None)
-    modes={}
-    if 'усны эргэлт' not in title.casefold() and title.casefold()!='үрийн соёололт':
-        default=match(title)
-        for i,line in enumerate(lines):
-            if '%' in line or '=' in line:continue
-            mode=match(line) or default
-            if mode:modes[i]=mode
-    return title,'\n'.join(lines),modes
-
+    # Resolve the layout in compose(), so later edits also update the artwork.
+    return title,'\n'.join(lines),{}
 
 class Studio:
     def __init__(self,root):
         self.root=root
-        root.title('RAINY Video Studio  •  Монгол дуу оруулалт')
+        root.title('RAINY EXPLAIN  •  Видео студи')
         root.configure(bg=BG)
         root.geometry(f'{min(1260,root.winfo_screenwidth()-32)}x{min(840,root.winfo_screenheight()-82)}')
         theme=ttk.Style()
@@ -103,7 +88,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY    /    STUDIO   2.1',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   3.0',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Нээх',self.load,side='right')
         btn(top,'Шинэ',self.new,side='right')
@@ -133,13 +118,13 @@ class Studio:
         for i,p in enumerate([left,right]):p.grid(row=0,column=i,sticky='nsew',padx=5,ipadx=5)
         def heading(p,text):
             label(p,text,INK,11).pack(fill='x',padx=16,pady=(7,4))
-        heading(left,'01    ТӨСӨЛ')
+        heading(left,'01    САНАА БА ГАРЧИГ')
         self.title=tk.Entry(left,bg=BG,fg=INK,insertbackground=INK,relief='flat',font=('Segoe UI',13))
         self.title.pack(fill='x',padx=16,ipady=8)
-        self.title.insert(0,'Усны эргэлт')
+        self.title.insert(0,'Өглөөний кофе')
         heading(left,'02    ЗОХИОЛ    /    Нэг мөр = нэг хэсэг')
         self.text=tk.Text(left,height=4,width=25,wrap='word',undo=True,spacing3=8,bg=BG,fg=INK,insertbackground=ACCENT,padx=12,pady=12,relief='flat',font=('Segoe UI',12))
-        self.text.insert('1.0','\n'.join(WATER))
+        self.text.insert('1.0','\n'.join(SAMPLE))
         self.text.pack(fill='both',expand=True,padx=16)
         heading(left,'03    МОНГОЛ ДУУ')
         row=frame(left,PANEL);row.pack(fill='x',padx=16)
@@ -394,7 +379,12 @@ class Studio:
         script.grid(row=3,column=0,sticky='nsew',padx=20)
         voice=self.voice.current()
         if voice==3:voice=DEFAULT_VOICE
-        hint(4,f'{VOICES[voice]}    /    {self.format.get()}    /    60 хүртэл үзэгдэл')
+        opts=tk.Frame(box,bg=PANEL)
+        opts.grid(row=4,column=0,sticky='ew',padx=20,pady=12)
+        ratio=ttk.Combobox(opts,values=list(FORMATS),state='readonly',width=20)
+        ratio.set(self.format.get());ratio.pack(side='right')
+        voices=ttk.Combobox(opts,values=[v for j,v in enumerate(VOICES) if j!=3],state='readonly',width=26)
+        voices.set(VOICES[voice]);voices.pack(side='left')
         bar=tk.Frame(box,bg=PANEL)
         bar.grid(row=5,column=0,sticky='ew',padx=20,pady=16)
         def create(export):
@@ -403,9 +393,11 @@ class Studio:
                 msg.showwarning('Текст',str(exc),parent=box)
                 return
             if not self.leave():return
+            speaker=VOICES.index(voices.get())
+            aspect=ratio.get()
             box.destroy()
-            self.replace(title,text,voice=voice,speed=int(self.speed.get()[:-1]),
-                         aspect=self.format.get(),overrides=modes,transition=FADES[self.fade.get()])
+            self.replace(title,text,voice=speaker,speed=int(self.speed.get()[:-1]),
+                         aspect=aspect,overrides=modes,transition=FADES[self.fade.get()])
             self.saved=None
             if export:self.run(False)
         for caption,export in [('Шууд MP4 гаргах',True),('Эхлээд засах',False)]:
@@ -440,9 +432,10 @@ class Studio:
         if not name or not self.leave():return
         try:
             raw=Path(name).read_text(encoding='utf-8-sig')
-            if name.lower().endswith('.txt'):self.replace(Path(name).stem,raw);return
+            if name.lower().endswith('.txt'):self.replace(*storyboard(Path(name).stem[:80],raw)[:2]);return
             data=json.loads(raw)
-            if data['style'] not in STYLES or data['voice'] not in range(len(VOICES)) or data['speed'] not in range(75,131,5):raise ValueError()
+            if data['style'] not in STYLES:data['style']='Автомат'
+            if data['voice'] not in range(len(VOICES)) or data['speed'] not in range(75,131,5):raise ValueError()
             data['records']={int(i):v for i,v in data['records'].items() if Path(v).drive and not str(v).startswith(('\\\\','//'))}
             def local(v):return isinstance(v,str) and len(v)>3 and v[1:3] in (':/',':'+chr(92)) and v[0].isalpha()
             data['pictures']={int(i):v for i,v in data.get('pictures',{}).items() if local(v)}
@@ -524,15 +517,14 @@ class Studio:
 if __name__=='__main__':
     if '--self-test' in sys.argv:
         try:
-            assert storyboard('Шинжлэх ухаан','Атом. Навч ургана! 3.5% өсөв.') == (
-                'Шинжлэх ухаан','Атом.\nНавч ургана!\n3.5% өсөв.',{0:'atoms',1:'plant'})
+            assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
             assert DEFAULT_VOICE==70 and len(VOICES)==82
-            app.local.set('Дэлхий ба Сар');app.set_style()
+            app.local.set('Бүтээгдэхүүн');app.set_style()
             app.edit_scene('copy');app.edit_scene(1)
-            assert app.overrides=={0:'earth',2:'earth'}
-            app.replace('Усны эргэлт',chr(10).join(WATER))
+            assert app.overrides=={0:'product',2:'product'}
+            app.replace('Өглөөний кофе',chr(10).join(SAMPLE))
             app.jump(1)
             app.format.current(1);app.refresh()
             assert app.img.height()>app.img.width()
@@ -544,7 +536,7 @@ if __name__=='__main__':
                 if im.getextrema()[0][1]>100:im.save('studio-screen.png')
             except Exception:pass
             root.destroy()
-            render('sample.mp4','Усны эргэлт',WATER,'auto',DEFAULT_VOICE,100,{})
+            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{})
             render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
             assert Path('voice-test.wav').stat().st_size>5000
             from neural import synthesize

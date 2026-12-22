@@ -1,4 +1,4 @@
-name: Rainy Video Studio
+name: RAINY EXPLAIN
 on:
   push:
     paths:
@@ -6,11 +6,10 @@ on:
       - 'tools/export_mn.py'
       - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
-      - 'scenes.py'
-      - 'shapes.py'
+      - 'voice_pack.py'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml','scenes.py']
+    paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +36,7 @@ jobs:
     needs: [pack, export]
     if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
     runs-on: windows-latest
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -67,7 +66,9 @@ jobs:
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
-          python -c "import engine;engine.render('sample.mp4','Усны эргэлт',['Ус ууршина.','Бороо орно.'],'auto',0,100,{})"
+          python desktop/test_explain.py
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
           if ($LASTEXITCODE) { exit 1 }
           Get-Item sample.*
       - name: Package Windows x64
@@ -76,6 +77,7 @@ jobs:
           pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --collect-all imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item desktop/README.txt dist/
+          Copy-Item desktop/Tabler-LICENSE.txt dist/
           Copy-Item speech-src/COPYING dist/GPL-3.txt
       - uses: actions/download-artifact@v4
         with:
@@ -83,14 +85,14 @@ jobs:
           path: dist/voice
           run-id: ${{ needs.pack.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
-      - name: Compile and install Rainy Video Studio
+      - name: Compile and install RAINY EXPLAIN
         run: |
           $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           if (!$iscc) {$iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"}
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Video-Studio-2.1-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-3.0-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           Get-FileHash release/*.exe
       - name: Open installed editor and render MP4 with Mongolian audio
@@ -115,3 +117,4 @@ jobs:
           name: Rainy-Studio-Preview
           path: samples/
           retention-days: 14
+
