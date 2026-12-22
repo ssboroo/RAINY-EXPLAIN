@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Aurora</title>
+<style>
+body {margin:0;background:#070c21}
+main {width:1280px;height:720px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#193456,#080b1e)}
+i {position:absolute;width:1600px;height:640px;border:2px solid;border-radius:50%;left:-160px;top:310px;transform-origin:50% 14%}
+</style><script src="./gsap.min.js"></script></head>
+<body><main data-composition-id="aurora" data-width="1280" data-height="720" data-start="0" data-duration="4"></main>
+<script>
+const tl=gsap.timeline({paused:true});
+for(let j=0;j<52;j++){
+ const band=document.createElement('i');
+ document.querySelector('main').append(band);
+ band.style.color='hsla('+(171+j*1.85)+',90%,70%,0.55)';
+ const angle=25*Math.sin(j/15);
+ tl.fromTo(band,{rotation:angle,y:j*3-100},{rotation:angle+18*Math.cos(j/13),y:j*3-15,duration:2,ease:'sine.inOut',yoyo:true,repeat:1},0);
+}
+window.__timelines=window.__timelines||{};
+window.__timelines.aurora=tl;
+</script></body></html>

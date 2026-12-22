@@ -3,10 +3,16 @@ import re,io,base64,os,math
 from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
 from glyphs import MASKS
+import captions as subtitles
+import editorial
+from footage import is_video,poster,resolve_media
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
-        'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action'}
+        'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action','3D ертөнц':'world'}
+STYLES.update(editorial.LAYOUTS)
+STYLES['Вектор дүрс']='vector'
+STYLES.update({'AI · SVG':'ai_svg','AI · 3D':'ai_3d'})
 WORDS={
  'truck':'хүргэл|хүргэ|тээвэр|ачаа|delivery','shopping-cart':'сагс|худалда|дэлгүүр|захиал|shop',
  'device-mobile':'апп|утас|татаж|гар ут|app','coffee':'кафе|кофе|цай|хоол|ресторан|coffee',
@@ -20,6 +26,15 @@ WORDS={
  'cpu':'технолог|оюун|программ|систем|компьютер','palette':'дизайн|өнгө|бүтээл|урлаг',
  'briefcase':'ажил|бизнес|компани|үйлчилгээ','music':'дуу|хөгжим|тоглолт',
  'rocket':'нээлт|эхэл|өсөлт|шинэ','bulb':'санаа|шийдэл|боломж'}
+for key,terms in {
+    'coffee':'coffee|café|kaffee|caffè|kahve','car':'vehicle|автомобиль|voiture',
+    'truck':'shipping|доставка|lieferung|livraison|entrega','shield-check':'safety|security|защита',
+    'cpu':'computer|technology|технология|ordinateur','world':'world|global|monde|welt',
+    'coin':'money|payment|finance|цена|оплата','heart-handshake':'health|care|здоровье',
+    'users':'team|people|équipe|команда','music':'music|musik|музыка',
+    'device-mobile':'smartphone|phone|mobile|телефон','rocket':'launch|growth|рост',
+}.items():
+    WORDS[key]+=r'|\b(?:'+terms+r')\b'
 NUM=re.compile(r'(?<!\w)\d+(?:[.,]\d+)*(?:\s?(?:%|₮|мянга|сая|тэрбум|минут|цаг|хоног|жил|дахин))?')
 def subjects(text):
     hits=[(m.start(),k) for k,rx in WORDS.items() if (m:=re.search(rx,text.casefold()))]
@@ -27,12 +42,14 @@ def subjects(text):
 
 def plan(title,line,i,n):
     s=line.casefold()
-    if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо',s):return 'action'
+    if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо|order now|sign up|join us|закажите|inscrivez-vous|jetzt bestellen',s):return 'action'
+    specific=editorial.match(s)
+    if specific and (specific!='offer' or '%' not in s):return specific
     if NUM.search(s):return 'metric'
-    if re.search('эхлээд|дараа нь|алхам|дараал|→',s):return 'flow'
-    if re.search('байршил|хаяг|хүргэ|аял|зам',s):return 'route'
-    if re.search('апп|утас|дэлгэц|цахим',s):return 'phone'
-    if i==0:return 'intro'
+    if re.search('эхлээд|дараа нь|алхам|дараал|first step|next step|step by step|schritt|étape|paso|шаг|→',s):return 'flow'
+    if re.search('байршил|хаяг|хүргэ|аял|зам|delivery|route|доставка|livraison|entrega',s):return 'route'
+    if re.search('апп|утас|дэлгэц|цахим|mobile|phone|smartphone|телефон|приложение',s):return 'phone'
+    if i==0:return editorial.match(title) or 'intro'
     if subjects(line):return 'product'
     return 'type' if i%2 else 'product'
 
@@ -62,13 +79,30 @@ def layout(text,size,width,rows):
 
 PALETTES=[('#0b1726','#183746','#6ff3d1'),('#181533','#38275f','#ceb0ff'),('#241728','#512937','#ffb381')]
 @lru_cache(4)
-def backdrop(size,p):
-    a,b,_=PALETTES[p]
+def backdrop(size,theme):
+    a,b,accent,pattern=theme
     tiny=Image.new('RGB',(2,2),a)
     tiny.putpixel((1,0),Image.new('RGB',(1,1),b).getpixel((0,0)))
-    return tiny.resize(size,Image.Resampling.BILINEAR)
+    image=tiny.resize(size,Image.Resampling.BILINEAR)
+    w,h=size
+    d=ImageDraw.Draw(image,'RGBA')
+    color=accent+'1b'
+    if pattern=='grid':
+        for x in range(0,w,72):d.line((x,0,x,h),color,2)
+        for y in range(0,h,72):d.line((0,y,w,y),color,2)
+    elif pattern=='rings':
+        for r in range(80,1400,62):d.ellipse((w-r,-r,w+r,r),outline=color,width=3)
+    elif pattern=='stripes':
+        for x in range(-h,w,120):d.line((x,h,x+h,0),color,28)
+    elif pattern=='waves':
+        for j in range(18):
+            d.line([(x,h*.63+j*14+65*math.sin(x/185+j*.13)) for x in range(0,w+8,8)],color,3)
+    elif pattern=='bars':
+        for x in range(0,w,40):
+            d.rectangle((x,h*(.7+.2*math.sin(x/124)),x+20,h),fill=color)
+    return image
 
-def compose(title,lines,i,style,size,picture=None):
+def compose(title,lines,i,style,size,picture=None,read_frame=None,theme=None,world=None,duration=4,caption=None):
     w,h=size
     line=lines[i]
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
@@ -77,15 +111,41 @@ def compose(title,lines,i,style,size,picture=None):
     number=NUM.search(line)
     headline=' '.join(line.split()[:5]).strip('.,!?')
     p=(i//2)%3
-    dark,mid,accent=PALETTES[p]
+    theme=tuple(theme) if theme else (*PALETTES[p],'plain')
+    dark,mid,accent,_=theme
     ink='#f7f6ef'
-    base=backdrop(size,p).copy()
+    base=backdrop(size,theme).copy()
     d=ImageDraw.Draw(base)
     pad=round(w*.07)
     def put(draw,x,y,txt,fs,width,color=ink,anchor='mm',rows=1):
         parts,f=layout(txt,fs,width,rows)
         for j,row in enumerate(parts):
             draw.text((x,y+(j-(len(parts)-1)/2)*f.size*1.26),row,font=f,fill=color,anchor=anchor)
+    sub=subtitles.layer(line,size,caption)
+    def finish(draw):
+        return lambda t,enter:sub(draw(t,enter),t)
+    art_spec=None
+    if not picture and mode in ('ai_svg','ai_3d'):
+        import object_ai
+        _,art_spec=object_ai.generate(line.strip() or title)
+        if mode=='ai_3d':
+            world=art_spec
+            mode='world'
+        else:mode='vector'
+    if (picture and str(picture).lower().endswith('.svg')) or (not picture and mode=='vector'):
+        import vector_art
+        data=object_ai.svg(art_spec) if art_spec else vector_art.read(picture) if picture else vector_art.illustration(line+' '+title,accent)
+        side=round(min(w*.84,h*.62))
+        animate=vector_art.animation(data,(side,side),duration)
+        put(d,w//2,round(h*.094),title,43,w-2*pad,ink)
+        def vector_frame(t,enter):
+            out=base.copy()
+            art=animate(t)
+            out.paste(art,((w-side)//2,round(h*.439-side/2+10*math.sin(t*6.28))),art)
+            return out
+        return finish(vector_frame)
+    if mode in editorial.LAYOUTS.values() and not picture:
+        return finish(editorial.animate(mode,title,line,i,size,base,theme,put,icon,keys,number))
     put(d,pad,88,title,38,w-2*pad-180,ink,'lm')
     put(d,w-pad,88,f'{i+1:02}   /   {len(lines):02}',26,155,accent,'rm')
     d.line((pad,139,w-pad,139),'#405066',2)
@@ -93,11 +153,30 @@ def compose(title,lines,i,style,size,picture=None):
     bottom=h-(485 if tall else 294)
     cy=(bottom+146)//2
     cx=w//2
-    captions,cf=layout(line,60 if tall else 46,w-2*pad,6 if tall else 3)
-    y0=(bottom+h-42)//2-(len(captions)-1)*cf.size*.63
-    for j,row in enumerate(captions):
-        d.text((cx,y0+j*cf.size*1.26),row,fill=ink,font=cf,anchor='mm')
     photo=None
+    picture=resolve_media(picture)
+    generated=None
+    if not picture and mode=='world':
+        from world import scene3d
+        from world_plan import story
+        generated=scene3d(title,lines,i,size,world or story(title,lines)[i],duration)
+    if generated or is_video(picture):
+        if not generated and read_frame is None:
+            still=poster(picture,size,os.stat(picture).st_mtime_ns)
+            read_frame=lambda:still
+        # Precompose the safe-zone labels and contrast gradient once per scene.
+        overlay=Image.new('RGBA',size,(0,0,0,0))
+        alpha=Image.new('L',(1,h))
+        alpha.putdata([round(max(150*(1-y/220),212*min(1,(y-bottom+120)/210),0)) for y in range(h)])
+        overlay.putalpha(alpha.resize(size))
+        labels=ImageDraw.Draw(overlay)
+        if not generated:put(labels,pad,85,title,38,w-2*pad,ink,'lm')
+        def footage(t,enter):
+            frame=generated(t) if generated else read_frame().copy()
+            frame.paste(overlay,(0,0),overlay)
+            ImageDraw.Draw(frame).line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
+            return frame
+        return finish(footage)
     if picture:
         with Image.open(picture) as src:
             photo=ImageOps.fit(ImageOps.exif_transpose(src).convert('RGB'),(w-pad*2+100,bottom-185+70))
@@ -168,4 +247,4 @@ def compose(title,lines,i,style,size,picture=None):
         d.line((pad,h-47,w-pad,h-47),'#425269',7)
         d.line((pad,h-47,pad+(w-2*pad)*(i+t)/len(lines),h-47),accent,7)
         return im
-    return draw
+    return finish(draw)

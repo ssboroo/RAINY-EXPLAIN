@@ -1,0 +1,11 @@
+<!doctype html><title>Signal</title>
+<script type="module">
+import project from './src/project.ts?project';
+import {Renderer,Vector2} from '@motion-canvas/core';
+const renderer=new Renderer(project);
+const settings={...project.meta.getFullRenderingSettings(),fps:30,size:new Vector2(1280,720),resolutionScale:1};
+window.capture=async frame=>{
+  await renderer.renderFrame(settings,frame/30);
+  return renderer.stage.finalBuffer.toDataURL('image/png').split(',')[1];
+};
+</script>

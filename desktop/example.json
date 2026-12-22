@@ -1,0 +1,10 @@
+{
+  "title": "Өглөөний хэмнэл",
+  "aspect": "16:9",
+  "scenes": [
+    {"text": "Өглөөг шинэхэн кофегоор эхэлье.", "media": "coffee"},
+    {"text": "Find your rhythm.", "voice": "en-us", "media": "signal"},
+    {"text": "Каждый день открывает новые возможности.", "voice": "ru", "media": "orbit"},
+    {"text": "Өнөөдөр юу бүтээх вэ?", "media": "aurora"}
+  ]
+}
