@@ -70,11 +70,13 @@ class Media(unittest.TestCase):
             out=root/"out.mp4"
             composite(base,out,[dict(asset=str(p),anchor=4,scale=50) for p in [logo,movie]]+[{}],
                       [10,10,10],(160,90),session.check)
-            pixels=ffmpeg("-i",out,"-vf","crop=2:2:80:44,format=rgb24","-f","rawvideo","-")
-            self.assertEqual(len(pixels),30*12)
-            for i in range(30):
-                r,g,b=pixels[i*12:i*12+3]
-                self.assertTrue((r>190 and b<40) if i<10 else (b>190 and r<40) if i<20 else max(r,g,b)<40,(i,r,g,b))
+            pixels=ffmpeg("-i",out,"-pix_fmt","rgb24","-f","rawvideo","-")
+            frame_bytes=160*90*3
+            self.assertEqual(len(pixels),30*frame_bytes)
+            center=(45*160+80)*3
+            samples=[tuple(pixels[p:p+3]) for p in range(center,len(pixels),frame_bytes)]
+            for i,(r,g,b) in enumerate(samples):
+                self.assertTrue((r>190 and b<40) if i<10 else (b>190 and r<40) if i<20 else max(r,g,b)<40,(i,samples))
 
     def test_cached_voice(self):
         with tempfile.TemporaryDirectory() as tmp:

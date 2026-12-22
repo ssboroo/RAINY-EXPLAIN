@@ -109,16 +109,21 @@ def composite(source,target,scenes,lengths,size,check):
         if asset or symbol:
             k+=1
             p=root/f"layer{k}.png"
+            is_clip=bool(asset and Path(asset).suffix.lower() in CLIPS)
             if symbol:
                 with Image.open(io.BytesIO(base64.b64decode(MASKS[symbol]))) as mask:
                     glyph=Image.new("RGBA",mask.size,scene["accent"])
                     glyph.putalpha(mask.convert("L"))
                     glyph.save(p)
-            elif Path(asset).suffix.lower() in CLIPS:
+            elif is_clip:
                 p=Path(asset).resolve()
                 cmd+=["-stream_loop","-1"]
             else:
                 p.write_bytes(still(asset))
+            if not is_clip:
+                # A single PNG can report a zero-length stream on Windows. Hold
+                # the scaled bitmap explicitly instead of relying on framesync EOF.
+                cmd+=["-framerate","30"]
             cmd+=["-threads","1","-protocol_whitelist","file","-i",str(p)]
             scale=settings["scale"]
             bw,bh=max(2,w*scale//200*2),max(2,h*scale//200*2)
@@ -127,9 +132,10 @@ def composite(source,target,scenes,lengths,size,check):
             x=["%.2f"%margin,"(W-w)/2",f"W-w-{margin:.2f}"][col]
             y=["%.2f"%margin,"(H-h)/2",f"H-h-{margin:.2f}"][row]
             opacity=settings["opacity"]/100
+            clock="fps=30" if is_clip else "loop=loop=-1:size=1:start=0"
             filters.append(f"[{k}:v]scale={bw}:{bh}:force_original_aspect_ratio=decrease:flags=lanczos,"
                            f"setsar=1,format=rgba,colorchannelmixer=aa={opacity},"
-                           f"fps=30,trim=end_frame={n},setpts=PTS-STARTPTS+{first}/(30*TB)[img{k}]")
+                           f"{clock},trim=end_frame={n},settb=1/30,setpts=N+{first}[img{k}]")
             filters.append(f"[{base}][img{k}]overlay=x={x}:y={y}:enable='between(n,{first},{first+n-1})'[v{k}]")
             base=f"v{k}"
         first+=n
