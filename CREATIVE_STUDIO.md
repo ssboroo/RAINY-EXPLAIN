@@ -1,48 +1,41 @@
-# RAINY EXPLAIN — CapCut-style Creative Studio (first integration)
+# Засварлагчийн бүтэц
 
-This branch preserves the existing Python/Tkinter 3.0 renderer, 30-fps FFmpeg MP4 pipeline, Mongolian narration, WAV and SRT export. It adds a multi-track editing view and an offline HTML Canvas preview option.
+## Дүрс ба дуу
 
-## Implemented
+`desktop/workspace.py` нь түр профайлтай Edge эсвэл Chrome цонх нээнэ. Playwright хүсэлтийг дотооддоо барьж зөвхөн засварлагчийн файл болон идэвхтэй ярианы WAV өгнө. Вэб сервер сонсох порт нээхгүй. Текст, зураг, тохиргоог код болгон ажиллуулахгүй.
 
-- Timeline with four lanes: visual, text, narration and music. Timeline zoom, scroll and click-to-select scenes. Initial scene durations in the editor are **visual placeholders of 4 seconds**; the existing FFmpeg export continues to calculate durations from real speech.
-- One-click offline HTML Canvas animation export, no remote JavaScript, no GPU required, editable in a browser and runnable without an internet connection.
-- Optional local planner calling Ollama's loopback endpoint using the model tag `qwen2.5-coder:0.5b`. No internet API calls. Model name is configurable in code, and **398 MB is not a fixed guaranteed download size**.
-- Automatic rule-based scene plan fallback when a local model isn't available.
-- Safe constrained plan schema (effects and colors), preventing direct AI-generated code execution.
-- Automated test coverage for the new modules; existing MP4/voice regression tests remain.
+`desktop/web/draw.js` нь кадрын дугаараас дүрс, хөдөлгөөн, шилжилт зурна. Түүнийг засварлагч, бие даасан HTML тоглуулагч, MP4 экспорт хамт ашиглана. Үндсэн MP4 экспорт CPU дээр ажиллаж, JPEG кадруудыг санамжид дарааллаар дамжуулан FFmpeg-ээр H.264/AAC болгоно.
 
-## Engine integration boundaries
+`engine.assemble` нь 48 кГц яриаг 1600 сорьцын алхамтай болгож, үзэгдэл бүрийн ард 10 кадрын завсар нэмнэ. Тэр кадрын тоогоор таймлайн, SRT, видео гарна. Яриа, хурд, хоолой, бичлэгийн зам эсвэл бичлэгийн шинэчлэгдсэн хугацаа өөрчлөгдвөл дараагийн боловсруулалтад дууг шинээр үүсгэнэ. Хөгжмийг ярианы үед автоматаар намсгана.
 
-| Engine | Current integration | Next step |
+## Хөдөлгүүрүүд
+
+| Хэрэгсэл | Холболт | Суулгах зүйл |
 | --- | --- | --- |
-| HTML Canvas / JavaScript | Standalone local export and browser playback | Browser frame capture to FFmpeg |
-| Qwen2.5 Coder via Ollama | Optional local scene planner | Bundle compatible model and runtime with Windows installer |
-| FFmpeg | Existing fully working Python/Pillow MP4 pipeline | Feed Canvas frames directly |
-| Manim | Planned adapter only | Isolated Python render subprocess |
-| Motion Canvas | Planned adapter only | Local Node/TypeScript CLI |
-| HyperFrames | Planned adapter only | Validate its specific render CLI and asset packaging |
-| GiveMotion | Planned adapter only | Validate package CLI and templates |
-| Code2Video | Planned adapter only | Assess standalone local dependencies and runtime |
+| Canvas, JavaScript, FFmpeg | Урьдчилж харах, MP4, HTML | Windows багц болон Edge эсвэл Chrome |
+| [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | Core-ийн easing болон Vector2 ашиглан хөдөлгөөн тооцно. ZIP дотор TypeScript ба Vite төсөл бий. | Core суулгацад багтана. Тусдаа төсөл засахад Node.js хэрэглэнэ. |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | Хугацаатай HTML хэсгүүд, командын мөрөөс MP4 | `hyperframes` |
+| [GiveMotion](https://github.com/givemotion/givemotion) | HTML дараалал, хөдөлгөөн, командын мөрөөс MP4 | `givemotion`, Chrome болон FFmpeg |
+| [Manim](https://github.com/ManimCommunity/manim) | Тогтмол Python загвар, тусдаа JSON өгөгдөл, MP4 | `manim` болон түүний хамаарлууд |
+| [Code2Video](https://github.com/showlab/Code2Video) | `storyboard.json` дахь sections, lecture_lines уншина. Зохиол ба сэдвийн жагсаалт гаргана. | JSON солилцоонд агент, түлхүүр хэрэггүй. Гадаад агент дуудахгүй. |
+| [Qwen2.5 Coder](https://ollama.com/library/qwen2.5-coder:0.5b) | Зургаа хүртэл үзэгдлээр өнгө, хөдөлгөөнийг JSON хэлбэрээр сонгоно. Эх бичвэр, тоог өөрчлөхгүй. | Ollama-г ажиллуулаад «Qwen татах» эсвэл `ollama pull qwen2.5-coder:0.5b` |
 
-An installed Node executable alone is NOT proof that Motion Canvas is installed. The status report only indicates Node availability.
+Гадаад командууд PATH дээр олдвол экспортод нэмэгдэнэ. Жишээ нь Node.js, Chrome, FFmpeg бэлэн орчинд `npm install -g hyperframes givemotion` командаар хоёр хэрэгсэл суулгаж болно. Засварлагчийг дахин нээнэ. Гадаад хэрэгслүүдийн хамаарал болон анхны таталт тусдаа байна.
 
-This branch does **not** claim all five third-party engines are already bundled or rendered. These projects have different runtimes and APIs; direct copying would not make a single coherent engine. The integration path is a shared scene schema → per-engine adapter → FFmpeg composition.
+Гадаад загварууд нь гарчиг, бичвэр, өнгө, үзэгдлийн хугацаанд тулгуурлана. Зураг, хөдөлгөөнийг Canvas дээрхтэй яг адил гаргах бол үндсэн MP4 сонгоно. CLI экспортоор гарсан дүрсийг FFmpeg яриа, хөгжимтэй нэгтгэнэ. ZIP дотор тусдаа ярианы WAV болон SRT бий.
 
-## Development checks
+## Эх кодоос ажиллуулах
+
+Windows x64, Python 3.11, Node.js 22, Edge эсвэл Chrome ашиглана. Нэмэлт хөтчийн замыг RAINY_BROWSER хувьсагчаар тохируулж болно.
 
 ```powershell
 python -m pip install -r desktop/requirements.txt
+npm install --no-save --no-package-lock '@motion-canvas/core@3.17.2' esbuild@0.25.12
+npx --no-install esbuild desktop/motion-entry.js --bundle --minify --outfile=desktop/web/motion.js
 $env:PYTHONPATH = "$pwd;$pwd/desktop"
-python -m unittest discover -s desktop -p test_creative.py
+python -m unittest discover -s desktop -p "test_*.py"
 python desktop/test_explain.py
 python desktop/studio.py
 ```
 
-For local AI, run Ollama on the same computer and obtain a compatible Qwen2.5 Coder model in advance. After initial model installation, the planner works without external networking.
-
-## Important
-
-- The existing editor's MP4 export is still Pillow/FFmpeg; the new Canvas export is currently HTML only, **not MP4**.
-- Current preview timeline uses constant durations while actual export uses TTS-calculated timing.
-- Fully integrated offline installers and third-party engine adapters require additional implementation and real Windows tests.
-- Third-party code and binary redistributions must retain their MIT, Apache-2.0 and applicable dependency license notices.
+Дууны багцыг эх кодод хадгалдаггүй. Багцгүй үед өөрийн бичлэг оруулах эсвэл чанга яригчийг унтрааж хөдөлгөөнөө үзнэ. Суулгацын угсралт болон суулгасан программаар яриа, MP4 турших алхмууд [studio.yml](.github/workflows/studio.yml) дотор бий. Нэмэлт хөдөлгүүрийн туршилт [renderer-checks.yml](.github/workflows/renderer-checks.yml) дотор бий.
