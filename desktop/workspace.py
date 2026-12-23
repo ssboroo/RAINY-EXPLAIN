@@ -72,6 +72,7 @@ def normalize(doc):
             if not isinstance(value,str) or len(value)>500:
                 raise ValueError("Дүрслэлийн тайлбар эсвэл яриа хэт урт байна.")
             if value.strip():scene[field]=value.strip()
+        if scenes[i].get('action58') in ('still','spin','rise','fall','drive','fly'):scene['action58']=scenes[i]['action58']
         if scenes[i].get('camera'):scene['camera']=scene58.keys(scenes[i]['camera'])
         if scenes[i].get('environment') in objects3d.PRESETS[1:-1]:scene['environment']=scenes[i]['environment']
         if scenes[i].get('vectors'):

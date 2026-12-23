@@ -115,7 +115,8 @@
     <div class="row"><button id="makeArt" class="grow">Шинэ зураг</button><button id="shapeText" class="grow">Шинэ 3D</button></div>
     <details class="aiTools" id="motion58"><summary>Камер ба хөдөлгөөний цэгүүд</summary>
       <small>AI зураг, 3D үзэгдэлд хэрэглэнэ. Таймлайн дээр хугацаагаа сонгоно уу.</small>
-      <div id="keys58" class="row"></div>
+      <label>3D биетийн хөдөлгөөн<select id="action58"><option value="">Текстээс таних</option><option value="still">Хөдөлгөөнгүй</option><option value="spin">Бүтэн эргэлт</option><option value="rise">Дээшлэх</option><option value="fall">Доошлох</option><option value="drive">Зам дагах</option><option value="fly">Нисэх</option></select></label>
+      <div id="keys58"  class="row"></div>
       <div class="cameraInputs"><label>Хугацаа %<input id="at58" type="number" min="0" max="100" value="0"></label><label>Томрол %<input id="zoom58" type="number" min="100" max="250" value="110"></label>
       <label>Хэвтээ<input type="number" min="-100" max="100" id="x58" value="0"></label><label>Босоо<input id="y58" type="number" min="-100" max="100" value="0"></label></div>
       <div class="row"><button id="place58">Одоо</button><button class="primary grow" id="key58">◆ Хадгалах</button><button id="erase58">Хасах</button></div>
@@ -123,6 +124,7 @@
     <details class="aiTools" id="vectorPanel"><summary>Вектор зураг · SVG</summary>
       <div class="row"><button id="vector58" class="grow">AI-аар зурах</button><button id="svg58">SVG хадгалах</button></div>
       <div id="paints58"></div>
+      <button id="editVector58">Цэг ба хөдөлгөөн засах</button>
     </details>
     <details class="aiTools"><summary>Өнгө ба хуучин загварууд</summary>
     <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
@@ -202,4 +204,13 @@
   <div class="row"><button data-close>Буцах</button><button class="end" id="commitParts">Хэрэглэх</button><button class="primary" id="watchParts">Хэрэглээд үзэх</button></div>
 </dialog>
 <dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><button id="cancel">Цуцлах</button></dialog>
+<dialog id="vectorBox58">
+  <div class="row"><strong>Вектор засварлагч</strong><button id="cancelV58" class="end">Болих</button></div>
+  <canvas id="mesh58" width="800" height="450"></canvas>
+  <div class="row"><label>Давхарга<select id="layer58"></select></label><label>Өнгө<input type="color" id="fill58"></label>
+  <label>Шилжилт X<input type="number" min="-1000" max="1000" id="dx58"></label><label>Шилжилт Y<input type="number" min="-1000" max="1000" id="dy58"></label></div>
+  <div class="row"><button id="addV58">＋ Дүрс</button><button id="delV58">Хасах</button>
+  <button id="upV58">Урагш</button><button id="downV58">Хойш</button><button class="primary end" id="applyV58">Хэрэглэх</button></div>
+  <small>Цэгийг чирж зөөнө. Хоёр товшилтоор шинэ цэг нэмнэ. Баруун товчоор цэг хасна.</small>
+</dialog>
 </body></html>

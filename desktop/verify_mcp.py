@@ -16,7 +16,7 @@ def facet(color,points):
     return dict(color=color,points=points,dx=530,dy=-170)
 paper=[facet('#e2f4ff',[[88,308],[326,374],[168,388]]),facet('#a9cde8',[[168,388],[326,374],[148,425]]),
        facet('#4077a6',[[148,425],[326,374],[191,405]]),facet('#ffffff',[[103,367],[326,374],[183,421]])]
-scene=dict(text='Цаасан онгоц уулын дээгүүр нислээ.',prompt='Цаст уулын өглөө',vectors=paper)
+scene=dict(text='Цаасан онгоц уулын дээгүүр нислээ.',prompt='Цаст уулын өглөө',vectors=paper,camera=[[0,-20,0,102],[50,0,0,108],[100,35,0,118]])
 job=call('rainy_render',dict(title='Цаасан онгоц',scenes=[scene]))
 for i in range(120):
     time.sleep(2)
@@ -24,7 +24,7 @@ for i in range(120):
     if state['state'] in ('done','error'):break
 assert state['state']=='done',state
 doc=json.loads(Path(state['project']).read_text('utf8'))
-assert doc['scenes'][0]['vectors']==paper
+assert doc['scenes'][0]['vectors']==paper and doc['scenes'][0]['camera']==scene['camera']
 video=Path(state['video'])
 assert video.stat().st_size>10000
 streams=subprocess.check_output([str(home/'runtime/ffprobe.exe'),'-v','error','-show_entries','stream=codec_name','-of','csv=p=0',str(video)])

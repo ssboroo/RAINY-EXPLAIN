@@ -76,6 +76,7 @@ function updateMovie(){
 function inspector(){
   const s=selected();
   layerControls(s);showKeys58(s);
+  $('action58').value=s.action58||'';
   $('takeName').textContent=s.record?basename(s.record):'Микрофон эсвэл файл · энэ үзэгдэл';
   $('removeTake').disabled=!s.record;
   $('speaker').value=s.speaker??-1;
@@ -257,7 +258,7 @@ function move(i,j){
 async function suggest(all=false,useModel=false){
   const ref=doc;
   const draw=useModel&&$('useArt').checked&& !(/3[dд]|гурван хэмжээст/i.test(doc.title+' '+doc.scenes.map(s=>s.subtitle).join(' '))&&$('autoGeometry').checked);
-  const geometry=(!draw||all)&&$('autoGeometry').checked;
+  const geometry=$('autoGeometry').checked;
   const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',all?{doc,geometry}:{doc,index:idx,geometry}):
     {scenes:await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)})};
   if(doc!==ref)return;
@@ -267,6 +268,7 @@ async function suggest(all=false,useModel=false){
     if(all||i===idx){
       const target=doc.scenes[i];
       if(!useModel)target.title=s.title;
+      if(s.action58&&s.action58!=='auto')target.action58=s.action58;
       if(s.camera)target.camera=s.camera;
       if(s.environment)target.environment=s.environment;
       if(s.model3d)Object.assign(target,{model3d:s.model3d,parts:structuredClone(s.parts)});
@@ -274,7 +276,10 @@ async function suggest(all=false,useModel=false){
     }
   });
   refresh();
-  if(draw&&(!geometry||res.scenes.some(s=>!s.model3d))){await generateMedia('art',all,true);return res}
+  if(draw&&(!geometry||res.scenes.some(s=>!s.model3d))){
+    await generateMedia('art',all,true);
+    return res;
+  }
   if(res.created!==undefined){
     info((res.model?'AI':'Дүрэм')+' · 3D үүссэн '+res.created+' · Орлуулах дүрслэл '+res.failed);
     return res;
@@ -485,10 +490,10 @@ async function generateMedia(pack,all=false,automatic=false){
     for(const [,path] of results)photos.set(path,await api('image',path));
   }
   mark();
-  for(const [i,path] of results){
+  for(const [i,path,vectors] of results){
     const s=doc.scenes[i];
     if(pack==='voice')Object.assign(s,{record:path,speaker:3,aiReading:(s.readAs||s.subtitle).trim()});
-    else Object.assign(s,{picture:path,aiArt:true,renderer:'',model3d:'auto',parts:[]});
+    else Object.assign(s,{picture:path,aiArt:true,renderer:'',model3d:'auto',parts:[],vectors:vectors||s.vectors||[]});
   }
   updateMovie();await Rainy.preload(movie);refresh();
   if(pack==='voice')await listen();
@@ -514,6 +519,7 @@ function showKeys58(s){
   });
 }
 function bindGeneration(){
+  $('action58').onchange=()=>{mark();selected().action58=$('action58').value;refresh(true)};
   on('place58',()=>{
     const sc=movie.scenes[idx],t=Math.round(100*(pos-sc.start)/Math.max(1,sc.frames-1));
     const point=rainyCamera(selected().camera,t/100)||[0,0,0,110];
@@ -534,6 +540,7 @@ function bindGeneration(){
   on('vector58',async()=>{
     pause();const s=selected();
     const items=await work('Qwen вектор зурж байна…','vector58',{prompt:s.visualPrompt||s.subtitle});
+    if(!s.aiArt&&s.parts?.length&&!confirm('3D загварыг вектор зургаар солих уу?'))return;
     if(!s.aiArt||!s.picture)await generateMedia('art');
     if(selected()!==s||!s.picture)return;
     mark();s.vectors=items;refresh(true);
@@ -564,7 +571,7 @@ function bindGeneration(){
 }
 
 function bind(){
-  bindGeneration();
+  bindGeneration();bindMesh58();
   bindCinema();bindLayers();shortcuts();on('listen',listen);
   editText('readAs',selected,'readAs');
   $('micTake').hidden=!window.rainyMic;
@@ -923,3 +930,82 @@ function bindPro(){
   on('pro',()=>{pause();title.textContent='Студи +   /   '+(idx+1)+' · '+selected().title;box.showModal();first.click()});
 }
 main();
+
+function bindMesh58(){
+  const box=$('vectorBox58'), canvas=$('mesh58'), g=canvas.getContext('2d'), layers=$('layer58');
+  let shapes=[],n=0,dragPoint=-1;
+  const active=()=>shapes[n];
+  const draft=()=>({points:[[270,690],[500,220],[730,690]],color:'#34c8aa',dx:0,dy:0});
+  function paint(){
+    const W=canvas.width,H=canvas.height;
+    g.clearRect(0,0,W,H);
+    for(const p of shapes){
+      g.beginPath();
+      for(const [x,y] of p.points)g.lineTo(x*W/1000,y*H/1000);
+      g.closePath();g.fillStyle=p.color;g.fill();
+      if(p===active()){g.strokeStyle='white';g.lineWidth=2;g.stroke()}
+    }
+    for(const [x,y] of active().points){
+      g.beginPath();g.arc(x*W/1000,y*H/1000,6,0,2*Math.PI);
+      g.fillStyle='white';g.fill();g.strokeStyle='#17384b';g.stroke();
+    }
+  }
+  function render(){
+    layers.replaceChildren(...shapes.map((_,j)=>new Option('№ '+(j+1),j)));
+    layers.value=n;
+    $('fill58').value=active().color;$('dx58').value=active().dx;$('dy58').value=active().dy;
+    $('downV58').disabled=n===0;$('upV58').disabled=n===shapes.length-1;
+    $('delV58').disabled=shapes.length===1;$('addV58').disabled=shapes.length>=64;paint();
+  }
+  function point(e){
+    const r=canvas.getBoundingClientRect();
+    return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(v=>Math.round(Math.min(1,Math.max(0,v))*1000));
+  }
+  function hit(e){
+    const [x,y]=point(e);
+    return active().points.findIndex(([a,b])=>Math.hypot((x-a)*canvas.width,(y-b)*canvas.height)<16000);
+  }
+  canvas.onpointerdown=e=>{if(e.button===0){dragPoint=hit(e);canvas.setPointerCapture(e.pointerId)}};
+  canvas.onpointermove=e=>{if(dragPoint>=0){active().points[dragPoint]=point(e);paint()}};
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>dragPoint=-1;
+  canvas.ondblclick=e=>{
+    const pts=active().points;
+    if(pts.length>=64)return;
+    const [x,y]=point(e);
+    let best=Infinity,k=0;
+    pts.forEach(([a,b],i)=>{
+      const [c,d]=pts[(i+1)%pts.length],dx=c-a,dy=d-b;
+      const u=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+      const dist=Math.hypot(x-a-u*dx,y-b-u*dy);
+      if(dist<best){best=dist;k=i}
+    });
+    pts.splice(k+1,0,[x,y]);paint();
+  };
+  canvas.oncontextmenu=e=>{e.preventDefault();const i=hit(e);if(i>=0&&active().points.length>3){active().points.splice(i,1);paint()}};
+  layers.onchange=()=>{n=+layers.value;render()};
+  $('fill58').oninput=e=>{active().color=e.target.value;paint()};
+  for(const prop of ['dx','dy'])$(prop+'58').oninput=e=>{
+    active()[prop]=Math.max(-1000,Math.min(1000,Math.round(+e.target.value||0)));
+  };
+  on('editVector58',()=>{
+    pause();const s=selected();
+    shapes=s.vectors?.length?structuredClone(s.vectors):[draft()];n=0;
+    canvas.height=Math.round(canvas.width*doc.size[1]/doc.size[0]);
+    canvas.style.backgroundImage=s.aiArt&&photos.has(s.picture)?'url('+photos.get(s.picture)+')':'none';
+    render();box.showModal();
+  });
+  on('addV58',()=>{shapes.push(draft());n=shapes.length-1;render()});
+  on('delV58',()=>{shapes.splice(n,1);n=Math.min(n,shapes.length-1);render()});
+  for(const [id,step] of [['upV58',1],['downV58',-1]])on(id,()=>{
+    const [item]=shapes.splice(n,1);n+=step;shapes.splice(n,0,item);render();
+  });
+  on('cancelV58',()=>box.close());
+  on('applyV58',async()=>{
+    if(![$('dx58'),$('dy58')].every(x=>x.reportValidity()))return;
+    const s=selected();
+    if(!s.aiArt&&(s.parts?.length||s.picture)&&!confirm('Энэ үзэгдлийн үндсэн дүрслэлийг вектор зургаар солих уу?'))return;
+    box.close();
+    if(!s.aiArt||!s.picture)await generateMedia('art');
+    if(s===selected()&&s.picture){mark();s.vectors=structuredClone(shapes);refresh(true)}
+  });
+}

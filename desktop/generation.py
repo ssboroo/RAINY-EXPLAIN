@@ -20,7 +20,7 @@ def invoke(session,pack,tmp,job):
             session.check()
             raw=tmp/'raw.wav'
             # Never use an online voice or the reference recording as the script.
-            synthesize(line,DEFAULT_VOICE-4,raw,'clear')
+            synthesize(line,job['speakers'][i]-4,raw,job['profile'])
             src=tmp/f'source{i}.wav'
             rt.execute([encoder(),'-nostdin','-v','error','-i',str(raw),'-ac','1','-ar','22050','-c:a','pcm_s16le',src.name],tmp,session.check)
             sources.append((src,tmp/f'{i}.wav'))
@@ -61,7 +61,7 @@ def generate(session,doc,args,pack):
              and scenes[i].get('model3d','auto')=='auto']
     if pack=='art' and args.get('automatic'):
         from orchestration import route
-        ids=[i for i in ids if route(scenes[i])=='rainy-mix' or scenes[i].get('visualPrompt')]
+        ids=[i for i in ids if not scenes[i].get('picture') and not scenes[i].get('parts') and scenes[i].get('model3d','auto')=='auto' and (route(scenes[i])=='rainy-mix' or scenes[i].get('visualPrompt'))]
     if not ids:return []
     with tempfile.TemporaryDirectory(dir=session.root) as tmp:
         tmp=Path(tmp)
@@ -73,11 +73,18 @@ def generate(session,doc,args,pack):
             rt.execute([encoder(),'-nostdin','-v','error','-i',ref,'-t','11','-af','highpass=f=75,lowpass=f=9800,afftdn=nf=-42','-ac','1','-ar','22050',
                         '-c:a','pcm_s16le','reference.wav'],tmp,session.check,timeout=45)
             verify_wav(tmp/'reference.wav',True)
-            job=dict(lines=[(scenes[i].get('readAs') or scenes[i]['subtitle']) for i in ids])
+            speakers=[]
+            for i in ids:
+                candidate=scenes[i].get('speaker',-1)
+                if not 4<=candidate<=81:candidate=doc.get('voice',DEFAULT_VOICE)
+                speakers.append(candidate if 4<=candidate<=81 else DEFAULT_VOICE)
+            job=dict(lines=[(scenes[i].get('readAs') or scenes[i]['subtitle']) for i in ids],
+                     speakers=speakers,profile=doc.get('profile','clear'))
             ext='.wav'
         else:
             w,h=doc['size']
-            dims=[max(256,round(1152*n/max(w,h)/16)*16) for n in (w,h)]
+            longest=min(1920,max(1280,w,h))
+            dims=[max(256,round(longest*n/max(w,h))) for n in (w,h)]
             from scene58 import context
             prompts=context(doc)
             lines=[prompts[i] for i in ids]
@@ -85,6 +92,14 @@ def generate(session,doc,args,pack):
             job=dict(lines=lines,width=dims[0],height=dims[1],seed=seed(doc['title']) if index is None else secrets.randbits(30))
             ext='.png'
         invoke(session,pack,tmp,job)
+        vector_layers={}
+        if pack=='art' and args.get('automatic'):
+            import scene58, illustration
+            for i,text in zip(ids,lines):
+                session.check()
+                if scenes[i].get('vectors') or scene58.season(text) or any(w in text.lower() for w in illustration.WORDS):continue
+                try:vector_layers[i]=scene58.vector_art(text,session.check)
+                except (ValueError,RuntimeError,KeyError,OSError,TypeError):session.check()
         session.check()
         files=[tmp/f'{j}{ext}' for j in range(len(ids))]
         for p in files:
@@ -100,5 +115,5 @@ def generate(session,doc,args,pack):
             output=dest/p.name
             shutil.move(str(p),output)
             session.permit(str(output),(ext,))
-            result.append([i,str(output)])
+            result.append([i,str(output),vector_layers[i]] if i in vector_layers else [i,str(output)])
         return result

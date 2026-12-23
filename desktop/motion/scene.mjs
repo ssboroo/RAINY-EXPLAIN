@@ -149,8 +149,11 @@ window.paint=frame=>{
    c.fillStyle=sh;c.fillRect(-D*.4,-D*.4,D*.8,D*.8);c.restore()
  }
  c.globalAlpha=b
+ const act=s.three?s.action58:'auto'
+ const path58=act==='fly'?[.42*(glide-.5),.08*Math.cos(Math.PI*t)]:act==='drive'?[.35*(glide-.5),0]:act==='rise'?[0,.32*(.5-glide)]:act==='fall'?[0,.3*(t*t-.5)]:act==='still'||act==='spin'?[0,0]:null
  const lift=['wind','solar','city','forest','castle'].includes(s.model)?0:s.move==='rise'?.062*(.5-t):.014*Math.sin(t*tau)
- c.translate(s.move==='drive'?(t-.5)*D*.24:s.move==='orbit'?D*.064*Math.cos(t*tau):0,D*(lift+.15*(1-b)))
+ if(path58)c.translate(path58[0]*D,path58[1]*D)
+ else c.translate(s.move==='drive'?(t-.5)*D*.24:s.move==='orbit'?D*.064*Math.cos(t*tau):0,D*(lift+.15*(1-b)))
  const k=.76+b*.21+.04*t
  c.scale(k,k)
  if(s.three){
@@ -174,6 +177,19 @@ window.paint=frame=>{
      group.rotation.x=.24
      group.rotation.y=.45*(glide-.5)
    }
+   if(act==='spin')group.rotation.set(.15,t*tau,0)
+   if(act==='fly')group.rotation.z=.09*Math.cos(t*Math.PI)
+   if(act==='drive'){
+     group.rotation.set(.18,-.41,0)
+     const dist=(glide-.5)*.35*D
+     for(const m of group.children[0].children){
+       if(m.geometry?.type==='CylinderGeometry'&&Math.abs(m.rotation.x-Math.PI/2)<.001){
+         const radius=m.scale.x*.5*group.scale.x*D/(2*4.45*Math.tan(17*Math.PI/180))
+         m.rotation.y=-dist/Math.max(1,radius)
+       }
+     }
+   }
+   if(act==='still'){group.rotation.set(.15,0,0);camera.position.set(0,.28,4.45)}
    camera.lookAt(0,0,0)
    renderer.render(world,camera)
    c.drawImage(renderer.domElement,-D/2,-D/2,D,D)

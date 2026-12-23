@@ -104,12 +104,24 @@ def verify(output):
             sample_doc=fresh("Ачааны машин",["Ачааны машин барааг нэг газраас нөгөө газарт хүргэдэг.",
                                              "Эхний алхам бол ачаагаа тэвшин дээр зөв байрлуулах юм."])
             sample_doc.update(profile="clear",pause=10)
-            sample_doc["scenes"][0].update(model3d="custom",parts=parts,effect="route")
+            sample_doc["scenes"][0].update(action58='drive',model3d="custom",parts=parts,effect="route")
             sample_doc["scenes"][1].update(effect="flow",title="Ачаагаа байрлуулах")
             sample_doc=normalize(sample_doc)
             sample_doc["size"]=[1280,720]
             (output/"Rainy-Truck.rainy").write_text(json.dumps(sample_doc,ensure_ascii=False,indent=2),encoding="utf8")
             session.export(sample_doc,output/"Rainy-Truck.mp4","auto-film")
+            import generation
+            reference=work/'ref58.wav'
+            subprocess.run([str(rt.ROOT/'ffmpeg.exe'),'-y','-nostdin','-v','error','-i',str(output/'Rainy-Truck.wav'),'-af','apad','-t','5','-ac','1','-ar','22050',str(reference)],check=True)
+            session.reference=str(reference)
+            voice_test=normalize(fresh('Дотоод уншлага',['Энэ бол өөр өгүүлбэрийн туршилт.']))
+            voice_test['scenes'][0]['speaker']=8
+            converted=generation.generate(session,voice_test,dict(consent=True,reference=str(reference)),'voice')
+            via=Path(converted[0][1])
+            generation.verify_wav(via)
+            assert via.read_bytes()!=reference.read_bytes()
+            (output/'Rainy-Voice-5.8.wav').write_bytes(via.read_bytes())
+            report['local_timbre']=True
             import autodirect
             demo=fresh('Монгол орны дөрвөн улирал',[
                 'Хавар талд цэцэг дэлгэрнэ.',

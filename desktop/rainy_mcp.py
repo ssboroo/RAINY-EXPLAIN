@@ -23,7 +23,7 @@ def obj(**props):
     return dict(type='object',properties=props,required=list(props),additionalProperties=False)
 def string(n):return dict(type='string',minLength=1,maxLength=n)
 scene=obj(text=string(155))
-scene['properties'].update(prompt=string(500),parts=dict(type='array',maxItems=64,items=dict(type='array',minItems=8,maxItems=31,items={'type':['string','number']}),description='[shape,color,x,y,z,width,height,depth] optional rotation degrees rx,ry,rz. shape box sphere cylinder cone torus capsule diamond tube. loft requires rotation plus five [centerX,centerZ,width,depth] flattened 0..1 profiles. color mint gold pearl navy coral steel blue glass.'))
+scene['properties'].update(prompt=string(500),parts=dict(type='array',maxItems=64,items=dict(type='array',minItems=8,maxItems=31,items={'type':['string','number']}),description='[shape,color,x,y,z,width,height,depth] optional rotation degrees rx,ry,rz. shape box sphere cylinder cone torus capsule diamond tube. loft requires rotation plus five [centerX,centerZ,width,depth] flattened 0..1 profiles. color mint gold pearl navy coral steel blue glass soil meadow slate ochre green rose.'))
 def vectors(items):
     if not isinstance(items,list) or len(items)>64:raise ValueError('Too many polygons')
     for poly in items:
@@ -36,6 +36,8 @@ def vectors(items):
 num=dict(type='number',minimum=-1000,maximum=1000)
 points=dict(type='array',minItems=3,maxItems=64,items=dict(type='array',minItems=2,maxItems=2,items=num))
 scene['properties']['vectors']=dict(type='array',description='Custom animated polygons over landscape, coordinates in thousandths of frame, dx and dy are end offsets. Use #RRGGBB. Excludes 3D parts.',maxItems=64,items=obj(color=string(7),points=points,dx=num,dy=num))
+scene['properties']['camera']=dict(type='array',maxItems=32,description='Sorted [timePercent,panX,panY,zoomPercent] keys, pan -100..100 and zoom 100..250.',items=dict(type='array',minItems=4,maxItems=4,items={'type':'integer'}))
+scene['properties']['movement']=dict(type='string',enum=['still','drive','rise','fall','spin','fly'])
 schema=obj(title=string(80),scenes=dict(type='array',minItems=1,maxItems=30,items=scene))
 TOOLS=[dict(name='rainy_project',description='Create editable Mongolian scenes locally. Use Cyrillic narration. Include custom parts for 3D or a visual prompt for illustration.',inputSchema=schema),
        dict(name='rainy_render',description='Create a new editable project and render a local MP4 with offline narration.',inputSchema=schema),
@@ -47,15 +49,24 @@ def validate(a):
     if set(a)!={'title','scenes'} or not isinstance(a['scenes'],list) or not 1<=len(a['scenes'])<=30:raise ValueError('Invalid project')
     line(a['title'],80)
     for s in a['scenes']:
-        if set(s)-{'text','parts','prompt','vectors'}:raise ValueError('Unknown field')
+        if set(s)-{'text','parts','prompt','vectors','camera','movement'}:raise ValueError('Unknown field')
         line(s['text'],155)
         if 'prompt' in s:line(s['prompt'],500)
+        if 'movement' in s and s['movement'] not in scene['properties']['movement']['enum']:raise ValueError('Invalid action')
+        keys=s.get('camera',[])
+        if not isinstance(keys,list) or len(keys)>32:raise ValueError('Invalid camera')
+        last=-1
+        for key in keys:
+            if not isinstance(key,list) or len(key)!=4 or any(type(n)!=int for n in key):raise ValueError('Invalid keyframe')
+            t,x,y,z=key
+            if not last<t<=100 or abs(x)>100 or abs(y)>100 or not 100<=z<=250:raise ValueError('Invalid camera bounds')
+            last=t
         parts=s.get('parts',[])
         if vectors(s.get('vectors',[])) and parts:raise ValueError('Choose 2D or 3D')
         if not isinstance(parts,list) or len(parts)>64:raise ValueError('Invalid parts')
         for p in parts:
             if not isinstance(p,list) or len(p) not in (8,11,31) or any(type(n) not in (int,float) or not math.isfinite(n) or abs(n)>1000 for n in p[2:]):raise ValueError('Invalid coordinates')
-            if p[0] not in 'box sphere cylinder cone torus capsule diamond tube loft'.split() or p[1] not in 'mint gold pearl navy coral steel blue glass'.split() or min(p[5:8])<=0 or (p[0]=='loft')!=(len(p)==31):raise ValueError('Invalid part')
+            if p[0] not in 'box sphere cylinder cone torus capsule diamond tube loft'.split() or p[1] not in 'mint gold pearl navy coral steel blue glass soil meadow slate ochre green rose'.split() or min(p[5:8])<=0 or (p[0]=='loft')!=(len(p)==31):raise ValueError('Invalid part')
     return a
 def folder(job):
     if not re.fullmatch('[0-9a-f]{32}',job):raise ValueError('Invalid job')
@@ -87,6 +98,13 @@ def render_job(job):
             if r.get('parts'):s.update(model3d='custom',parts=r['parts'])
             if r.get('prompt'):s.update(visualPrompt=r['prompt'])
         doc['size']=[1280,720]
+        import scene58
+        for i,(s,brief) in enumerate(zip(doc['scenes'],scene58.context(doc))):
+            s['camera']=a['scenes'][i].get('camera') or scene58.camera(brief,i)
+            if a['scenes'][i].get('movement'):s['action58']=a['scenes'][i]['movement']
+            if not s.get('parts') and not s.get('vectors'):
+                pieces=scene58.landscape(brief,doc['title'])
+                if pieces:s.update(model3d='custom',parts=pieces,environment='forest')
         doc=normalize(doc)
         with tempfile.TemporaryDirectory() as tmp:
             session=Session(Path(tmp))

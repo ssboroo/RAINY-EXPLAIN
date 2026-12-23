@@ -149,7 +149,13 @@ window.Rainy = (() => {
     if(shotCam){g.translate(-shotCam[1]*.78,-shotCam[2]*.78);g.scale(shotCam[3]/110,shotCam[3]/110)}
     if(s.model3d==='custom'&&s.parts?.length&&!s.photo){
       const palette={mint:'#56e7c3',pearl:'#e8ecfa',gold:'#ffb853',coral:'#ff634c',blue:'#318aff',navy:'#182344',glass:'#7ceaff',steel:'#8997b1',soil:'#845238',green:'#237457',meadow:'#8cbf45',slate:'#50678a',ochre:'#c98034',rose:'#ff8da6'};
-      const yaw=.42*(t-.5),sn=Math.sin(yaw),cs=Math.cos(yaw);
+      const act=s.action58;
+      const f=.5-.5*Math.cos(t*Math.PI);
+      if(act==='drive')g.translate(270*(f-.5),0);
+      if(act==='fly')g.translate(325*(f-.5),60*Math.cos(t*Math.PI));
+      if(act==='rise')g.translate(0,240*(.5-f));
+      if(act==='fall')g.translate(0,230*(t*t-.5));
+      const yaw=act==='spin'?t*tau:act==='still'?0:.42*(t-.5),sn=Math.sin(yaw),cs=Math.cos(yaw);
       const bounds=s.parts.map(p=>Math.max(Math.abs(p[2])+p[5]/2,Math.abs(p[3])+p[6]/2,Math.abs(p[4])+p[7]/2));
       const k=270/Math.max(.01,...bounds);
       const blocks=s.parts.map(p=>({p,z:p[4]*cs-p[2]*sn})).sort((a,b)=>(a.z+2*a.p[3])-(b.z+2*b.p[3]));

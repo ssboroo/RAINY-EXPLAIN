@@ -186,6 +186,9 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
                 glyph.save(data,'PNG')
                 scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
+        if plan:
+            for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts'):
+                if extra in plan[i]:scene[extra]=plan[i][extra]
         if pictures and pictures.get(i):
             scene["photo"] = picture_data(pictures[i])
             from media_assets import still

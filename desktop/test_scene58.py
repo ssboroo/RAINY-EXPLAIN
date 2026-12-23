@@ -49,6 +49,31 @@ class Story(unittest.TestCase):
                 w.writeframes(bytes(4*44100))
             with self.assertRaises(ValueError):generation.verify_wav(p,True)
 
+    def test_continuity(self):
+        doc=fresh('Тээвэр',['Цэнхэр ачааны машин ирлээ.','Тэр зам дагуу явна.','Түүний тэвш эргэнэ.'])
+        parts=[['box','blue',x,0,0,1,1,1] for x in (-1,0,1)]
+        plan=[{}, {}, {}]
+        with patch('objects3d.generate',return_value=parts) as gen:
+            autodirect.design(doc,plan,lambda:None,lambda x:None)
+            self.assertEqual(gen.call_count,1)
+        self.assertEqual(plan[1]['action58'],'drive')
+        self.assertEqual(plan[2]['action58'],'spin')
+        self.assertEqual(plan[0]['parts'],plan[2]['parts'])
+        plan[2]['parts'][0][1]='gold'
+        self.assertEqual(plan[0]['parts'][0][1],'blue')
+
+    def test_mcp_bounds(self):
+        import rainy_mcp
+        for scene in (dict(text='Салхи',camera=[[0,900,0,130]]),dict(text='Салхи',movement='bad')):
+            with self.assertRaises(ValueError):rainy_mcp.validate(dict(title='Салхи',scenes=[scene]))
+    def test_html_layers(self):
+        import creative_engine
+        doc=fresh('Хавар',['Хавар мод ургана.'])
+        scene=doc['scenes'][0]
+        scene.update(camera=[[0,0,0,110]],model3d='custom',parts=scene58.landscape(scene['subtitle'],doc['title']))
+        result=creative_engine.timeline(doc['title'],[scene['subtitle']],doc['scenes'])
+        self.assertEqual(result['scenes'][0]['camera'],scene['camera'])
+        self.assertEqual(result['scenes'][0]['parts'],scene['parts'])
     def test_retry(self):
         lines=['Миний өгүүлбэр '+str(k) for k in range(6)]
         with patch('local_runtime.installed_model',return_value=True),patch('local_runtime.infer',side_effect=[{'lines':['Нэг ижил']*4},{'lines':lines[:4]},{'lines':lines[4:]}]):

@@ -109,3 +109,12 @@ def svg(items):
         shapes.append(f'<polygon points="{coords}" fill="{p["color"]}"/>')
     if not shapes:raise ValueError('Эхлээд вектор зургаа үүсгэнэ үү.')
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">'+''.join(shapes)+'</svg>'
+
+def carry(text,previous):
+    if not previous or not previous.get('parts'):return False
+    return bool(re.match(r'^(?:тэр|түүний|тэрхүү|энэ (?:нь|биет|эдлэл|машин|тэрэг|зүйл|объект|загвар))\b',text.strip(),re.I))
+
+def motion(text):
+    for pattern,kind in [('эргэлд|эргэн|эргэнэ|тойрно|эргэлт','spin'),('хөөр|дээш|манда|өгсөн','rise'),('бууж|доош|унаж','fall'),('давхи|хөдөлнө|хөдөлж|явна|зам дагуу','drive'),('нис|дүүл|хөв','fly')]:
+        if re.search(pattern,text,re.I):return kind
+    return 'auto'

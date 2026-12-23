@@ -54,6 +54,13 @@ def design(doc,plan,check,progress):
         if not scene.get('visualPrompt') and re.search(r'\d+\s*хувь',text):
             shot['effect']='chart'
             continue
+        if not scene.get('action58'):shot['action58']=scene58.motion(scene['subtitle'])
+        previous=(plan[i-1] if plan[i-1].get('parts') else doc['scenes'][i-1]) if i else None
+        if not scene.get('visualPrompt') and scene58.carry(scene['subtitle'],previous):
+            shot.update(model3d='custom',parts=[list(p) for p in previous['parts']])
+            if previous.get('environment'):shot['environment']=previous['environment']
+            created+=1
+            continue
         landscape=scene58.landscape(text,doc['title'])
         if landscape:
             shot.update(model3d='custom',parts=landscape,environment='forest')

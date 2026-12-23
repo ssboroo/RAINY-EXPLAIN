@@ -96,6 +96,8 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                                   'product':'turn'}.get(item.get('effect'),shot['move'])
                     from objects3d import preset
                     model=(scenes or [{} for _ in lines])[i]
+                    from scene58 import motion
+                    shot['action58']=model.get('action58') or motion(model.get('visualPrompt') or lines[i])
                     shot['camera']=model.get('camera',[])
                     if 'filmCount' in model:
                         shot.update(filmCount=model['filmCount'],filmIndex=model['filmIndex'])
