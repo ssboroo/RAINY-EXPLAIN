@@ -59,7 +59,7 @@ def verify(output):
             preview=wave_in.readframes(wave_in.getnframes())
         report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
-        for kind in KINDS:
+        for kind in (*KINDS,"auto-film"):
             try:
                 path=output/(kind+".mp4")
                 print("Rendering",kind,flush=True)
@@ -99,6 +99,17 @@ def verify(output):
         parts=generate('A blue toy truck with box body and four black wheels',session.check)
         export_glb('custom',parts,output/'truck.glb')
         report['generated_parts']=len(parts)
+        if rt.FROZEN:
+            # Ship a portable editable example alongside the installed-app report.
+            sample_doc=fresh("Ачааны машин",["Ачааны машин барааг нэг газраас нөгөө газарт хүргэдэг.",
+                                             "Эхний алхам бол ачаагаа тэвшин дээр зөв байрлуулах юм."])
+            sample_doc.update(profile="clear",pause=10)
+            sample_doc["scenes"][0].update(model3d="custom",parts=parts,effect="route")
+            sample_doc["scenes"][1].update(effect="flow",title="Ачаагаа байрлуулах")
+            sample_doc=normalize(sample_doc)
+            sample_doc["size"]=[1280,720]
+            (output/"Rainy-Truck.rainy").write_text(json.dumps(sample_doc,ensure_ascii=False,indent=2),encoding="utf8")
+            session.export(sample_doc,output/"Rainy-Truck.mp4","auto-film")
         report["errors"]=errors
         (output/"offline.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
         if errors:

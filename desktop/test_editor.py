@@ -32,6 +32,8 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     for enabled in (True,False):
                         await page.click("#new")
                         self.assertTrue(await page.is_checked("#autoPlan"))
+                        await page.locator("#autoGeometry").uncheck()
+                        await page.locator("#autoFilm").uncheck()
                         await page.locator("#autoPlan").set_checked(enabled)
                         await page.fill("#idea","Кофе")
                         await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
@@ -42,6 +44,20 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(await page.input_value("#line"),"Шинэхэн кофе.")
                         self.assertEqual(await page.input_value("#effect"),"orbit" if enabled else "coffee")
                         self.assertEqual(infer.call_count,1)
+                    await page.click("#new")
+                    for key in ("autoPlan","autoGeometry","autoFilm"):
+                        await page.locator("#"+key).check()
+                    await page.fill("#idea","Кофе")
+                    await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
+                    pieces=[["box","blue",i,0,0,1,1,1] for i in range(3)]
+                    with patch("objects3d.generate",return_value=pieces):
+                        await page.click("#create")
+                        await page.wait_for_selector("#watchBox[open]",timeout=15000)
+                    self.assertEqual(preview.call_args.args[1],"auto-film")
+                    self.assertEqual(preview.call_args.args[0]["scenes"][0]["parts"],pieces)
+                    self.assertEqual(await page.evaluate("doc.scenes[1].effect"),"chart")
+                    await page.keyboard.press("Escape")
+                    await page.wait_for_selector("#watchBox",state="hidden")
                     await page.click('[data-tab="ai"]')
                     for kind in KINDS:
                         await page.click(f'[data-engine="{kind}"]')

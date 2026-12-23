@@ -157,3 +157,16 @@ kbd{display:inline-block;font:600 12px ui-monospace,monospace;color:#93efdc;bord
 #proBox .gallery button{height:46px;padding:4px;justify-content:center}
 #proBox img{width:30px;height:30px}
 #proBox output{color:#ffbc83}
+
+/* Keep the recording, waveform and music controls separate on short displays. */
+#audio > *,#media > *,#ai > *{flex-shrink:0}
+#audio .row{flex-wrap:wrap}
+#audio .row label.grow{flex:1 1 96px}
+#audio .row button{padding:7px 8px;font-size:12px}
+#audio #takeName{overflow-wrap:anywhere;color:var(--mint)}
+#audio .sample{min-height:max-content}
+#audio #speakerLabel{overflow-wrap:anywhere}
+#importBox{max-height:92vh}
+#importBox > *{flex-shrink:0}
+#importBox .row:has(input){flex-direction:row;cursor:pointer;align-items:center}
+#importBox input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--mint)}
