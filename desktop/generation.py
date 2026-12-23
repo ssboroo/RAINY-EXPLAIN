@@ -53,6 +53,9 @@ def generate(session,doc,args,pack):
     if pack=='art' and index is None:
         ids=[i for i in ids if not scenes[i].get('picture') and not scenes[i].get('parts')
              and scenes[i].get('model3d','auto')=='auto']
+    if pack=='art' and args.get('automatic'):
+        from orchestration import route
+        ids=[i for i in ids if route(scenes[i])=='rainy-mix' or scenes[i].get('visualPrompt')]
     if not ids:return []
     with tempfile.TemporaryDirectory(dir=session.root) as tmp:
         tmp=Path(tmp)

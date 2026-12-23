@@ -97,6 +97,16 @@ window.Rainy = (() => {
       const pan=/баруун|давхи|нис|хурд/i.test(prompt)?1:/зүүн/i.test(prompt)?-1:0
       const k=Math.max(W/im.width,H/im.height)*(1.04+.1*(/холдо|ухар|цааш/i.test(prompt)?1-glide:glide))
       g.drawImage(im,(W-im.width*k)*(.5+pan*(glide-.5)*.9),(H-im.height*k)*.5,im.width*k,im.height*k)
+      for(const item of s.vectors||[]){
+        g.save()
+        g.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)
+        g.fillStyle=item.color
+        g.beginPath()
+        for(const [px,py] of item.points)g.lineTo(px*W/1000,py*H/1000)
+        g.closePath()
+        g.fill()
+        g.restore()
+      }
       if(m.captions){
         const grad=g.createLinearGradient(0,H*.6,0,H)
         grad.addColorStop(0,'#070b1400');grad.addColorStop(1,'#070b14e6')

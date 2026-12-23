@@ -14,8 +14,8 @@ def configure():
     data=dict(mcpServers={'rainy':server})
     for name in ('Claude/claude_desktop_config.json','Gemini/.gemini/settings.json'):
         write(ROOT/name,data)
-    write(ROOT/'ChatGPT/plugin.json',dict(name='rainy-explain',version='5.1.0',description='Local Mongolian video studio',extensions={'com.openai':{'requires_local_executor':True}}))
-    write(ROOT/'ChatGPT/mcp.json',dict(mcpServers={'rainy':dict(server,type='stdio')}))
+    write(ROOT/'ChatGPT/plugin.json',dict({'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'},name='rainy-explain',version='5.1.0',description='Local Mongolian video studio',extensions={'com.openai':{'requires_local_executor':True}}))
+    write(ROOT/'ChatGPT/mcp.json',dict({'$schema':'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'},mcpServers={'rainy':dict(server,type='stdio')}))
     if (BASE/'MCP.md').exists():(ROOT/'MCP.md').write_bytes((BASE/'MCP.md').read_bytes())
     return ROOT
 
@@ -24,6 +24,18 @@ def obj(**props):
 def string(n):return dict(type='string',minLength=1,maxLength=n)
 scene=obj(text=string(155))
 scene['properties'].update(prompt=string(500),parts=dict(type='array',maxItems=64,items=dict(type='array',minItems=8,maxItems=31,items={'type':['string','number']}),description='[shape,color,x,y,z,width,height,depth] optional rotation degrees rx,ry,rz. shape box sphere cylinder cone torus capsule diamond tube. loft requires rotation plus five [centerX,centerZ,width,depth] flattened 0..1 profiles. color mint gold pearl navy coral steel blue glass.'))
+def vectors(items):
+    if not isinstance(items,list) or len(items)>64:raise ValueError('Too many polygons')
+    for poly in items:
+        if set(poly)!={'points','dx','dy','color'} or not re.fullmatch('#[0-9A-Fa-f]{6}',poly['color']):raise ValueError('Invalid polygon')
+        pts=poly['points']
+        if not isinstance(pts,list) or not 3<=len(pts)<=64:raise ValueError('Invalid polygon size')
+        for pair in pts+[[poly['dx'],poly['dy']]]:
+            if not isinstance(pair,list) or len(pair)!=2 or any(type(x) not in (int,float) or not -1000<=x<=1000 for x in pair):raise ValueError('Invalid point')
+    return items
+num=dict(type='number',minimum=-1000,maximum=1000)
+points=dict(type='array',minItems=3,maxItems=64,items=dict(type='array',minItems=2,maxItems=2,items=num))
+scene['properties']['vectors']=dict(type='array',description='Custom animated polygons over landscape, coordinates in thousandths of frame, dx and dy are end offsets. Use #RRGGBB. Excludes 3D parts.',maxItems=64,items=obj(color=string(7),points=points,dx=num,dy=num))
 schema=obj(title=string(80),scenes=dict(type='array',minItems=1,maxItems=30,items=scene))
 TOOLS=[dict(name='rainy_project',description='Create editable Mongolian scenes locally. Use Cyrillic narration. Include custom parts for 3D or a visual prompt for illustration.',inputSchema=schema),
        dict(name='rainy_render',description='Create a new editable project and render a local MP4 with offline narration.',inputSchema=schema),
@@ -35,10 +47,11 @@ def validate(a):
     if set(a)!={'title','scenes'} or not isinstance(a['scenes'],list) or not 1<=len(a['scenes'])<=30:raise ValueError('Invalid project')
     line(a['title'],80)
     for s in a['scenes']:
-        if set(s)-{'text','parts','prompt'}:raise ValueError('Unknown field')
+        if set(s)-{'text','parts','prompt','vectors'}:raise ValueError('Unknown field')
         line(s['text'],155)
         if 'prompt' in s:line(s['prompt'],500)
         parts=s.get('parts',[])
+        if vectors(s.get('vectors',[])) and parts:raise ValueError('Choose 2D or 3D')
         if not isinstance(parts,list) or len(parts)>64:raise ValueError('Invalid parts')
         for p in parts:
             if not isinstance(p,list) or len(p) not in (8,11,31) or any(type(n) not in (int,float) or not math.isfinite(n) or abs(n)>1000 for n in p[2:]):raise ValueError('Invalid coordinates')
@@ -70,8 +83,10 @@ def render_job(job):
         a=validate(req['project'])
         doc=fresh(a['title'],[s['text'] for s in a['scenes']])
         for s,r in zip(doc['scenes'],a['scenes']):
+            if r.get('vectors'):s.update(vectors=r['vectors'])
             if r.get('parts'):s.update(model3d='custom',parts=r['parts'])
             if r.get('prompt'):s.update(visualPrompt=r['prompt'])
+        doc['size']=[1280,720]
         doc=normalize(doc)
         with tempfile.TemporaryDirectory() as tmp:
             session=Session(Path(tmp))

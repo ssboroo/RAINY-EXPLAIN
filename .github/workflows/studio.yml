@@ -172,6 +172,8 @@ jobs:
             if (Test-Path offline-failure.txt) { Get-Content offline-failure.txt }
             if ($result.ExitCode -or !(Test-Path samples/engines/offline.json)) {throw 'Installed offline render failed'}
             Get-Content samples/engines/offline.json
+            & "$homeDir\runtime\python\python.exe" -I -X utf8 desktop/verify_mcp.py "$homeDir"
+            if ($LASTEXITCODE) {throw "Installed MCP test failed"}
             $result=Start-Process -FilePath $app -ArgumentList '--window-test' -PassThru -Wait
             if (Test-Path window-error.txt) {Get-Content window-error.txt}
             if ($result.ExitCode -or !(Test-Path native-preview.png)) {throw 'Installed desktop preview failed'}

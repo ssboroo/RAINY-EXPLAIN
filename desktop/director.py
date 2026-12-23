@@ -107,7 +107,7 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                     elif pictures.get(i):
                         shot.update(three=False,image=picture_data(pictures[i]))
                         if model.get("aiArt"):
-                            shot.update(fullArt=True, caption=lines[i] if captions else "")
+                            shot.update(fullArt=True,vectors=model.get('vectors',[]), caption=lines[i] if captions else "")
                             brief=model.get("visualPrompt") or lines[i]
                             shot["travel"]=-1 if re.search("холдо|ухар|цааш",brief,re.I) else 1
                             shot["pan"]=1 if re.search("баруун|давхи|нис|хурд",brief,re.I) else -1 if "зүүн" in brief else 0

@@ -72,6 +72,9 @@ def normalize(doc):
             if not isinstance(value,str) or len(value)>500:
                 raise ValueError("Дүрслэлийн тайлбар эсвэл яриа хэт урт байна.")
             if value.strip():scene[field]=value.strip()
+        if scenes[i].get('vectors'):
+            from rainy_mcp import vectors
+            scene['vectors']=vectors(scenes[i]['vectors'])
         if scenes[i].get("aiArt") is True:scene["aiArt"]=True
         scene["icon"] = clean["scenes"][i]["icon"]
         scene.update(layer_settings(scenes[i]))

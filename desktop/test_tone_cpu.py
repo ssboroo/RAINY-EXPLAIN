@@ -15,3 +15,6 @@ if __name__=='__main__':
         ai_worker.convert(Path('dist/tone'),p/'0.wav',[(p/'1.wav',p/'out.wav')],lambda:None,print)
         verify_wav(p/'out.wav')
         assert (p/'out.wav').read_bytes() not in [(p/f'{i}.wav').read_bytes() for i in range(2)]
+        Path('samples').mkdir(exist_ok=True)
+        for name,label in [('0','reference'),('1','source'),('out','converted')]:
+            (Path('samples')/('Tone-'+label+'.wav')).write_bytes((p/(name+'.wav')).read_bytes())

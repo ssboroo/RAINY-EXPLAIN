@@ -97,6 +97,16 @@ window.paint=frame=>{
    const scale=Math.max(W/img.naturalWidth,H/img.naturalHeight)*(1.04+.1*travel)
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale
    c.drawImage(img,(W-w)*(.5+s.pan*(glide-.5)*.9),(H-h)*.5,w,h)
+      for(const item of s.vectors||[]){
+        c.save()
+        c.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)
+        c.fillStyle=item.color
+        c.beginPath()
+        for(const [px,py] of item.points)c.lineTo(px*W/1000,py*H/1000)
+        c.closePath()
+        c.fill()
+        c.restore()
+      }
    if(s.caption){
      const grad=c.createLinearGradient(0,H*.58,0,H)
      grad.addColorStop(0,'#070b1400');grad.addColorStop(1,'#070b14e6')

@@ -269,7 +269,7 @@ async function suggest(all=false,useModel=false){
     }
   });
   refresh();
-  if(draw&&(!geometry||res.scenes.some(s=>!s.model3d))){await generateMedia('art',all);return res}
+  if(draw&&(!geometry||res.scenes.some(s=>!s.model3d))){await generateMedia('art',all,true);return res}
   if(res.created!==undefined){
     info((res.model?'AI':'Дүрэм')+' · 3D үүссэн '+res.created+' · Орлуулах дүрслэл '+res.failed);
     return res;
@@ -461,10 +461,10 @@ function packState(){
   $('cloneHere').disabled=$('cloneAll').disabled=!cfg.packs.voice;
   on('mcpConfig',async()=>info(await api('mcpConfig')));
 }
-async function generateMedia(pack,all=false){
+async function generateMedia(pack,all=false,automatic=false){
   pause();
   if(!cfg.packs[pack])return;
-  const args={pack,doc,index:all?null:idx};
+  const args={pack,doc,automatic,index:all?null:idx};
   if(pack==='voice'){
     if(!reference||!$('ownVoice').checked){
       tab('audio');$('personalVoice').open=true;
@@ -474,6 +474,7 @@ async function generateMedia(pack,all=false){
     Object.assign(args,{reference,consent:true});
   }
   const results=await work(pack==='voice'?'Өөрийн өнгөөр монгол яриа үүсгэж байна…':'Шинэ дүрслэл зурж байна…','generateMedia',args);
+  if(!results.length&&automatic)return;
   if(!results.length)return info('Зураггүй үзэгдэл алга. Энэ үзэгдлийг дахин зурахын тулд Шинэ зураг дарна уу.');
   if(pack==='art'){
     for(const [,path] of results)photos.set(path,await api('image',path));
