@@ -274,7 +274,9 @@ class Session:
         if index is not None:
             if type(index) is not int or not 0<=index<len(doc['scenes']):raise ValueError("Үзэгдлээ сонгоно уу.")
             doc=dict(doc,scenes=[doc['scenes'][index]])
-        doc=dict(doc,size=[n//3 for n in doc['size']])
+        height=doc.get("previewSize",360)
+        if height not in (360,720,1080):raise ValueError("Урьдчилж харах хэмжээг шалгана уу.")
+        doc=dict(doc,size=[2*round(n*height/min(doc['size'])/2) for n in doc['size']])
         with tempfile.TemporaryDirectory(dir=self.root) as tmp:
             root=Path(tmp)
             mp4=root/'preview.mp4'
@@ -289,7 +291,7 @@ class Session:
         key='clips/preview-'+os.urandom(8).hex()+'.webm'
         output=self.root/Path(key).name
         local_runtime.execute([encoder(),'-v','error','-i',str(mp4),'-c:v','libvpx','-deadline','realtime',
-             '-cpu-used','6','-b:v','1800k','-g','30','-c:a','libopus','-b:a','96k',str(output)],root,self.check)
+             '-cpu-used','6','-b:v','5000k','-g','30','-c:a','libopus','-b:a','96k',str(output)],root,self.check)
         for old in list(self.clips):
             if old.startswith('clips/preview-'):
                 try:self.clips.pop(old).unlink(missing_ok=True)
@@ -480,6 +482,7 @@ class Session:
                 if action=="listen":
                     return await asyncio.to_thread(self.preview_voice,doc,index)
             if action=="preview":
+                doc["previewSize"]=args.get("previewSize",360)
                 return await asyncio.to_thread(self.preview,doc,kind,args.get("index"))
             if action=="prepare":
                 return await asyncio.to_thread(self.prepare,doc,True)

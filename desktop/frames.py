@@ -4,7 +4,7 @@ from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
 from glyphs import MASKS
 
-FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080)}
+FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080),'16:9  •  720p':(1280,720),'9:16  •  720p':(720,1280),'16:9  •  4K':(3840,2160),'9:16  •  4K':(2160,3840)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
         'Үйл явц':'flow','Байршил':'route','Онцлох үг':'type','Уриалга':'action'}
 WORDS={

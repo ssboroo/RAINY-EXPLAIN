@@ -10,36 +10,7 @@ from pathlib import Path
 import local_runtime as runtime
 from engine import encoder, install, mix_audio
 
-MANIM = '''import json
-from pathlib import Path
-from manim import Scene, Text, VGroup, Circle, FadeIn, UP, config
-
-movie = json.loads(Path(__file__).with_name("timeline.json").read_text(encoding="utf8"))
-config.pixel_width, config.pixel_height = movie["size"]
-config.frame_rate = 30
-config.frame_width = 8 * config.pixel_width / config.pixel_height
-config.frame_height = 8
-
-class Rainy(Scene):
-    def construct(self):
-        self.camera.background_color = "#0b1121"
-        for s in movie["scenes"]:
-            title = Text(s["title"] or s["subtitle"], font_size=64, color=s["accent"])
-            caption = Text(s["subtitle"], font_size=30)
-            for label in (title, caption):
-                if label.width > config.frame_width * .86:
-                    label.scale_to_fit_width(config.frame_width * .86)
-            ring = Circle(radius=1.1, color=s["accent"], stroke_width=9)
-            group = VGroup(ring, title)
-            if movie.get("captions", True):
-                group.add(caption)
-            group.arrange(-UP, buff=.45)
-            duration = s["frames"] / 30
-            intro = min(.5, duration / 2)
-            self.play(FadeIn(group, shift=UP*.25), run_time=intro)
-            self.wait(duration-intro)
-            self.clear()
-'''
+MANIM = Path(__file__).with_name('lesson.py').read_text(encoding='utf8')
 
 MOTION = '''import {makeScene2D, Txt} from '@motion-canvas/2d';
 import {createRef, waitFor} from '@motion-canvas/core';
@@ -78,22 +49,26 @@ def composition(movie, give):
     # Tabler glyphs into transparent, accent-coloured illustrations.
     out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
-           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:Arial,sans-serif;overflow:hidden;',
-           'background:radial-gradient(ellipse at 70% 35%,var(--tint),transparent 68%),#0a1020;color:white}',
+           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden;',
+           'background:radial-gradient(ellipse at 72% 42%,var(--tint),transparent 56%),linear-gradient(135deg,#080f21,#15273e);color:white}',
            'h1,p,small,.seal{position:absolute;margin:0;overflow-wrap:anywhere}',
-           'h1{line-height:1.08;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
+           'h1{line-height:1.12;text-wrap:balance;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
            'small{top:8%;left:7%;font-weight:bold;font-size:.031em;letter-spacing:.12em;color:var(--ink)}',
-           'p{left:7%;width:86%;bottom:7%;font-size:.039em;line-height:1.28;color:#deebff;text-align:center}',
+           'p{left:7%;width:86%;bottom:6%;font-size:.037em;line-height:1.26;color:#deebff;text-align:center;text-wrap:balance}',
            '.seal{width:.46em;height:.46em;top:47%;left:73%;transform:translate(-50%,-50%);',
-           'border-radius:50%;background:var(--tint);outline:.003em solid var(--ink)}',
+           'border-radius:50%;background:linear-gradient(130deg,var(--tint),#061429);outline:.002em solid var(--ink);box-shadow:0 .04em .12em #0005,inset 0 .02em .08em var(--tint)}',
            '.seal i{position:absolute;inset:23%;background:var(--ink);mask-size:contain;mask-mode:luminance}',
            '.seal:after{content:"";position:absolute;inset:-9%;border-radius:50%;border:.008em solid transparent;',
            'border-top-color:var(--ink);border-right-color:var(--ink);animation:turn var(--duration) linear both}',
+           '.seal:before{content:"";position:absolute;inset:-22%;border-radius:50%;border:.002em dashed var(--ink);opacity:.46;animation:turn var(--duration) linear reverse both}'
+           'section:after{content:"";position:absolute;bottom:2.5%;left:7%;width:86%;height:.004em;background:var(--ink);transform-origin:left;animation:trace var(--duration) linear both}'
+           '@keyframes trace{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
+           'strong{font-size:.099em;position:absolute;inset:0;display:grid;place-items:center;color:var(--ink)}'
            '@keyframes turn{from{transform:rotate(-120deg)}to{transform:rotate(160deg)}}',
            '@keyframes rise{from{transform:translateY(.4em);opacity:0}to{transform:none;opacity:1}}',
            'h1 span{display:block;animation:rise .48s both}',
            '@media(max-aspect-ratio:6/5){h1{top:62%;width:86%;text-align:center}',
-           '.seal{left:50%;top:30%;width:.34em;height:.34em}p{bottom:8%}}',
+           '.seal{left:50%;top:30%;width:.34em;height:.34em}p{bottom:6%;font-size:.032em}}',
            '</style></head><body>',opening]
     start=0
     for i,s in enumerate(movie["scenes"]):
@@ -107,12 +82,15 @@ def composition(movie, give):
         image="data:image/png;base64,"+MASKS[key]
         title=s["title"] or s["subtitle"]
         size=min(.106, (1.95 if w>h*1.2 else 2.3)/max(1,len(title))**.85)
+        import re
+        value=re.search(r'[0-9]+(?:[.,][0-9]+)?\s*%',s['subtitle'])
+        art=(f'<strong>{value.group()}</strong>' if value else f'<i style="mask-image:url({image})"></i>')
         caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
         accent=s["accent"]
         out.append(f'<section id="s{i}" {attrs} data-duration="{duration}" '
                    f'style="--ink:{accent};--tint:{accent}29;--duration:{duration}s">'
                    f'<small>{i+1:02d} / {len(movie["scenes"]):02d}</small>'
-                   f'<div class="seal"><i style="mask-image:url({image})"></i></div>'
+                   f'<div class="seal">{art}</div>'
                    f'<h1 style="font-size:{size:.4f}em"><span {motion}>{html.escape(title)}</span></h1>'
                    f'{caption}</section>')
         start+=s["frames"]
@@ -204,8 +182,8 @@ def external_render(kind, target, doc, prepared, check, progress):
         seconds=sum(lengths)/30
         w,h=doc["size"]
         runtime.execute([encoder(),"-v","error","-i",str(clip),"-i",str(audio),"-map","0:v:0","-map","1:a:0",
-                        "-vf",f"fps=30,scale={w}:{h},tpad=stop_mode=clone:stop_duration={seconds}","-t",str(seconds),
-                        "-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",
+                        "-vf",f"fps=30,scale={w}:{h}:flags=lanczos,tpad=stop_mode=clone:stop_duration={seconds}","-t",str(seconds),
+                        "-c:v","libx264","-crf","14","-preset","fast","-pix_fmt","yuv420p","-c:a","aac","-b:a","256k","-ar","48000","-movflags","+faststart",
                         str(root/"final.mp4")],root,check,timeout=900,logname="mux.log")
         files=[]
         for ext in (".wav",".srt"):

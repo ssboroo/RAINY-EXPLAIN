@@ -150,7 +150,7 @@ def composite(source,target,scenes,lengths,size,check):
     graph=root/"layers.txt"
     graph.write_text(";\n".join(filters),encoding="ascii")
     cmd+=["-filter_complex_script",str(graph),"-map",f"[{base}]","-map","0:a:0",
-          "-c:v","libx264","-preset","fast","-crf","15","-pix_fmt","yuv420p",
+          "-c:v","libx264","-preset","fast","-crf","14","-pix_fmt","yuv420p",
           "-c:a","copy","-movflags","+faststart",str(root/"composite.mp4")]
     runtime.execute(cmd,root,check,logname="composite.log")
     check()

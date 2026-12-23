@@ -1,6 +1,6 @@
-RAINY EXPLAIN 4.7 • Windows 10/11 x64
+RAINY EXPLAIN 5.0 • Windows 10/11 x64
 
-Rainy-Explain-4.7-Offline-Setup-x64.exe файлыг ажиллуулна. Интернэтгүй үед ч бүрэн суулгана.
+Rainy-Explain-5.0-Offline-Setup-x64.exe файлыг ажиллуулна. Интернэтгүй үед ч бүрэн суулгана.
 Хөтөч, Qwen, монгол дуу болон таван хөдөлгүүр, гурван шинэ горим хамт сууна. Программын runtime, voice хавтсыг бүү зөөгөөрэй.
 Хуучин горимд RAINY-Video-Studio.exe --classic командаар орно. Дууны voice хавтсыг EXE-тэй хамт байлгана.
 

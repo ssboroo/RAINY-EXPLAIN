@@ -29,5 +29,5 @@ def verify():
         assert out.with_suffix('.srt').read_text(encoding='utf-8-sig').count('-->')==5
         assert out.with_suffix('.wav').stat().st_size>5000
         subprocess.run([encoder(),'-v','error','-i',str(out),'-map','0:a','-map','0:v','-f','null','-'],check=True)
-    print('27 layout checks and five-scene audiovisual export passed')
+    print(f'{len(FORMATS)*len(STYLES)} layout checks and five-scene audiovisual export passed')
 if __name__=='__main__':verify()

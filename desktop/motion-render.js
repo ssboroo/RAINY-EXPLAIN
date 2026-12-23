@@ -38,7 +38,13 @@ window.motionPlayer = async function (canvas, movie) {
                          height:radius*1.9/Math.max(1,ratio)}));
       }
       const bars=[];
-      if(!clip.photo){
+      const match=clip.subtitle.match(/(\d+(?:[.,]\d+)?)\s*%/);
+      const amount=match?Math.min(1,parseFloat(match[1].replace(',','.'))/100):1;
+      if(!clip.photo&&match){
+        art.add(new Txt({text:match[0],fontFamily:'Arial',fontSize:radius*Math.min(.62,3/match[0].length),fontWeight:700,fill:'#f9fcff'}));
+      }else if(!clip.photo&&clip.artwork&&clip.effect!=='waves'){
+        art.add(new Img({src:clip.artwork,width:radius*1.28,height:radius*1.28}));
+      }else if(!clip.photo){
         for(let j=0;j<7;j++){
           const bar=new Rect({fill:color,x:(j-3)*radius*.212,width:radius*.125,
                               radius:radius*.06,opacity:.45+j*.09});
@@ -53,6 +59,11 @@ window.motionPlayer = async function (canvas, movie) {
         return new Txt({text,fontFamily:'Arial',fontSize,fontWeight:700,fill:'#f5f8ff',
                         width,textWrap:true,textAlign:'center',...props});
       }
+      const stars=[];
+      for(let j=0;j<8;j++){
+        const point=new Circle({size:short*(j%2?.009:.016),fill:color,opacity:.45+j*.055});
+        art.add(point);stars.push(point);
+      }
       const header=label(clip.title||clip.subtitle,width,short*.101,3,{x,y});
       const counter=label(String(i+1).padStart(2,'0')+'   /   '+String(movie.scenes.length).padStart(2,'0'),
                           short*.35,short*.027,1,{x:-w*.36,y:-h*.412,fill:color});
@@ -66,8 +77,12 @@ window.motionPlayer = async function (canvas, movie) {
         const intro=easeOutCubic(Math.min(1,t*4.8));
         header.y(y+(1-intro)*short*.067);
         header.opacity(.25+.75*intro);
-        art.scale(.75+.25*intro);
-        ring.end(easeInOutCubic(Math.min(1,t*1.55)));
+        art.scale(.82+.18*intro);
+        stars.forEach((point,j)=>{
+          const a=j*Math.PI/4+t*.84,r=radius*(1.46+.085*Math.cos(t*6+j));
+          point.x(Math.cos(a)*r);point.y(Math.sin(a)*r);
+        });
+        ring.end(amount*easeInOutCubic(Math.min(1,t*1.55)));
         line.width(w*t);line.x(w*(t-1)/2);
         bars.forEach((b,j)=>b.height(radius*(.16+intro*(.55+.48*Math.sin(j*1.37+t*9)))));
         yield;

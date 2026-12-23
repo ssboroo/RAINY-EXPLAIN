@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src data: 'self'">
-<title>RAINY EXPLAIN 4.7 • Видео студи</title>
+<title>RAINY EXPLAIN 5.0 • Видео студи</title>
 <link rel="stylesheet" href="editor.css">
 <script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 4.7</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.0</span></div>
   <button id="new" data-i="plus">Шинэ</button>
   <button id="pro" class="primary">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
@@ -99,7 +99,8 @@
     <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
     <label>Үзэгдэл хоорондын шилжилт<select id="fade"><option value="0">Шууд</option><option value="6">Уусах · 0.2 с</option><option value="12">Уусах · 0.4 с</option><option value="24">Уусах · 0.8 с</option></select></label>
     <div class="row"><button id="oneAI" class="primary grow">AI найруулга</button><button id="oneWatch">▶ Үзэх</button></div>
-    <label>3D загвар · энэ үзэгдэл<select id="model3d"><option value="auto">Автомат</option><option value="saturn">Санчир гараг</option><option value="city">Шөнийн хот</option><option value="satellite">Хиймэл дагуул</option><option value="wind">Салхин сэнс</option><option value="castle">Цайз</option><option value="molecule">Молекул</option><option value="custom">Өөрийн биет</option></select></label>
+    <label>Урьдчилж үзэх чанар<select id="previewSize"><option value="360">360p · Хурдан</option><option value="720" selected>720p · Тод</option><option value="1080">1080p · Бүтэн</option></select></label>
+    <label>3D загвар · энэ үзэгдэл<select id="model3d"><option value="auto">Автомат</option><option value="saturn">Санчир гараг</option><option value="city">Шөнийн хот</option><option value="satellite">Хиймэл дагуул</option><option value="solar">Нарны эрчим хүч</option><option value="forest">Шилмүүст ой</option><option value="wind">Салхин сэнс</option><option value="castle">Цайз</option><option value="molecule">Молекул</option><option value="custom">Өөрийн биет</option></select></label>
     <div class="row"><button class="grow" id="build3d">＋ 3D биет засах</button><button id="glb" title="Сонгосон 3D загварыг хадгалах">GLB ↓</button></div><small>Загвараа AI · 3D эсвэл AI · 2D + 3D горимоор үзнэ.</small>
     <button id="applyAuto" data-i="stars">Текстэд тааруулах</button>
   </section>

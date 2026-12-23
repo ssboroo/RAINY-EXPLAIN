@@ -1,8 +1,10 @@
+import {sky} from './scenery.mjs'
+let plate
 import {assembly} from './solids.mjs'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const canvas=document.querySelector('#art'),c=canvas.getContext('2d',{alpha:false})
-const W=canvas.width,H=canvas.height,land=W/H>1.24,U=Math.min(W,H),D=Math.round(U*(land?.8:W===H?.56:.68))
+const W=canvas.width,H=canvas.height,land=W/H>1.24,U=Math.min(W,H),D=Math.round(U*(land?.87:W===H?.545:.74))
 const prev=document.createElement('canvas');prev.width=W;prev.height=H
 const tau=2*Math.PI
 let title,count,fade,s,index,start=0,renderer,world,camera,group,img,accent
@@ -29,13 +31,15 @@ function geometry(){
 async function build(){
   if(!renderer){
     renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
-    renderer.setSize(D,D)
+    renderer.setSize(Math.min(2304,Math.round(D*1.22)),Math.min(2304,Math.round(D*1.22)))
+    renderer.toneMapping=T.ACESFilmicToneMapping
+    renderer.toneMappingExposure=1.14
     camera=new T.PerspectiveCamera(34,1,.05,40)
     camera.position.set(0,.28,4.45);camera.lookAt(0,0,0)
   }
   world=new T.Scene()
-  world.add(new T.HemisphereLight(0xf5f8ff,0xb3b8ea,1.7))
-  for(const [x,y,z,color,power] of [[3,5,4,0xffefd4,2.2],[-4,1,-3,0x7fdfff,3.5]]){
+  world.add(new T.HemisphereLight(0xf5f8ff,0x8194c1,1.44))
+  for(const [x,y,z,color,power] of [[-3,5,4,0xffebcb,3.25],[4,2,-3,0x94dbff,4.9],[2,-1,3,0xa0caff,.63]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);world.add(light)
   }
   // Place the subject inside an actual depth field with deterministic parallax.
@@ -52,7 +56,7 @@ async function build(){
   const box=new T.Box3().setFromObject(model)
   model.position.sub(box.getCenter(new T.Vector3()))
   group=new T.Group();group.add(model)
-  group.scale.setScalar(2.05/Math.max(...box.getSize(new T.Vector3()).toArray()))
+  group.scale.setScalar(2.28/Math.max(.001,box.getSize(new T.Vector3()).length()*.84,...box.getSize(new T.Vector3()).toArray()))
   world.add(group)
 }
 window.loadShot=async(shot,i)=>{
@@ -61,6 +65,7 @@ window.loadShot=async(shot,i)=>{
    if(s.three)world.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
  }
  s=shot;index=i;accent=s.accent||['#6aefd4','#ffb85e','#a7afff','#fe9387'][i%4]
+ plate=sky(W,H,land?W*.72:W*.5,land?H*.5:H*.34,s,accent)
  if(s.three)await build()
  else{img=new Image();img.src=s.image||svgGraphic();await img.decode()}
 }
@@ -85,17 +90,9 @@ window.paint=frame=>{
  const f=Math.min(s.frames-1,Math.max(0,frame-start)),t=f/s.frames
  const [a,b,d]=s.phases[f]||[1,1,1]
  const x=land?W*.72:W*.5,y=land?H*.5:H*.34
- const bg=c.createRadialGradient(x,y,0,x,y,W*.78)
- bg.addColorStop(0,['#174956','#573849','#30396e','#5c3444'][index%4]);bg.addColorStop(1,'#070f22')
- c.fillStyle=bg;c.fillRect(0,0,W,H)
- c.save()
- if(s.model==='saturn'||s.model==='satellite'){
-   for(let i=1;i<190;i++){
-     c.fillStyle='rgba(210,235,255,'+(.33+.25*Math.sin(i+t*5))+')'
-     c.fillRect(((i*377.91+t*14)%W),((i*i*63.7)%H),1+i%3,1+i%3)
-   }
- }
- c.restore()
+ const glide=.5-.5*Math.cos(t*Math.PI)
+ c.drawImage(plate,-U*.016*glide,0,W+U*.016,H)
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  c.save();c.translate(x,y)
  for(let j=0;j<(s.model?0:3);j++){
    c.strokeStyle=accent+'30';c.lineWidth=U*.001
@@ -103,25 +100,25 @@ window.paint=frame=>{
    const angle=j*2.7+t*(j+1)*.64
    c.fillStyle=accent;c.beginPath();c.arc(D*(.46+j*.048)*Math.cos(angle),D*(.46+j*.048)*Math.sin(angle),U*.004,0,tau);c.fill()
  }
- if(s.three&&[2,4,5,7,8,9,10,11,12,13,14,15].includes(s.obj)){
-   c.save();c.scale(1,.12)
-   let sh=c.createRadialGradient(0,D*3,0,0,D*3,D*.34)
-   sh.addColorStop(0,'#030814aa');sh.addColorStop(1,'#03081400')
-   c.fillStyle=sh;c.fillRect(-D*.5,D*2.5,D,D);c.restore()
+ if(s.three&&!['saturn','satellite','molecule'].includes(s.model)){
+   c.save();c.translate(0,D*.38);c.scale(1,.14)
+   const sh=c.createRadialGradient(0,0,0,0,0,D*.385)
+   sh.addColorStop(0,'#010714aa');sh.addColorStop(1,'#01071400')
+   c.fillStyle=sh;c.fillRect(-D*.4,-D*.4,D*.8,D*.8);c.restore()
  }
  c.globalAlpha=b
- const lift=s.move==='rise'?.1*(.5-t):.022*Math.sin(t*tau)
+ const lift=['wind','solar','city','forest','castle'].includes(s.model)?0:s.move==='rise'?.062*(.5-t):.014*Math.sin(t*tau)
  c.translate(s.move==='drive'?(t-.5)*D*.24:s.move==='orbit'?D*.064*Math.cos(t*tau):0,D*(lift+.15*(1-b)))
  const k=.76+b*.21+.04*t
  c.scale(k,k)
  if(s.three){
    group.rotation.y=(s.move==='turn'?2.8:1.1)*(t-.5)+.55*(1-a)
-   if(s.model)group.rotation.y=.72*(t-.5)
-   if(s.model==='city'||s.model==='castle')group.rotation.x=.32
+   if(s.model)group.rotation.y=.87*(glide-.5)
+   if(['city','castle','solar','forest','wind'].includes(s.model)){group.rotation.x=s.model==='wind'?.23:.39;group.rotation.y=.21+.51*glide}
    else group.rotation.x=.13*Math.sin(t*tau)
    group.children[0].children.forEach((m,j)=>{if(!s.image&&!s.model)m.rotation.z=t*(1+j*.33)})
    const rotor=group.getObjectByName('rotor')
-   if(rotor)rotor.rotation.z=t*2*tau
+   if(rotor)rotor.rotation.z=.18+f/30*1.46
    camera.position.set(.26*Math.sin(t*3),.3-.22*t,4.65-.35*t)
    camera.lookAt(0,0,0)
    renderer.render(world,camera)
@@ -140,20 +137,42 @@ window.paint=frame=>{
  }
  c.restore()
  c.save()
- const left=W*.067,tw=land?W*.39:W*.866
- c.fillStyle=accent;c.globalAlpha=a;type(.029*U,600)
- c.fillText(s.heading||title,left,.08*H,.72*W)
- c.textAlign='right';c.fillText(String(index+1).padStart(2,'0')+' / '+String(count).padStart(2,'0'),W-left,.08*H,.13*W)
- const [rows,h]=lines(s.text,tw,land?.60*H:.25*H,U*(land?.072:.066))
+ const left=W*.062,tw=land?W*.398:W*.87
+ const heading=s.heading||title
+ const showHeading=s.text!==heading&&heading.length<=50&&s.text.length<126&&(land||W<H)
+ const label=showHeading||s.text===heading?title:heading
+ c.fillStyle=accent;c.globalAlpha=a
+ c.fillRect(left,.073*H,U*.043,U*.005)
+ type(.026*U,600);c.textBaseline='middle'
+ c.fillText(label,left+U*.063,.075*H,.62*W)
+ c.textAlign='right';c.fillStyle='#d8e9f8'
+ c.fillText(String(index+1).padStart(2,'0')+'   /   '+String(count).padStart(2,'0'),W-left,.075*H,.14*W)
+ const [rows,h]=lines(s.text,tw,land?(showHeading?.36:.58)*H:(showHeading?.155:.245)*H,U*(showHeading?(land?.044:.052):land?.069:.061))
  c.textAlign=land?'left':'center'
- c.fillStyle='#f6f8ff';c.textBaseline='middle';c.globalAlpha=d
- const cy=H*(land?.5:.766)+(1-d)*U*.05
- rows.forEach((row,j)=>c.fillText(row.trim(),land?left:W/2,cy+(j-(rows.length-1)/2)*h*1.2,tw))
+ const [head,hh]=showHeading?lines(heading,tw,H*(land?.215:.105),U*.083):[[],0]
+ const block=head.length*hh*1.09+(showHeading?U*.037:0)+rows.length*h*1.22
+ let cy=H*(land?.5:showHeading?.72:.763)-block/2
+ if(showHeading){
+   type(hh,750);c.fillStyle='#f9fbff'
+   head.forEach((line,j)=>c.fillText(line.trim(),land?left:W/2,cy+(j+.5)*hh*1.09,tw))
+   cy+=head.length*hh*1.09+U*.037
+ }
+ type(h,showHeading?500:700)
+ c.fillStyle=showHeading?'#d2e3f3':'#f6f8ff'
+ rows.forEach((row,j)=>{
+   const v=Math.min(1,Math.max(0,d*1.22-.22*j/Math.max(1,rows.length-1)))
+   c.globalAlpha=v
+   c.fillText(row.trim(),land?left:W/2,cy+(j+.5)*h*1.22+(1-v)*U*.029,tw)
+ })
  c.restore()
- c.fillStyle='#ffffff26';c.fillRect(left,.93*H,W-2*left,U*.005)
- c.fillStyle=accent;c.fillRect(left,.93*H,(W-2*left)*(index+t)/count,U*.005)
- if(index&&f<fade){c.globalAlpha=1-(f+1)/fade;c.drawImage(prev,0,0);c.globalAlpha=1}
- return canvas.toDataURL('image/jpeg',.965).split(',')[1]
+ const segment=(W-2*left)/count
+ for(let i=0;i<count;i++){
+   const gap=Math.min(segment*.12,U*.008),l=left+i*segment
+   c.fillStyle='#ffffff28';c.fillRect(l,.932*H,segment-gap,U*.004)
+   c.fillStyle=accent;c.fillRect(l,.932*H,(segment-gap)*(i<index?1:i===index?(f+1)/s.frames:0),U*.004)
+ }
+ if(index&&f<fade){const blend=(f+1)/fade;c.globalAlpha=1-blend*blend*(3-2*blend);c.drawImage(prev,0,0);c.globalAlpha=1}
+ return canvas.toDataURL('image/png').split(',')[1]
 }
 
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'

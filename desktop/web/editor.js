@@ -573,7 +573,7 @@ async function watch(kind,index){
   pause();lastKind=kind;
   $('watchBox').close();$('exportBox').close();
   const label=[...$('type').options].find(o=>o.value===kind)?.textContent.split(' · MP4')[0]||kind;
-  const src=await work(label+' · Видео бэлдэж байна…','preview',{doc,kind,index});
+  const src=await work(label+' · Видео бэлдэж байна…','preview',{doc,kind,index,previewSize:+$('previewSize').value});
   if(!src)return;
   $('watchTitle').textContent=label+'  /  '+(index==null?'Бүх видео':'Үзэгдэл '+(index+1));
   const player=$('watchVideo');player.src=src;$('watchBox').showModal();

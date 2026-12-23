@@ -178,6 +178,13 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
     for i, scene in enumerate(scenes):
         key = (subjects(lines[i]) or subjects(idea) or ["bulb"])[0]
         icons[key] = "data:image/png;base64," + MASKS[key]
+        if not (pictures and pictures.get(i)):
+            with Image.open(io.BytesIO(base64.b64decode(MASKS[key]))) as mask:
+                glyph=Image.new('RGBA',mask.size,scene["accent"])
+                glyph.putalpha(mask.convert('L'))
+                data=io.BytesIO()
+                glyph.save(data,'PNG')
+                scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
         if pictures and pictures.get(i):
             scene["photo"] = picture_data(pictures[i])
@@ -208,7 +215,12 @@ def canvas_frames(movie, motion=False):
         browser = pw.chromium.launch(executable_path=browser_path(), args=["--disable-gpu"])
         try:
             page = browser.new_page(offline=True)
-            page.set_content('<canvas></canvas>')
+            if motion:
+                # Motion Canvas resolves local image URLs against a non-opaque origin.
+                page.route('https://rainy.invalid/',lambda route:route.fulfill(content_type='text/html',body='<canvas></canvas>'))
+                page.goto('https://rainy.invalid/')
+            else:
+                page.set_content('<canvas></canvas>')
             for name in (("motion-render.js",) if motion else ("motion.js", "draw.js")):
                 if (WEB / name).is_file():
                     page.add_script_tag(path=WEB / name)
@@ -216,7 +228,7 @@ def canvas_frames(movie, motion=False):
             page.evaluate("async m => {window.draw = await "+player+"(document.querySelector('canvas'), m)}", movie)
 
             def frame(n):
-                data = page.evaluate("async n=>{await draw(n); return document.querySelector('canvas').toDataURL('image/jpeg',.96).split(',')[1]}", n)
+                data = page.evaluate("async n=>{await draw(n); return document.querySelector('canvas').toDataURL('image/png').split(',')[1]}", n)
                 return base64.b64decode(data)
             yield frame
         finally:

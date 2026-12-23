@@ -34,6 +34,14 @@ export function assembly(key,parts){
  }
  if(key==='satellite'){
   part('cylinder','gold',0,0,0,1.4,1.65,1.4)
+  for(const y of [-.76,-.4,.4,.76])part('cylinder','steel',0,y,0,1.44,.058,1.44)
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    box('navy',.7*Math.sin(a),0,.7*Math.cos(a),.125,.48,.04,0,i*30)
+  }
+  part('cylinder','steel',0,-.96,0,.85,.28,.85)
+  part('cylinder','navy',0,-1.13,0,.61,.09,.61)
+  ball('glass',0,-1.16,0,.41)
   box('steel',0,0,0,5,.1,.1)
   for(const sign of [-1,1]){
    box('pearl',sign*2.05,0,0,2.15,1.38,.12)
@@ -45,11 +53,17 @@ export function assembly(key,parts){
  }
  if(key==='city'){
   box('navy',0,-.14,0,7,.27,6)
+  for(let j=0;j<4;j++)for(let k=0;k<12;k++)
+    box('pearl',(j-1.5)*1.34,.012,(k-5.5)*.48,.028,.02,.23)
+  for(let j=0;j<3;j++)for(let k=0;k<13;k++)
+    box('gold',(k-6)*.5,.012,(j-1)*1.46,.23,.02,.028)
   for(let i=0;i<5;i++)for(let j=0;j<4;j++){
    const x=(i-2)*1.34,z=(j-1.5)*1.46,h=.7+(i*11+j*7)%13*.27
    box((i+j)%2?'steel':'navy',x,h/2,z,1,h,1.04)
    for(let y=.28;y<h-.1;y+=.34)box((i+j)%3?'gold':'mint',x,y,z+.53,.76,.09,.03)
+   for(let y=.28;y<h-.1;y+=.34)box('glass',x+.505,y,z,.03,.09,.76)
    box('glass',x,h+.05,z,.8,.1,.8)
+   if((i+j)%3===1){box('steel',x,h+.18,z,.35,.21,.42);box('pearl',x,h+.37,z,.035,.41,.035);ball('coral',x,h+.6,z,.083)}
   }
  }
  if(key==='castle'){
@@ -62,15 +76,59 @@ export function assembly(key,parts){
   box('pearl',0,1,0,1.7,2.2,1.7);part('cone','navy',0,2.9,0,2.5,1.8,2.5)
   for(let j=-3;j<=3;j++)box('pearl',j*.46,.9,1.37,.29,.36,.26)
  }
+ // Low-poly miniature landscape. Each tree and panel is an independent solid.
+ function pine(x,y,z,h){
+   part('cylinder','steel',x,y+.13*h,z,.075*h,.3*h,.075*h)
+   for(let j=0;j<3;j++)part('cone',[0x116056,0x158879,0x58c495][j],x,y+h*(.4+.17*j),z,h*(.54-j*.095),h*.54,h*(.54-j*.095))
+ }
+ if(['wind','solar','forest'].includes(key)){
+   part('cylinder',0x233950,0,-2.27,0,4.45,.35,4.45)
+   part('cylinder',0x5abd92,0,-2.04,0,4.47,.15,4.47)
+   part('cylinder',0x9cddb2,0,-1.96,0,4.28,.045,4.28)
+   for(let j=0;j<14;j++){
+     const a=2*Math.PI*j/14
+     if(j<6||j>8)pine(Math.cos(a)*1.83,-1.94,Math.sin(a)*1.83,.42+(j*13%7)*.081)
+   }
+   for(let j=0;j<9;j++){
+     const a=j*2.399
+     ball(0x619f88,Math.cos(a)*2,-1.94,Math.sin(a)*2,.1+(j%4)*.04)
+   }
+   if(key==='forest'){
+     for(let j=0;j<14;j++){
+       const r=.38*Math.sqrt(j),a=j*2.399
+       pine(r*Math.cos(a),-1.94,r*Math.sin(a),3.32-1.5*r+.21*(j%3))
+     }
+   }
+   if(key==='solar'){
+     for(let j=0;j<2;j++){
+       const panel=new T.Group()
+       panel.rotation.x=-.8;panel.position.set(0,-1.26,1.24*j-.65);root.add(panel)
+       box('steel',0,0,0,2.52,1.29,.08,0,0,0,panel)
+       for(let u=0;u<8;u++)for(let v=0;v<4;v++)
+         box((u+v)%3?0x245ac4:0x367ad1,(u-3.5)*.31,(v-1.5)*.31,.052,.294,.294,.026,0,0,0,panel)
+       for(const x of [-.88,.88])part('cylinder','pearl',x,-1.62,panel.position.z,.11,.67,.11)
+     }
+     ball(0xffbf3e,.55,.38,-.85,.88)
+     for(let i=0;i<12;i++){
+       const a=Math.PI*i/6
+       box('gold',.55-.67*Math.sin(a),.38+.67*Math.cos(a),-.85,.065,.22,.065,0,0,i*30)
+     }
+   }
+ }
  if(key==='wind'){
-  part('cylinder','mint',0,-2,0,2.5,.28,2.5)
-  part('cylinder','pearl',0,-.72,0,.18,2.65,.18)
-  const hub=new T.Group();hub.position.set(0,.62,.16);root.add(hub);hub.name='rotor'
-  ball('gold',0,.62,.31,.4)
-  for(let j=0;j<3;j++){
-   const a=j*Math.PI*2/3
-   box('pearl',-Math.sin(a)*.91,Math.cos(a)*.91,0,.18,1.72,.12,0,0,120*j,hub)
-  }
+   part('cylinder','pearl',0,-.624,0,.17,2.74,.17)
+   part('cylinder','steel',0,-1.85,0,.43,.21,.43)
+   box('pearl',0,.7,-.04,.36,.31,.72)
+   box('navy',0,.7,-.38,.3,.2,.08)
+   const hub=new T.Group();hub.position.set(0,.7,.35);root.add(hub);hub.name='rotor'
+   ball('gold',0,.7,.45,.38)
+   for(let j=0;j<3;j++){
+     const blade=new T.Shape()
+     blade.moveTo(-.042,.12);blade.lineTo(-.11,.45);blade.lineTo(.055,1.68)
+     blade.lineTo(.10,1.68);blade.lineTo(.088,.38);blade.lineTo(.042,.12);blade.closePath()
+     const wing=new T.Mesh(new T.ExtrudeGeometry(blade,{depth:.048,bevelThickness:.012,bevelSize:.01,bevelSegments:2}),materials.pearl)
+     wing.rotation.z=j*Math.PI*2/3;hub.add(wing)
+   }
  }
  if(key==='molecule'){
   ball('navy',0,0,0,1.12)

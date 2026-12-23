@@ -4,7 +4,7 @@ import local_runtime as rt
 
 SHAPES=['box','sphere','cylinder','cone','torus','capsule','diamond','tube']
 PALETTE=['mint','gold','pearl','navy','coral','steel','blue','glass']
-PRESETS=['auto','saturn','city','wind','satellite','castle','molecule','custom']
+PRESETS=['auto','saturn','city','wind','solar','forest','satellite','castle','molecule','custom']
 def validate(parts):
     if not isinstance(parts,list) or len(parts)>192:raise ValueError('1–192 эд анги оруулна уу.')
     result=[]
@@ -31,8 +31,9 @@ def generate(prompt,check):
     return validate([[p['shape'],p['color'],*[max(-50,min(50,p[k])) for k in 'xyz'],*[max(.03,min(50,abs(p[k]))) for k in 'whd']] for p in raw])
 
 def preset(text):
-    for key,words in [('saturn','санчир гараг сансар гариг saturn planet'),('city','хот барилга city'),('wind','салхи сэнс wind'),('satellite','дагуул satellite'),('castle','цайз ордон castle'),('molecule','атом молекул molecule')]:
-        if any(word in text.casefold() for word in words.split()):return key
+    if any(k in text.casefold() for k in ('нарны хавтан','нарны эрчим','нарны зай')):return 'solar'
+    for key,words in [('satellite','дагуул satellite'),('solar','solar photovoltaic'),('forest','мод ойжуул forest tree'),('saturn','санчир saturn'),('city','хот барилга city'),('wind','салхи сэнс wind'),('castle','цайз ордон castle'),('molecule','атом молекул molecule')]:
+        if any(w.startswith(word) for w in text.casefold().split() for word in words.split()):return key
     return ''
 
 def export_glb(key,parts,path):

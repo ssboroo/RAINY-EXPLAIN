@@ -1,7 +1,7 @@
 """Trusted Manim scene for Code2Video's local drawing instructions."""
 from pathlib import Path
 import json
-import math
+import math, textwrap
 from manim import (Scene, Text, Circle, Dot, Rectangle, Triangle, Line, VGroup,
                    RoundedRectangle, Create, GrowFromCenter, FadeIn, UP, RIGHT, config)
 
@@ -46,18 +46,24 @@ class Rainy(Scene):
         self.camera.background_color="#0c1326"
         wide=w/h>1.2
         for i,s in enumerate(movie["scenes"]):
-            mode,entrance=s["instruction"]
+            visual={"coffee":0,"orbit":0,"chart":2,"phone":5,"route":1,"flow":1,
+                    "waves":6,"product":4,"action":3,"particles":5}
+            mode,entrance=s.get("instruction",(visual.get(s.get("effect"),0),i%3))
             color=s["accent"]
             art=lesson(mode,color).move_to(RIGHT*(config.frame_width*.24)+UP*.28 if wide else UP*1.32)
-            title=Text(s["title"] or s["subtitle"],font_size=52,color=color)
+            title=Text(textwrap.fill(s["title"] or s["subtitle"],width=18),font_size=52,color="#f4f7ff")
+            if title.height>config.frame_height*.31:title.scale_to_fit_height(config.frame_height*.31)
             if title.width>config.frame_width*(.43 if wide else .87):
                 title.scale_to_fit_width(config.frame_width*(.43 if wide else .87))
             title.move_to(-RIGHT*(config.frame_width*.23)+UP*.28 if wide else -UP*1.27)
             count=Text(f"{i+1:02d}   /   {len(movie['scenes']):02d}",font_size=20,color=color)
             count.move_to(UP*(config.frame_height*.424)-RIGHT*(config.frame_width*.37))
-            self.add(count,title)
+            rule=Line([-config.frame_width*.43,-config.frame_height*.475,0],
+                      [config.frame_width*.43,-config.frame_height*.475,0],stroke_width=2,color=color)
+            self.add(count,title,rule)
             if movie.get("captions",True):
-                sub=Text(s["subtitle"],font_size=28)
+                sub=Text(textwrap.fill(s["subtitle"],width=62 if wide else 34),font_size=28,color="#d5e3f8")
+                if sub.height>config.frame_height*.17:sub.scale_to_fit_height(config.frame_height*.17)
                 if sub.width>config.frame_width*.88:
                     sub.scale_to_fit_width(config.frame_width*.88)
                 self.add(sub.move_to(-UP*(config.frame_height*.37)))

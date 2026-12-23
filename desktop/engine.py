@@ -150,16 +150,16 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
         if director_mode:
             from director import motion_frames
             context=motion_frames(title,lines,lengths,director_mode,pictures,size,transition,canvas_plan,captions)
-            source=['-f','image2pipe','-vcodec','mjpeg']
+            source=['-f','image2pipe','-vcodec','png']
         elif canvas_plan is not None:
             from creative_engine import timeline,canvas_frames
             context=canvas_frames(timeline(title,lines,canvas_plan,lengths,size,transition,pictures,captions),motion=motion)
-            source=['-f','image2pipe','-vcodec','mjpeg']
+            source=['-f','image2pipe','-vcodec','png']
         else:
             source=['-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}']
         cmd=[encoder(),'-loglevel','error',*source,'-r',str(FPS),'-i','-','-i',str(track)]
-        cmd+=['-c:v','libx264','-preset','fast','-crf','16','-threads','5','-pix_fmt','yuv420p',
-              '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',str(root/'final.mp4')]
+        cmd+=['-vf','scale=out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-preset','fast','-crf','14','-threads','5','-pix_fmt','yuv420p',
+              '-c:a','aac','-ar','48000','-b:a','256k','-movflags','+faststart',str(root/'final.mp4')]
         prev=None
         done=0
         with context as canvas, sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=sp.DEVNULL) as proc:
