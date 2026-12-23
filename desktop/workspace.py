@@ -58,7 +58,7 @@ def normalize(doc):
         value = doc.get(key, clean[key])
         if type(value) is not int or value not in choices:
             raise ValueError("Төслийн тохиргоо буруу байна.")
-        clean[key] = value
+        clean[key] = DEFAULT_VOICE if key=="voice" and (value in (1,2) or value>=82) else value
     clean["profile"]=doc.get("profile","neutral")
     if clean["profile"] not in VOICE_PROFILES:
         raise ValueError("Уншлагын горим буруу байна.")
@@ -94,7 +94,7 @@ def normalize(doc):
         speaker=scenes[i].get("speaker",-1)
         if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
-        scene["speaker"]=speaker
+        scene["speaker"]=-1 if speaker in (1,2) or speaker>=82 else speaker
         read_as=scenes[i].get("readAs","").strip()
         if read_as:
             if len(read_as.splitlines())!=1:raise ValueError("Дуудлагыг нэг мөрөнд оруулна уу.")
@@ -466,8 +466,11 @@ class Session:
         self.progress = 0
         self.busy = True
         try:
-            if action=="setupPack":
-                return await asyncio.to_thread(generation.setup,self,args["pack"],args.get("gpu") is True)
+            if action=="mcpConfig":
+                import rainy_mcp
+                folder=rainy_mcp.configure()
+                if hasattr(os,"startfile"):os.startfile(str(folder))
+                return str(folder)
             if action=="generateMedia":
                 return await asyncio.to_thread(generation.generate,self,self.validate(args["doc"]),args,args["pack"])
             if action=="glb":
@@ -522,16 +525,6 @@ class Session:
                 else:
                     requested=doc["scenes"]
                 pending={voice_for(doc,s) for s in requested if clip_key(doc,s) not in self.samples}
-                if pending.intersection(CHIMEGE):
-                    if not os.getenv('CHIMEGE_TOKEN'):
-                        raise ValueError('Чимэгэ ашиглахад CHIMEGE_TOKEN шаардлагатай. Офлайн хоолой сонгож болно.')
-                    if not self.dialog(messagebox.askyesno,title='Чимэгэ · Онлайн',
-                            message='Сонгосон бичвэрийг Чимэгэ рүү илгээх үү? API хэрэглээ төлбөртэй байж болно.'):
-                        return
-                if (pending.intersection((1,2))
-                        and not self.dialog(messagebox.askyesno,title="Онлайн дуу",
-                            message="Онлайн хоолойгоор уншуулах бичвэрийг Microsoft руу илгээх үү?")):
-                    return
                 if action=="listen":
                     return await asyncio.to_thread(self.preview_voice,doc,index)
             if action=="preview":

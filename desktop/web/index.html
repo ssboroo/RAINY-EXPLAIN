@@ -58,11 +58,9 @@
       <div class="row"><button id="micTake" data-i="mic" hidden>Микрофон</button><button id="addTake">Файл оруулах</button><button id="removeTake">Салгах</button></div>
       <small id="takeName"></small>
       <details class="aiTools" id="personalVoice"><summary>Миний AI хоолой</summary>
-        <p>Чимээгүй орчинд 3–10 секунд ярьж, хэлсэн үгээ яг хэвээр нь бичээрэй. Дараа нь ярианы талбарт шинэ өгүүлбэр оруулна.</p>
-        <button id="installVoice">OmniVoice татах</button>
+        <p>Чимээгүй орчинд 3–10 секунд яриарай. Дараа нь ярианы талбарт шинэ өгүүлбэр оруулна.</p>
         <div class="row"><button id="refMic" hidden>Бичих</button><button id="refFile">Жишээ сонгох</button><button id="forgetVoice">Салгах</button></div>
         <small id="refName">Бичлэг сонгоогүй</small>
-        <label>Жишээнд хэлсэн үг<textarea id="transcript" rows="3" maxlength="260"></textarea></label>
         <label class="agree"><input id="ownVoice" type="checkbox">Энэ миний хоолой. AI уншлага үүсгэхийг зөвшөөрч байна.</label>
         <button id="cloneHere" class="primary">Энэ үзэгдлийг унших</button><button id="cloneAll">Бүх үзэгдлийг унших</button>
         <small>Жишээ бичлэгийг төсөлд хадгалахгүй. Үүссэн WAV файлууд компьютер дээр үлдэнэ.</small>
@@ -84,11 +82,10 @@
       <label>Чанга сул <output id="volText"></output><input type="range" min="0" max="40" id="volume"></label>
     </div>
     <div class="pane" id="ai" hidden>
-      <label class="agree"><input id="cudaPack" type="checkbox">Суулгахдаа NVIDIA CUDA ашиглах</label>
       <strong>Дотоод AI найруулагч</strong>
+      <button id="mcpConfig">MCP · Тохиргоо ба төслүүд</button>
       <p id="model"></p>
       <button id="pull" hidden>Qwen татах · 398 МБ</button>
-      <button id="installArt">Z-Image + монгол орчуулга татах</button>
       <label class="agree"><input id="useArt" type="checkbox">Текстээс шинэ зураг үүсгэх</label>
       <button id="makeAllArt">Зураггүй үзэгдлүүдийг зурах</button>
       <button id="plan" class="primary" data-i="stars">AI найруулга · бүх үзэгдэл</button>
@@ -154,7 +151,7 @@
   <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500"></label>
   <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
   <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
-  <label class="row"><input type="checkbox" id="newArt">Шинэ зураг · Z-Image</label>
+  <label class="row"><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
   <label class="row"><input type="checkbox" id="autoGeometry" checked>Үзэгдэл бүрд засварлах 3D биет үүсгэх · удаж болно</label>
   <label class="row"><input type="checkbox" id="autoFilm" checked>Дуу, хадмалтай видео урьдчилж үзэх</label>
   <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>

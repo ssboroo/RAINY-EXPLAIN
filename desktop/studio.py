@@ -542,6 +542,10 @@ class Studio:
             winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
+    if '--mcp-render' in sys.argv:
+        import rainy_mcp
+        rainy_mcp.render_job(sys.argv[-1])
+        sys.exit(0)
     if '--window-test' in sys.argv:
         try:
             from native_window import launch

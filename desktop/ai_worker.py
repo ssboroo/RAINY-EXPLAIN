@@ -1,63 +1,49 @@
-"""Standalone worker for one installed model pack. Only setup may download."""
-import os
-import json
+"""Compact OpenVoice V2 inference over a local VITS track. No network or remote code."""
+import wave
 from pathlib import Path
-import sys
+from functools import lru_cache
+import numpy as np
 
-def run(request):
-    setup=request.get('setup',False)
-    os.environ.update(HF_HUB_DISABLE_TELEMETRY='1',HF_HUB_DISABLE_SYMLINKS_WARNING='1')
-    if not setup:
-        os.environ.update(HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
-    import torch
-    gpu=torch.cuda.is_available()
-    device='cuda:0' if gpu else 'cpu'
-    torch.set_num_threads(max(1,min(8,(os.cpu_count() or 4)-1)))
-    if request['pack']=='voice':
-        import soundfile as sf
-        from omnivoice import OmniVoice
-        model=OmniVoice.from_pretrained('k2-fsa/OmniVoice',device_map=device,
-            dtype=torch.float16 if gpu else torch.float32)
-        if setup:return
-        audio,rate=sf.read('reference.wav',dtype='float32',always_2d=True)
-        voice=model.create_voice_clone_prompt(ref_audio=(torch.from_numpy(audio.T.copy()),rate),
-                                             ref_text=request['transcript'],preprocess_prompt=False)
-        for i,line in enumerate(request['lines']):
-            with torch.inference_mode():
-                out=model.generate(text=line,language='mn',voice_clone_prompt=voice)[0]
-            sf.write(f'{i}.wav',out,24000,subtype='PCM_16')
-            Path('progress').write_text(str(i+1))
-        return
+RATE=22050
 
-    import gc
-    from transformers import M2M100ForConditionalGeneration,M2M100Tokenizer
-    from diffusers import ZImagePipeline
-    name='facebook/m2m100_418M'
-    tok=M2M100Tokenizer.from_pretrained(name,src_lang='mn')
-    mt=M2M100ForConditionalGeneration.from_pretrained(name).eval()
-    prompts=[]
-    for text in request.get('lines',[]):
-        with torch.inference_mode():
-            tokens=mt.generate(**tok(text,return_tensors='pt',truncation=True,max_length=480),
-                       forced_bos_token_id=tok.get_lang_id('en'),num_beams=4,max_new_tokens=180)
-        prompt=tok.batch_decode(tokens,skip_special_tokens=True)[0].strip()
-        if not prompt:raise ValueError('Translation failed')
-        prompts.append(prompt)
-    del mt,tok
-    gc.collect()
-    dtype=(torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if gpu else torch.float32
-    pipe=ZImagePipeline.from_pretrained('Tongyi-MAI/Z-Image-Turbo',torch_dtype=dtype,use_safetensors=True)
-    if setup:return
-    if gpu:pipe.enable_model_cpu_offload()
-    for i,prompt in enumerate(prompts):
-        desc=('Single detailed cinematic illustration of '+prompt+
-              '. Strong foreground silhouette, atmospheric perspective, expressive lighting, coherent proportions, '
-              'subject near center, no lettering, no watermark, no typography.')
-        with torch.inference_mode():
-            pic=pipe(prompt=desc,width=request['width'],height=request['height'],num_inference_steps=9,
-                    guidance_scale=0.0,generator=torch.Generator('cpu').manual_seed(request['seed']+i)).images[0]
-        pic.save(f'{i}.png')
-        Path('progress').write_text(str(i+1))
+def spectrum(path):
+    with wave.open(str(path)) as f:
+        if (f.getframerate(),f.getnchannels(),f.getsampwidth())!=(RATE,1,2):
+            raise ValueError('22050 Гц моно PCM шаардлагатай.')
+        x=np.frombuffer(f.readframes(f.getnframes()),dtype='<i2').astype('float32')/32768
+    frames=np.lib.stride_tricks.sliding_window_view(np.pad(x,384,mode='reflect'),1024)[::256]
+    window=np.hanning(1025)[:-1]
+    return np.sqrt(abs(np.fft.rfft(frames*window,axis=-1))**2+1e-6).astype('float32')[None]
 
-if __name__=='__main__':
-    run(json.loads(Path('job.json').read_text('utf8')))
+@lru_cache(maxsize=1)
+def models(folder):
+    import onnxruntime as ort
+    opts=ort.SessionOptions()
+    opts.intra_op_num_threads=3
+    return tuple(ort.InferenceSession(str(folder/(name+'.onnx')),opts,providers=['CPUExecutionProvider'])
+                 for name in ('ref_encoder','converter'))
+
+def infer(model,values):
+    inputs={v.name:values[v.name].astype(np.float16 if v.type=='tensor(float16)' else np.float32)
+            for v in model.get_inputs()}
+    return model.run(None,inputs)[0].astype('float32')
+
+def convert(folder,reference,sources,check,progress):
+    encoder,converter=models(folder)
+    def embed(spec):
+        return infer(encoder,dict(spec=spec)).reshape(1,256,1)
+    target=embed(spectrum(reference))
+    for i,(source,dest) in enumerate(sources):
+        check()
+        spec=spectrum(source)
+        src=embed(spec)
+        noise=np.random.default_rng(42).standard_normal((1,192,spec.shape[1]),dtype=np.float32)
+        y=infer(converter,dict(spec=spec.transpose(0,2,1),noise=noise,src_se=src,tgt_se=target)).ravel()
+        if not np.isfinite(y).all() or not len(y) or abs(y).max()<.001:
+            raise ValueError('Хоолой хөрвүүлж чадсангүй. Жишээ бичлэгээ солино уу.')
+        y-=y.mean()
+        y*=.91/max(.01,abs(y).max())
+        with wave.open(str(dest),'wb') as w:
+            w.setparams((1,2,RATE,0,'NONE',''))
+            w.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes())
+        progress(40+59*(i+1)/len(sources))

@@ -22,19 +22,18 @@ class Generation(TestCase):
             w.setparams((1,2,16000,0,'NONE',''))
             w.writeframes(b''.join(struct.pack('<h',int(5000*math.sin(i*.1))) for i in range(64000)))
         self.s.reference=str(self.ref)
-        self.args=dict(pack='voice',doc=self.doc,reference=str(self.ref),transcript='Миний жишээ.',consent=True)
+        self.args=dict(pack='voice',doc=self.doc,reference=str(self.ref),consent=True)
         for p in (patch('generation.ready',return_value=True),patch('pro.home',return_value=root)):
             p.start()
             self.addCleanup(p.stop)
 
     def test_requires_explicit_reference(self):
-        for extra in [dict(consent=False),dict(reference='another.wav'),dict(transcript='')]:
+        for extra in [dict(consent=False),dict(reference='another.wav')]:
             with self.assertRaises(ValueError):
                 asyncio.run(self.s.handle('generateMedia',dict(self.args,**extra)))
 
     def test_voice_new_text_and_stale_clip(self):
         def worker(s,pack,work,job):
-            self.assertEqual(job['transcript'],'Миний жишээ.')
             self.assertEqual(job['lines'],['Хөх уулс.','Өглөөний нар мандаж байна.'])
             for i in range(2):shutil.copyfile(work/'reference.wav',work/f'{i}.wav')
         with patch('generation.invoke',side_effect=worker):

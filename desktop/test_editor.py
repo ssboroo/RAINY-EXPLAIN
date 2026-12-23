@@ -33,6 +33,7 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                         await page.click("#new")
                         self.assertTrue(await page.is_checked("#autoPlan"))
                         await page.locator("#autoGeometry").uncheck()
+                        await page.locator("#newArt").uncheck()
                         await page.locator("#autoFilm").uncheck()
                         await page.locator("#autoPlan").set_checked(enabled)
                         await page.fill("#idea","Кофе")

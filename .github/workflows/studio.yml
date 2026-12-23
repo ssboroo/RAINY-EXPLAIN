@@ -122,13 +122,10 @@ jobs:
           if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
-          Copy-Item desktop/ai_worker.py dist/
-          Copy-Item "$env:pythonLocation/Scripts/uv.exe" dist/
-          & ./dist/uv.exe --version
-          if ($LASTEXITCODE) { throw "Model pack installer is missing" }
-          if (Test-Path "$env:pythonLocation/Lib/site-packages/uv-0.9.26.dist-info/licenses") {
-            Copy-Item "$env:pythonLocation/Lib/site-packages/uv-0.9.26.dist-info/licenses" dist/uv-licenses -Recurse
-          }
+          Copy-Item desktop/rainy_mcp.py dist/
+          Copy-Item desktop/MCP.md dist/
+          python tools/fetch_tone.py
+          if ($LASTEXITCODE) {throw 'Tone models missing'}
           Copy-Item desktop/motion/node_modules/@mdi/svg/LICENSE dist/MDI-LICENSE.txt
           Copy-Item desktop/motion/node_modules/@tabler/icons/LICENSE dist/Tabler-LICENSE.txt
           Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
@@ -145,12 +142,15 @@ jobs:
           github-token: ${{ github.token }}
       - name: Compile and install RAINY EXPLAIN
         run: |
+          python desktop/test_tone_cpu.py
+          if ($LASTEXITCODE) {throw "Tone conversion failed"}
           $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           if (!$iscc) {$iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"}
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-5.0-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          Rename-Item release/Rainy-Explain-5.0-Offline-Setup-x64.exe Rainy-Explain-5.1-Offline-Setup-x64.exe
+          $result=Start-Process .\release\Rainy-Explain-5.1-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
@@ -191,7 +191,7 @@ jobs:
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
-          name: RAINY-Explain-5.0-Offline-Win64
+          name: RAINY-Explain-5.1-Offline-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -219,7 +219,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RAINY-Explain-5.0-Offline-Win64
+          name: RAINY-Explain-5.1-Offline-Win64
           path: release
       - name: Publish verified Windows installer
         env:

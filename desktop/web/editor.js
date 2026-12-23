@@ -253,8 +253,8 @@ function move(i,j){
 }
 async function suggest(all=false,useModel=false){
   const ref=doc;
-  const draw=useModel&&$('useArt').checked;
-  const geometry=!draw&&$('autoGeometry').checked;
+  const draw=useModel&&$('useArt').checked&& !(/3[dд]|гурван хэмжээст/i.test(doc.title+' '+doc.scenes.map(s=>s.subtitle).join(' '))&&$('autoGeometry').checked);
+  const geometry=(!draw||all)&&$('autoGeometry').checked;
   const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',all?{doc,geometry}:{doc,index:idx,geometry}):
     {scenes:await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)})};
   if(doc!==ref)return;
@@ -269,7 +269,7 @@ async function suggest(all=false,useModel=false){
     }
   });
   refresh();
-  if(draw){await generateMedia('art',all);return res}
+  if(draw&&(!geometry||res.scenes.some(s=>!s.model3d))){await generateMedia('art',all);return res}
   if(res.created!==undefined){
     info((res.model?'AI':'Дүрэм')+' · 3D үүссэн '+res.created+' · Орлуулах дүрслэл '+res.failed);
     return res;
@@ -458,31 +458,22 @@ function shortcuts(){
 
 let reference='';
 function packState(){
-  $('installVoice').textContent=cfg.packs.voice?'OmniVoice · Суулгасан':'OmniVoice татах';
-  $('installArt').textContent=cfg.packs.art?'Z-Image · Суулгасан':'Z-Image + орчуулга татах';
-  $('useArt').disabled=$('newArt').disabled=!cfg.packs.art;
-}
-async function setupPack(pack){
-  const gpu=$('cudaPack').checked;
-  const label=pack==='art'?'Z-Image Turbo + M2M100 · хэдэн арван ГБ, өндөр санах ой шаардлагатай':'OmniVoice · хэдэн ГБ';
-  if(!confirm(label+'\n'+(gpu?'NVIDIA CUDA':'CPU')+' горим. Python, PyTorch болон загварыг татаж суулгах уу? Жишээ дуу болон зохиолыг илгээхгүй.'))return false;
-  cfg.packs[pack]=await work('AI багц татаж суулгаж байна…','setupPack',{pack,gpu});
-  if(pack==='art')$('newArt').checked=$('useArt').checked=!!cfg.packs.art;
-  packState();info('Суулгалаа. Одоо интернэтгүй ашиглаж болно.');return true;
+  $('cloneHere').disabled=$('cloneAll').disabled=!cfg.packs.voice;
+  on('mcpConfig',async()=>info(await api('mcpConfig')));
 }
 async function generateMedia(pack,all=false){
   pause();
-  if(!cfg.packs[pack]&&!await setupPack(pack))return;
+  if(!cfg.packs[pack])return;
   const args={pack,doc,index:all?null:idx};
   if(pack==='voice'){
-    if(!reference||!$('ownVoice').checked||!$('transcript').value.trim()){
+    if(!reference||!$('ownVoice').checked){
       tab('audio');$('personalVoice').open=true;
-      throw Error('Жишээ бичлэг, түүний текст болон зөвшөөрөл шаардлагатай.');
+      throw Error('Жишээ бичлэг, болон зөвшөөрөл шаардлагатай.');
     }
     if(all&&doc.scenes.some(s=>s.record)&&!confirm('Бүх үзэгдлийн яриаг солих уу? Эх файлууд хэвээр үлдэнэ.'))return;
-    Object.assign(args,{reference,consent:true,transcript:$('transcript').value.trim()});
+    Object.assign(args,{reference,consent:true});
   }
-  const results=await work(pack==='voice'?'Өөрийн өнгөөр монгол яриа үүсгэж байна…':'Монгол тайлбарыг орчуулж, шинэ дүрслэл зурж байна…','generateMedia',args);
+  const results=await work(pack==='voice'?'Өөрийн өнгөөр монгол яриа үүсгэж байна…':'Шинэ дүрслэл зурж байна…','generateMedia',args);
   if(!results.length)return info('Зураггүй үзэгдэл алга. Энэ үзэгдлийг дахин зурахын тулд Шинэ зураг дарна уу.');
   if(pack==='art'){
     for(const [,path] of results)photos.set(path,await api('image',path));
@@ -507,11 +498,10 @@ function bindGeneration(){
     on(id,async()=>{
       pause();const path=await api(action);
       if(!path&&action!=='clearReference')return;
-      reference=path||'';$('ownVoice').checked=false;$('transcript').value='';
+      reference=path||'';$('ownVoice').checked=false;
       $('refName').textContent=reference?basename(reference):'Бичлэг сонгоогүй';
     });
   }
-  on('installVoice',()=>setupPack('voice'));on('installArt',()=>setupPack('art'));
   on('cloneHere',()=>generateMedia('voice'));on('cloneAll',()=>generateMedia('voice',true));
   on('makeArt',()=>generateMedia('art'));on('makeAllArt',()=>generateMedia('art',true));
   on('shapeText',async()=>{
@@ -651,6 +641,7 @@ function bind(){
 async function main(){
   cfg=await api('init');
   cfg.voices.forEach((v,i)=>{
+    if(i===1||i===2||i>=82)return;
     $('voice').add(new Option(v,i));
     $('speaker').add(new Option(v,i));
   });
