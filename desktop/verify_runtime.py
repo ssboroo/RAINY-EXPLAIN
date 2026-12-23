@@ -86,11 +86,19 @@ def verify(output):
                 if kind=="motion-canvas":
                     session.permit(path,LAYERS)
                     assert session.visual(str(path)).startswith("clips/")
+                preview_file=session.clips[session.playable(path)]
+                codecs=subprocess.check_output([str(rt.ROOT/'ffprobe.exe'),'-v','error','-show_entries',
+                            'stream=codec_name','-of','csv=p=0',str(preview_file)]).decode()
+                assert 'vp8' in codecs and 'opus' in codecs,codecs
                 report["engines"][kind]=streams
                 print(kind,streams,flush=True)
             except Exception as e:
                 errors.append(kind+" "+repr(e))
                 print(errors[-1],flush=True)
+        from objects3d import generate,export_glb
+        parts=generate('A blue toy truck with box body and four black wheels',session.check)
+        export_glb('custom',parts,output/'truck.glb')
+        report['generated_parts']=len(parts)
         report["errors"]=errors
         (output/"offline.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
         if errors:

@@ -90,7 +90,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   4.1  ·  Classic',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   4.2  ·  Classic',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Canvas HTML',self.export_canvas,side='right')
         btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')
@@ -542,6 +542,14 @@ class Studio:
             winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
+    if '--window-test' in sys.argv:
+        try:
+            from native_window import launch
+            launch(True)
+        except Exception:
+            Path('window-error.txt').write_text(traceback.format_exc(),encoding='utf8')
+            sys.exit(1)
+        sys.exit(0)
     if '--offline-test' in sys.argv:
         try:
             import verify_runtime
@@ -590,10 +598,13 @@ if __name__=='__main__':
     else:
         if '--classic' not in sys.argv:
             try:
-                import asyncio, workspace
-                asyncio.run(workspace.run_editor())
+                from native_window import launch
+                launch()
                 sys.exit(0)
             except Exception as exc:
+                log=Path(os.getenv('LOCALAPPDATA',tempfile.gettempdir()))/'RainyExplain'
+                log.mkdir(parents=True,exist_ok=True)
+                (log/'startup.log').write_text(traceback.format_exc(),encoding='utf8')
                 msg.showwarning('RAINY EXPLAIN','Шинэ засварлагчийг нээж чадсангүй. Хуучин горимд шилжинэ.\n'+str(exc)[:240])
         root=tk.Tk();Studio(root);root.mainloop()
 

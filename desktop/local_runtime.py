@@ -97,7 +97,7 @@ def execute(cmd, cwd, check, timeout=1800, logname="render.log", output=None):
         raise RuntimeError(f"{Path(cmd[0]).stem} ({proc.returncode}) {tail}")
 
 
-def infer(prompt, schema, check):
+def infer(prompt, schema, check, tokens=512):
     """CPU-only llama.cpp completion with schema-constrained output and no server."""
     system="Return only one valid JSON object. Match scene order. Do not invent text."
     text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
@@ -108,7 +108,7 @@ def infer(prompt, schema, check):
         (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
         with (work/"decision.json").open("wb") as out:
             execute([str(LLAMA),"-m",str(GGUF),"-f","prompt.txt","-jf","schema.json",
-                     "-n","512","-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
+                     "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
                      "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
                      "--simple-io","--temp","0","--seed","42"],work,check,timeout=160,output=out)
         result=(work/"decision.json").read_text(encoding="utf8",errors="replace")

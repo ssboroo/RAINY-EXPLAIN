@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src data: 'self'">
-<title>RAINY EXPLAIN 4.1 • Видео студи</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src data: 'self'">
+<title>RAINY EXPLAIN 4.2 • Видео студи</title>
 <link rel="stylesheet" href="editor.css">
 <script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 4.1</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 4.2</span></div>
   <button id="new" data-i="plus">Шинэ</button>
   <button id="open" data-i="open">Нээх</button>
   <button id="save" data-i="save">Хадгалах</button>
@@ -76,7 +76,7 @@
       <button id="pull" hidden>Qwen татах · 398 МБ</button>
       <button id="plan" class="primary" data-i="stars">Дүрслэл сонгох</button>
       <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
-      <hr><strong>Шууд MP4 гаргах</strong>
+      <hr><strong>Хөдөлгүүрээр урьдчилж үзэх</strong>
       <div id="engines"></div>
       <p>Яриа, тоон утгыг хэвээр хадгалж үзэгдэл бүрд өнгө ба хөдөлгөөн сонгоно. Загваргүй үед түлхүүр үгийг ашиглана.</p>
       <small>Хөдөлгүүр бүрийн дүрслэл өөр. Хувийн зургийг Motion Canvas болон үндсэн MP4-д ашиглана. Давхарга бүх MP4-д орно.</small>
@@ -97,6 +97,9 @@
     <label>Яриа ба хадмал<textarea id="line" maxlength="155" rows="3"></textarea></label>
     <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
     <label>Үзэгдэл хоорондын шилжилт<select id="fade"><option value="0">Шууд</option><option value="6">Уусах · 0.2 с</option><option value="12">Уусах · 0.4 с</option><option value="24">Уусах · 0.8 с</option></select></label>
+    <div class="row"><button id="oneAI" class="primary grow">AI найруулга</button><button id="oneWatch">▶ Үзэх</button></div>
+    <label>3D загвар · энэ үзэгдэл<select id="model3d"><option value="auto">Автомат</option><option value="saturn">Санчир гараг</option><option value="city">Шөнийн хот</option><option value="satellite">Хиймэл дагуул</option><option value="wind">Салхин сэнс</option><option value="castle">Цайз</option><option value="molecule">Молекул</option><option value="custom">Өөрийн биет</option></select></label>
+    <div class="row"><button class="grow" id="build3d">＋ 3D биет засах</button><button id="glb" title="Сонгосон 3D загварыг хадгалах">GLB ↓</button></div><small>Загвараа AI · 3D эсвэл AI · 2D + 3D горимоор үзнэ.</small>
     <button id="applyAuto" data-i="stars">Текстэд тааруулах</button>
   </section>
 </main>
@@ -137,7 +140,7 @@
     <option value="zip">HyperFrames, GiveMotion, Manim, Motion Canvas, Code2Video · ZIP</option>
   </select></label>
   <p id="exportNote"></p>
-  <div class="row"><button data-close>Буцах</button><button class="end primary" id="start">Хадгалах</button></div>
+  <div class="row"><button data-close>Буцах</button><button id="tryVideo">▶ Үзэх</button><button class="end primary" id="start">Хадгалах</button></div>
 </dialog>
 <dialog id="symbolsBox">
   <div class="row"><strong>Дүрс сонгох</strong><button class="end" data-close>Хаах</button></div>
@@ -146,6 +149,20 @@
 <dialog id="keysBox">
   <div class="row"><strong>Гарын товчлол</strong><button class="end" data-close>Хаах · Esc</button></div>
   <div id="bindings"></div><small>Үсгэн товчнууд монгол, англи байрлалд ижил. Текст бичиж байх үед засварлах товчууд тухайн талбарт үйлчилнэ.</small>
+</dialog>
+<dialog id="watchBox">
+  <div class="row"><strong id="watchTitle"></strong><button class="end" data-close>Хаах</button></div>
+  <video id="watchVideo" controls playsinline></video>
+  <div class="row"><button id="thisShot">Энэ үзэгдэл</button><button id="allShots">Бүх видео</button><button id="saveFilm" class="end primary">Бүтэн MP4 хадгалах</button></div>
+</dialog>
+<dialog id="objectBox">
+  <div class="row"><strong>3D биет · энэ үзэгдэл</strong><button class="end" data-close>Хаах</button></div>
+  <label>Дүрслэх биет<textarea id="brief" maxlength="320" rows="2"></textarea></label>
+  <button id="makeObject" class="primary">Qwen-ээр биет зохиох</button>
+  <div class="row"><select id="solid"></select><select id="material"></select><button id="appendPart">＋ Нэмэх</button></div>
+  <small>Эд анги бүрийн байрлал, өргөн, өндөр, гүн, эргэлтийг тохируулна. Y нь дээш чиглэнэ.</small>
+  <div id="partList"></div>
+  <div class="row"><button data-close>Буцах</button><button class="end" id="commitParts">Хэрэглэх</button><button class="primary" id="watchParts">Хэрэглээд үзэх</button></div>
 </dialog>
 <dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><button id="cancel">Цуцлах</button></dialog>
 </body></html>

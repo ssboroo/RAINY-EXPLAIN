@@ -80,7 +80,7 @@ function inspector(){
   $('speakerLabel').textContent='Үзэгдэл '+(idx+1)+' · '+cfg.voices[speaker(s)];
   $('readAs').value=s.readAs||'';$('readAs').disabled=speaker(s)===3;
   $('heading').value=s.title;$('line').value=s.subtitle;
-  $('effect').value=s.effect;$('color').value=s.accent;
+  $('model3d').value=s.model3d||'auto';$('effect').value=s.effect;$('color').value=s.accent;
   $('sceneTag').textContent='Үзэгдэл '+String(idx+1).padStart(2,'0');
   $('files').textContent=[basename(s.picture),basename(s.record)].filter(Boolean).join(' · ')||'Файл оруулаагүй';
   $('left').disabled=idx===0;$('right').disabled=idx===doc.scenes.length-1;
@@ -247,11 +247,12 @@ function move(i,j){
 }
 async function suggest(all=false,useModel=false){
   const ref=doc;
-  const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',{doc}):
+  const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',all?{doc}:{doc,index:idx}):
     {scenes:await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)})};
   if(doc!==ref)return;
   mark();
   res.scenes.forEach((s,i)=>{
+    if(useModel&&!all)i=idx;
     if(all||i===idx){
       const target=doc.scenes[i];
       if(!useModel)target.title=s.title;
@@ -434,7 +435,7 @@ function shortcuts(){
 }
 
 function bind(){
-  bindLayers();shortcuts();on('listen',listen);
+  bindCinema();bindLayers();shortcuts();on('listen',listen);
   editText('readAs',selected,'readAs');
   $('speaker').onchange=()=>{mark();selected().speaker=+$('speaker').value;refresh(true)};
   $('profile').onchange=()=>{mark();doc.profile=$('profile').value;refresh(true)};
@@ -512,9 +513,10 @@ function bind(){
   on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
   on('save',async()=>{pause();const name=await api('export',{doc,kind:'rainy'});if(name){saved=snap();dirty();info('Хадгаллаа · '+name)}});
   for(const id of ['external','export'])on(id,()=>{
-    pause();$('type').value=id==='external'?'zip':'mp4';$('type').onchange();$('exportBox').showModal();
+    pause();$('type').value=id==='external'?'zip':doc.scenes.some(s=>s.model3d&&s.model3d!=='auto')?'rainy-mix':'mp4';$('type').onchange();$('exportBox').showModal();
   });
   $('type').onchange=()=>{
+    $('tryVideo').hidden=['html','zip','wav'].includes($('type').value);
     $('exportNote').textContent=({html:'Дүрслэл, хадмал хадгалагдана. Давхарга болон дуу орохгүй.',
       'rainy-mix':'Тоон график, 2D зураг, 3D биетийг үзэгдэл бүрд автоматаар сонгоно.',
       'rainy-2d':'Хөдөлгөөнт вектор дүрс, тоон график, өөрийн зураг болон давхарга.',
@@ -548,14 +550,71 @@ async function main(){
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
     const button=row('button','',name);
     button.dataset.engine=key;
-    button.append(row('b','',status[key]?'MP4 ↓':'Бэлэн биш'));
+    button.append(row('b','',status[key]?'▶ Үзэх':'Бэлэн биш'));
     button.disabled=!status[key];
-    button.onclick=()=>exportFile(key);
+    button.onclick=()=>watch(key,idx);
     $('engines').append(button);
   }
   $('useModel').hidden=!status.local_qwen;
   $('plan').disabled=!status.local_qwen;
   $('pull').hidden=!status.ollama||status.local_qwen;
   $('model').textContent=status.bundled_qwen?'398 МБ · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+}
+let lastKind='rainy-mix',pieces=[];
+async function watch(kind,index){
+  pause();lastKind=kind;
+  $('watchBox').close();$('exportBox').close();
+  const label=[...$('type').options].find(o=>o.value===kind)?.textContent.split(' · MP4')[0]||kind;
+  const src=await work(label+' · Видео бэлдэж байна…','preview',{doc,kind,index});
+  if(!src)return;
+  $('watchTitle').textContent=label+'  /  '+(index==null?'Бүх видео':'Үзэгдэл '+(index+1));
+  const player=$('watchVideo');player.src=src;$('watchBox').showModal();
+  player.onerror=()=>info('Видеог тоглуулж чадсангүй. Дахин бэлдэнэ үү.');player.play().catch(()=>info('Тоглуулах товчийг дарна уу.'));
+}
+function drawParts(){
+  const list=$('partList');list.replaceChildren();
+  pieces.forEach((p,i)=>{
+    const box=row('div','part');
+    const head=row('div','row',String(i+1)+' · '+$('solid').querySelector('[value="'+p[0]+'"]').textContent);
+    const color=$('material').cloneNode(true);color.removeAttribute('id');color.value=p[1];color.onchange=()=>p[1]=color.value;
+    const del=row('button','','Хасах');del.onclick=()=>{pieces.splice(i,1);drawParts()};
+    head.append(color,del);box.append(head);
+    const grid=row('div','partGrid');
+    ['X','Y','Z','Өргөн','Өндөр','Гүн','X°','Y°','Z°'].forEach((key,n)=>{
+      const l=row('label','',key),v=row('input');v.type='number';v.step='any';v.min=n>=3&&n<=5?.001:-1000;v.max=1000;
+      v.value=p[n+2]??0;v.oninput=()=>p[n+2]=v.valueAsNumber;l.append(v);grid.append(l)
+    });
+    box.append(grid);list.append(box)
+  });
+}
+function bindCinema(){
+  const options=(id,data)=>Object.entries(data).forEach(([k,v])=>$(id).add(new Option(v,k)));
+  options('solid',{box:'Хайрцаг',sphere:'Бөмбөрцөг',cylinder:'Цилиндр',cone:'Конус',torus:'Цагираг',capsule:'Капсул',diamond:'Талст',tube:'Хоолой'});
+  options('material',{mint:'Ногоон',gold:'Алт',pearl:'Сувд',navy:'Хөх',coral:'Улаан',steel:'Ган',blue:'Цэнхэр',glass:'Шил'});
+  on('oneAI',()=>suggest(false,true));
+  on('oneWatch',()=>watch('rainy-mix',idx));
+  on('thisShot',()=>watch(lastKind,idx));on('allShots',()=>watch(lastKind,null));
+  on('tryVideo',()=>watch($('type').value,null));
+  on('saveFilm',()=>{$('watchBox').close();return exportFile(lastKind)});
+  $('watchBox').onclose=()=>{const v=$('watchVideo');v.onerror=null;v.pause();v.removeAttribute('src');v.load()};
+  $('model3d').onchange=()=>{
+    const key=$('model3d').value;
+    if(key==='custom'&&!selected().parts?.length){$('model3d').value=selected().model3d||'auto';$('build3d').click();return}
+    mark();selected().model3d=key;if(key!=='auto')selected().picture='';refresh()
+  };
+  on('glb',async()=>{
+    const model=selected().model3d,parts=selected().parts||[];
+    if(!model||model==='auto')return info('Эхлээд 3D загвар сонгох эсвэл биет үүсгэнэ үү.');
+    const name=await work('3D загвар хадгалж байна…','glb',{model,parts});
+    if(name)info('Хадгаллаа · '+name);
+  });
+  on('build3d',()=>{pause();$('brief').value=selected().subtitle;pieces=structuredClone(selected().parts||[]);drawParts();$('objectBox').showModal()});
+  on('makeObject',async()=>{try{pieces=await work('3D биет зохиож байна…','model3d',{prompt:$('brief').value});drawParts()}catch(e){alert(e.message)}});
+  on('appendPart',()=>{if(pieces.length>=192)return;pieces.push([$('solid').value,$('material').value,0,pieces.length,0,1,1,1,0,0,0]);drawParts();$('partList').lastChild.scrollIntoView()});
+  for(const id of ['commitParts','watchParts'])on(id,()=>{
+    if(!pieces.length||pieces.some(p=>p.slice(2).some((v,i)=>!Number.isFinite(v)||Math.abs(v)>1000||(i>=3&&i<=5&&v<=0))))return alert('Эд анги болон хэмжээг шалгана уу.');
+    mark();Object.assign(selected(),{parts:structuredClone(pieces),model3d:'custom',picture:''});$('objectBox').close();refresh();
+    if(id==='watchParts')return watch('rainy-3d',idx)
+  })
 }
 main();

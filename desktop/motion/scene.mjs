@@ -1,3 +1,4 @@
+import {assembly} from './solids.mjs'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const canvas=document.querySelector('#art'),c=canvas.getContext('2d',{alpha:false})
@@ -47,7 +48,7 @@ async function build(){
   field.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   const dust=new T.Points(field,new T.PointsMaterial({color:accent,size:.012,opacity:.64,transparent:true}))
   world.add(dust)
-  const model=s.image?(await new GLTFLoader().loadAsync(s.image)).scene:geometry()
+  const model=s.model?assembly(s.model,s.parts):s.image?(await new GLTFLoader().loadAsync(s.image)).scene:geometry()
   const box=new T.Box3().setFromObject(model)
   model.position.sub(box.getCenter(new T.Vector3()))
   group=new T.Group();group.add(model)
@@ -57,7 +58,7 @@ async function build(){
 window.loadShot=async(shot,i)=>{
  if(i){
    prev.getContext('2d').drawImage(canvas,0,0);start+=s.frames
-   if(s.three)world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
+   if(s.three)world.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
  }
  s=shot;index=i;accent=s.accent||['#6aefd4','#ffb85e','#a7afff','#fe9387'][i%4]
  if(s.three)await build()
@@ -87,8 +88,16 @@ window.paint=frame=>{
  const bg=c.createRadialGradient(x,y,0,x,y,W*.78)
  bg.addColorStop(0,['#174956','#573849','#30396e','#5c3444'][index%4]);bg.addColorStop(1,'#070f22')
  c.fillStyle=bg;c.fillRect(0,0,W,H)
+ c.save()
+ if(s.model==='saturn'||s.model==='satellite'){
+   for(let i=1;i<190;i++){
+     c.fillStyle='rgba(210,235,255,'+(.33+.25*Math.sin(i+t*5))+')'
+     c.fillRect(((i*377.91+t*14)%W),((i*i*63.7)%H),1+i%3,1+i%3)
+   }
+ }
+ c.restore()
  c.save();c.translate(x,y)
- for(let j=0;j<3;j++){
+ for(let j=0;j<(s.model?0:3);j++){
    c.strokeStyle=accent+'30';c.lineWidth=U*.001
    c.beginPath();c.arc(0,0,D*(.46+j*.048),0,tau);c.stroke()
    const angle=j*2.7+t*(j+1)*.64
@@ -107,8 +116,12 @@ window.paint=frame=>{
  c.scale(k,k)
  if(s.three){
    group.rotation.y=(s.move==='turn'?2.8:1.1)*(t-.5)+.55*(1-a)
-   group.rotation.x=.13*Math.sin(t*tau)
-   group.children[0].children.forEach((m,j)=>{if(!s.image)m.rotation.z=t*(1+j*.33)})
+   if(s.model)group.rotation.y=.72*(t-.5)
+   if(s.model==='city'||s.model==='castle')group.rotation.x=.32
+   else group.rotation.x=.13*Math.sin(t*tau)
+   group.children[0].children.forEach((m,j)=>{if(!s.image&&!s.model)m.rotation.z=t*(1+j*.33)})
+   const rotor=group.getObjectByName('rotor')
+   if(rotor)rotor.rotation.z=t*2*tau
    camera.position.set(.26*Math.sin(t*3),.3-.22*t,4.65-.35*t)
    camera.lookAt(0,0,0)
    renderer.render(world,camera)
@@ -141,4 +154,14 @@ window.paint=frame=>{
  c.fillStyle=accent;c.fillRect(left,.93*H,(W-2*left)*(index+t)/count,U*.005)
  if(index&&f<fade){c.globalAlpha=1-(f+1)/fade;c.drawImage(prev,0,0);c.globalAlpha=1}
  return canvas.toDataURL('image/jpeg',.965).split(',')[1]
+}
+
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
+window.exportSolid=async([key,parts])=>{
+  const model=assembly(key,parts)
+  const data=await new GLTFExporter().parseAsync(model,{binary:true})
+  const bytes=new Uint8Array(data)
+  let result=''
+  for(let i=0;i<bytes.length;i+=24576)result+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)))
+  return result
 }

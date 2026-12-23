@@ -16,6 +16,8 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
+import objects3d
+VIDEO_MODES=(*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
 from engine import audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
@@ -66,6 +68,10 @@ def normalize(doc):
         scene["subtitle"] = lines[i]
         scene["icon"] = clean["scenes"][i]["icon"]
         scene.update(layer_settings(scenes[i]))
+        choice=scenes[i].get("model3d","auto")
+        if choice not in objects3d.PRESETS:raise ValueError("3D загвараа шалгана уу.")
+        scene.update(model3d=choice,parts=objects3d.validate(scenes[i].get("parts",[])))
+        if choice=="custom" and not scene["parts"]:raise ValueError("3D эд анги оруулаагүй байна.")
         speaker=scenes[i].get("speaker",-1)
         if type(speaker) is not int or speaker not in (-1,0,*range(3,len(VOICES))):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
@@ -250,6 +256,34 @@ class Session:
         return dict(lengths=lengths, audio=f"mix/{self.version}.wav",
                     peaks=[peaks(folder/f"dub{i}.wav") for i in range(len(lines))])
 
+    def preview(self,doc,kind,index):
+        if kind not in VIDEO_MODES:raise ValueError("Хөдөлгүүрээ сонгоно уу.")
+        if index is not None:
+            if type(index) is not int or not 0<=index<len(doc['scenes']):raise ValueError("Үзэгдлээ сонгоно уу.")
+            doc=dict(doc,scenes=[doc['scenes'][index]])
+        doc=dict(doc,size=[n//3 for n in doc['size']])
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            root=Path(tmp)
+            mp4=root/'preview.mp4'
+            self.export(doc,mp4,kind)
+            self.check()
+            return self.playable(mp4)
+
+    def playable(self,mp4):
+        from engine import encoder
+        import local_runtime
+        root=mp4.parent
+        key='clips/preview-'+os.urandom(8).hex()+'.webm'
+        output=self.root/Path(key).name
+        local_runtime.execute([encoder(),'-v','error','-i',str(mp4),'-c:v','libvpx','-deadline','realtime',
+             '-cpu-used','6','-b:v','1800k','-g','30','-c:a','libopus','-b:a','96k',str(output)],root,self.check)
+        for old in list(self.clips):
+            if old.startswith('clips/preview-'):
+                try:self.clips.pop(old).unlink(missing_ok=True)
+                except OSError:pass
+        self.clips[key]=output
+        return key
+
     def export(self,doc,path,kind):
         layers=any(s.get("asset") or s.get("symbol") for s in doc["scenes"])
         if layers and kind in (*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
@@ -354,12 +388,23 @@ class Session:
         self.progress = 0
         self.busy = True
         try:
+            if action=="glb":
+                name=self.dialog(fd.asksaveasfilename,defaultextension=".glb",filetypes=[("GLB","*.glb")])
+                if not name:return
+                if Path(name).suffix.lower()!=".glb":raise ValueError("GLB өргөтгөл сонгоно уу.")
+                return await asyncio.to_thread(objects3d.export_glb,args["model"],args["parts"],Path(name))
+            if action=="model3d":
+                return await asyncio.to_thread(objects3d.generate,args["prompt"],self.check)
             if action=="image":
                 return await asyncio.to_thread(self.visual,args)
             if action=="pull":
                 return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
             doc = self.validate(args["doc"])
             if action=="plan":
+                if "index" in args:
+                    i=args["index"]
+                    if type(i) is not int or not 0<=i<len(doc["scenes"]):raise ValueError("Үзэгдэл сонгоно уу.")
+                    doc=dict(doc,scenes=[doc["scenes"][i]])
                 lines=[s["subtitle"] for s in doc["scenes"]]
                 try:
                     plan=await asyncio.to_thread(creative.local_plan,doc["title"],lines,check=self.check)
@@ -380,8 +425,8 @@ class Session:
                         part.write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf8")
                         os.replace(part,path)
                     return path.name
-            if action in ("listen","prepare") or (action=="export" and kind!="html"):
-                if action=="listen":
+            if action in ("listen","prepare","preview") or (action=="export" and kind!="html"):
+                if action=="listen" or (action=="preview" and args.get("index") is not None):
                     index=args["index"]
                     if type(index) is not int or not 0<=index<len(doc["scenes"]):
                         raise ValueError("Үзэгдэл сонгоно уу.")
@@ -394,6 +439,8 @@ class Session:
                     return
                 if action=="listen":
                     return await asyncio.to_thread(self.preview_voice,doc,index)
+            if action=="preview":
+                return await asyncio.to_thread(self.preview,doc,kind,args.get("index"))
             if action=="prepare":
                 return await asyncio.to_thread(self.prepare,doc,True)
             if action=="export":

@@ -112,8 +112,12 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onefile --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path dist)) { New-Item -Type Directory dist }
+          Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force
+          if (!(Test-Path dist/RAINY-Video-Studio.exe)) {throw 'Missing desktop application'}
+          if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
           Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
@@ -135,7 +139,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-4.1-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-4.2-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
@@ -157,6 +161,10 @@ jobs:
             if (Test-Path offline-failure.txt) { Get-Content offline-failure.txt }
             if ($result.ExitCode -or !(Test-Path samples/engines/offline.json)) {throw 'Installed offline render failed'}
             Get-Content samples/engines/offline.json
+            $result=Start-Process -FilePath $app -ArgumentList '--window-test' -PassThru -Wait
+            if (Test-Path window-error.txt) {Get-Content window-error.txt}
+            if ($result.ExitCode -or !(Test-Path native-preview.png)) {throw 'Installed desktop preview failed'}
+            Copy-Item native-window.png,native-preview.png samples/
           } finally {
             foreach ($rule in $rules) {Remove-NetFirewallRule -Name $rule.Name}
           }
@@ -172,7 +180,7 @@ jobs:
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
-          name: RAINY-Explain-4.1-Offline-Win64
+          name: RAINY-Explain-4.2-Offline-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -187,12 +195,12 @@ jobs:
           retention-days: 14
 
 
-  release-41:
+  release-42:
     needs: build
     if: >-
       always() && needs.build.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 4.1 Offline')
+      github.event_name == 'push' && github.ref == 'refs/heads/release/4.2-offline' &&
+      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 4.2 Offline')
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -200,7 +208,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RAINY-Explain-4.1-Offline-Win64
+          name: RAINY-Explain-4.2-Offline-Win64
           path: release
       - name: Publish verified Windows installer
         env:
@@ -208,9 +216,10 @@ jobs:
         run: |
           set -euo pipefail
           cd release
-          test -s Rainy-Explain-4.1-Offline-Setup-x64.exe
+          test -s Rainy-Explain-4.2-Offline-Setup-x64.exe
           test -s SHA256.txt
-          gh release create v4.1.0 Rainy-Explain-4.1-Offline-Setup-x64.exe SHA256.txt \
+          echo "$(tr -d '[:space:]' < SHA256.txt)  Rainy-Explain-4.2-Offline-Setup-x64.exe" | sha256sum --check
+          gh release create v4.2.0 Rainy-Explain-4.2-Offline-Setup-x64.exe SHA256.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'RAINY EXPLAIN 4.1 Offline' \
-            --notes 'Windows 10/11 x64. Qwen2.5 Coder 0.5B, 78 монгол хоолой, таван хөдөлгүүр, Cinetic болон Three.js ашигласан 2D, 3D, хосолсон гурван горим. Нэмэлт загвар татах шаардлагагүй.'
+            --title 'RAINY EXPLAIN 4.2 Offline' \
+            --notes 'Windows 10/11 x64. Тусдаа цонх, үзэгдэл тус бүрийн AI найруулга, 3D загвар үүсгэх болон GLB хадгалах, найман горимоор урьдчилж үзэх боломжтой. Qwen, монгол хоолой болон дүрслэлийн сангууд суулгацад багтсан.'

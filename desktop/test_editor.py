@@ -25,6 +25,7 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                      patch("creative_engine.runtime.installed_model",return_value=True), \
                      patch("creative_engine.runtime.infer",return_value={"scenes":[choice,choice]}) as infer, \
                      patch.object(session,"destination",return_value=Path(tmp)/"export.mp4") as destination, \
+                     patch.object(session,"preview",return_value="clips/test.webm") as preview, \
                      patch.object(session,"export",return_value="export.mp4") as export:
                     await mount(context,page,session)
                     await page.wait_for_selector("#engines button",state="attached")
@@ -44,6 +45,9 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     await page.click('[data-tab="ai"]')
                     for kind in KINDS:
                         await page.click(f'[data-engine="{kind}"]')
+                        await page.wait_for_selector("#watchBox[open]")
+                        self.assertEqual(preview.call_args.args[1],kind)
+                        await page.click("#saveFilm")
                         await page.wait_for_selector("#work",state="hidden")
                         self.assertEqual(destination.call_args.args[0],"mp4")
                         doc,path,renderer=export.call_args.args

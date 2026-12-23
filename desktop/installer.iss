@@ -1,15 +1,15 @@
 [Setup]
 AppId={{68D64B11-BBAB-47FB-92AE-7CACDB7769D9}
 AppName=RAINY EXPLAIN
-AppVersion=4.1.0
+AppVersion=4.2.0
 AppPublisher=Rainy Explain
-VersionInfoVersion=4.1.0.0
+VersionInfoVersion=4.2.0.0
 DefaultDirName={localappdata}\Programs\RainyVideoStudio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
-OutputBaseFilename=Rainy-Explain-4.1-Offline-Setup-x64
+OutputBaseFilename=Rainy-Explain-4.2-Offline-Setup-x64
 SetupIconFile=..\studio.ico
 UninstallDisplayIcon={app}\RAINY-Video-Studio.exe
 Compression=lzma2/fast

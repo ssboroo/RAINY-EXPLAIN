@@ -94,7 +94,13 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                         shot.update(text=item.get('title') or title,heading=title)
                     shot['move']={'orbit':'orbit','route':'drive','waves':'float','flow':'rise',
                                   'product':'turn'}.get(item.get('effect'),shot['move'])
-                    if pictures.get(i):
+                    from objects3d import preset
+                    model=(scenes or [{} for _ in lines])[i]
+                    key=model.get('model3d','auto')
+                    if key=='auto':key=preset(lines[i]) if not shot['metric'] else ''
+                    if key and mode!=1 and not pictures.get(i):
+                        shot.update(three=True,model=key,parts=model.get('parts',[]))
+                    elif pictures.get(i):
                         shot.update(three=False,image=picture_data(pictures[i]))
                     elif shot['obj'] and (shot['three'] or not shot['metric']):
                         ext='GLB' if shot['three'] else 'SVG'
