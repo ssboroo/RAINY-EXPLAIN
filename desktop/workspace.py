@@ -17,6 +17,7 @@ import tkinter as tk
 import creative_engine as creative
 from director import MODES
 import objects3d
+import pro
 VIDEO_MODES=(*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
@@ -68,6 +69,15 @@ def normalize(doc):
         scene["subtitle"] = lines[i]
         scene["icon"] = clean["scenes"][i]["icon"]
         scene.update(layer_settings(scenes[i]))
+        scene.update(pro.settings(scenes[i]))
+        extras=scenes[i].get('underlays',[])
+        if not isinstance(extras,list) or len(extras)>4:raise ValueError('Дөрвөн арын давхарга зөвшөөрнө.')
+        scene['underlays']=[]
+        for item in extras:
+            layer=dict(layer_settings(item),**pro.settings(item))
+            if not (layer['asset'] or layer['symbol']):raise ValueError('Арын зураг сонгоно уу.')
+            if layer['asset'] and Path(layer['asset']).suffix.lower() not in PICTURES:raise ValueError('Арын давхаргад зураг сонгоно уу.')
+            scene['underlays'].append(layer)
         choice=scenes[i].get("model3d","auto")
         if choice not in objects3d.PRESETS:raise ValueError("3D загвараа шалгана уу.")
         scene.update(model3d=choice,parts=objects3d.validate(scenes[i].get("parts",[])))
@@ -126,7 +136,9 @@ def clip_key(doc,scene):
         if not p.is_file():
             raise ValueError("Өөрийн бичлэг сонгосон үзэгдэлд дуу оруулна уу.")
         value=(str(p),p.stat().st_mtime_ns,p.stat().st_size)
-    return speaker,value,doc["speed"],doc.get("pitch",0),doc.get("profile","neutral")
+    tone=scene.get("tone",9)
+    return (speaker,value,scene.get("rate") or doc["speed"],doc.get("pitch",0) if tone==9 else tone,
+            doc.get("profile","neutral"),scene.get("gain",100),scene.get("cue",0))
 
 
 def audio_key(doc):
@@ -177,7 +189,7 @@ class Session:
 
     def validate(self, doc):
         doc = normalize(doc)
-        for name in [doc["music"], *(s[k] for s in doc["scenes"] for k in ("picture","record","asset"))]:
+        for name in [doc["music"], *(u["asset"] for s in doc["scenes"] for u in s["underlays"]), *(s[k] for s in doc["scenes"] for k in ("picture","record","asset"))]:
             if name and (str(name).startswith(("//","\\")) or str(Path(name).resolve()) not in self.allowed):
                 raise ValueError("Медиа файлаа дахин сонгоно уу.")
         return doc
@@ -190,7 +202,8 @@ class Session:
             folder=Path(tempfile.mkdtemp(dir=self.root))
             try:
                 part=audio(folder,0,scene.get("readAs") or scene["subtitle"],key[0],
-                           doc["speed"],scene.get("record",""),doc.get("profile","neutral"),doc.get("pitch",0))
+                           key[2],scene.get("record",""),key[4],key[3])
+                pro.mix(part,key[5],key[6])
                 self.check()
                 self.samples[key]=part
             except Exception:
@@ -285,7 +298,7 @@ class Session:
         return key
 
     def export(self,doc,path,kind):
-        layers=any(s.get("asset") or s.get("symbol") for s in doc["scenes"])
+        layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
         if layers and kind in (*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
                 base=Path(tmp)/"base.mp4"
@@ -337,14 +350,18 @@ class Session:
             return
         if kind in ("open","code2"):
             doc = read_project(Path(name))
+            self.allow_project(doc)
+            return doc
+        self.permit(name,{"photo":PICTURES,"asset":LAYERS}.get(kind,AUDIO))
+        return name
+
+    def allow_project(self,doc):
             self.permit(doc["music"], AUDIO)
             for scene in doc["scenes"]:
                 self.permit(scene.get("picture"),PICTURES)
                 self.permit(scene.get("record"),AUDIO)
                 self.permit(scene.get("asset"),LAYERS)
-            return doc
-        self.permit(name,{"photo":PICTURES,"asset":LAYERS}.get(kind,AUDIO))
-        return name
+                for u in scene.get("underlays",[]):self.permit(u["asset"],PICTURES)
 
     def destination(self, kind, doc):
         if kind not in ("rainy","mp4","wav","zip","html"):
@@ -365,6 +382,29 @@ class Session:
         return path
 
     async def handle(self, action, args):
+        if action in ("saveStyle","loadStyle"):
+            path=pro.home()/"style.json"
+            if action=="loadStyle" and not path.is_file():raise ValueError("Эхлээд хэв маягаа хадгална уу.")
+            item=args if action=="saveStyle" else json.loads(path.read_text("utf8"))
+            visual=creative.validate_plan({"scenes":[item]},1)[0]
+            style={**layer_settings(item),**pro.settings(item),**visual}
+            style={k:style[k] for k in ("accent","effect","anchor","endAnchor","ease","scale","opacity")}
+            if action=="saveStyle":pro.atomic(path,json.dumps(style).encode())
+            return style
+        if action=="backup":
+            pro.backup(self.validate(args))
+            return True
+        if action=="drafts":
+            from datetime import datetime
+            return [[p.name,datetime.fromtimestamp(p.stat().st_mtime).strftime('%m/%d %H:%M:%S')+' · '+json.loads(p.read_text('utf8'))['title']] for p in pro.drafts()]
+        if action=="recover":
+            p=next((p for p in pro.drafts() if p.name==args),None)
+            if not p:raise ValueError('Ноорог олдсонгүй.')
+            doc=read_project(p)
+            self.allow_project(doc)
+            return doc
+        if action in ('searchIcons','useIcon'):return pro.library(action,args,self)
+        if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             return dict(doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
                         sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})

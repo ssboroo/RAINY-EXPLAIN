@@ -101,7 +101,8 @@ def composite(source,target,scenes,lengths,size,check):
     base="0:v"
     first=0
     k=0
-    for scene,n in zip(scenes,lengths):
+    for main,n in zip(scenes,lengths):
+      for scene in [*main.get("underlays",[]),main]:
         check()
         settings=layer_settings(scene)
         asset=settings["asset"]
@@ -112,12 +113,12 @@ def composite(source,target,scenes,lengths,size,check):
             is_clip=bool(asset and Path(asset).suffix.lower() in CLIPS)
             if symbol:
                 with Image.open(io.BytesIO(base64.b64decode(MASKS[symbol]))) as mask:
-                    glyph=Image.new("RGBA",mask.size,scene["accent"])
+                    glyph=Image.new("RGBA",mask.size,main["accent"])
                     glyph.putalpha(mask.convert("L"))
                     glyph.save(p)
             elif is_clip:
                 p=Path(asset).resolve()
-                cmd+=["-stream_loop","-1"]
+                cmd+=["-stream_loop","-1","-ss",str(scene.get("trimMs",0)/1000)]
             else:
                 p.write_bytes(still(asset))
             if not is_clip:
@@ -131,6 +132,13 @@ def composite(source,target,scenes,lengths,size,check):
             margin=min(w,h)*min(4,(100-scale)/2)/100
             x=["%.2f"%margin,"(W-w)/2",f"W-w-{margin:.2f}"][col]
             y=["%.2f"%margin,"(H-h)/2",f"H-h-{margin:.2f}"][row]
+            end=scene.get("endAnchor",-1)
+            if end>=0:
+                t=f"((n-{first})/{max(1,n-1)})"
+                t=[t,f"({t}*{t}*(3-2*{t}))",f"({t}*{t})",f"(1-(1-{t})*(1-{t}))",f"(1-cos(PI*{t}))/2"][scene.get("ease",1)]
+                for axis,delta in [('x',end%3-col),('y',end//3-row)]:
+                    if axis=='x':x+=f"+(W-w-{2*margin})*({delta}/2)*{t}"
+                    else:y+=f"+(H-h-{2*margin})*({delta}/2)*{t}"
             opacity=settings["opacity"]/100
             clock="fps=30" if is_clip else "loop=loop=-1:size=1:start=0"
             filters.append(f"[{k}:v]scale={bw}:{bh}:force_original_aspect_ratio=decrease:flags=lanczos,"
@@ -138,7 +146,7 @@ def composite(source,target,scenes,lengths,size,check):
                            f"{clock},trim=end_frame={n},settb=1/30,setpts=N+{first}[img{k}]")
             filters.append(f"[{base}][img{k}]overlay=x={x}:y={y}:enable='between(n,{first},{first+n-1})'[v{k}]")
             base=f"v{k}"
-        first+=n
+      first+=n
     graph=root/"layers.txt"
     graph.write_text(";\n".join(filters),encoding="ascii")
     cmd+=["-filter_complex_script",str(graph),"-map",f"[{base}]","-map","0:a:0",

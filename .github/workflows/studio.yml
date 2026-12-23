@@ -72,6 +72,8 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE) { exit 1 }
+          node catalog.mjs
+          if ($LASTEXITCODE) { exit 1 }
           node build.mjs
           if ($LASTEXITCODE) { exit 1 }
       - name: Exercise all local engines before packaging
@@ -120,6 +122,8 @@ jobs:
           if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
+          Copy-Item desktop/motion/node_modules/@mdi/svg/LICENSE dist/MDI-LICENSE.txt
+          Copy-Item desktop/motion/node_modules/@tabler/icons/LICENSE dist/Tabler-LICENSE.txt
           Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
           Copy-Item desktop/motion/node_modules/three/LICENSE dist/Three-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
@@ -139,7 +143,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-4.2-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-4.7-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
@@ -180,7 +184,7 @@ jobs:
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
         with:
-          name: RAINY-Explain-4.2-Offline-Win64
+          name: RAINY-Explain-4.7-Offline-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -195,12 +199,12 @@ jobs:
           retention-days: 14
 
 
-  release-42:
+  release-47:
     needs: build
     if: >-
       always() && needs.build.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/release/4.2-offline' &&
-      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 4.2 Offline')
+      github.event_name == 'push' && github.ref == 'refs/heads/release/4.7-offline' &&
+      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 4.7 Offline')
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -208,7 +212,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RAINY-Explain-4.2-Offline-Win64
+          name: RAINY-Explain-4.7-Offline-Win64
           path: release
       - name: Publish verified Windows installer
         env:
@@ -216,10 +220,10 @@ jobs:
         run: |
           set -euo pipefail
           cd release
-          test -s Rainy-Explain-4.2-Offline-Setup-x64.exe
+          test -s Rainy-Explain-4.7-Offline-Setup-x64.exe
           test -s SHA256.txt
-          echo "$(tr -d '[:space:]' < SHA256.txt)  Rainy-Explain-4.2-Offline-Setup-x64.exe" | sha256sum --check
-          gh release create v4.2.0 Rainy-Explain-4.2-Offline-Setup-x64.exe SHA256.txt \
+          echo "$(tr -d '[:space:]' < SHA256.txt)  Rainy-Explain-4.7-Offline-Setup-x64.exe" | sha256sum --check
+          gh release create v4.7.0 Rainy-Explain-4.7-Offline-Setup-x64.exe SHA256.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'RAINY EXPLAIN 4.2 Offline' \
-            --notes 'Windows 10/11 x64. Тусдаа цонх, үзэгдэл тус бүрийн AI найруулга, 3D загвар үүсгэх болон GLB хадгалах, найман горимоор урьдчилж үзэх боломжтой. Qwen, монгол хоолой болон дүрслэлийн сангууд суулгацад багтсан.'
+            --title 'RAINY EXPLAIN 4.7 Offline' \
+            --notes 'Windows 10/11 x64. Автомат сэргээх сан, SVG хайлт, давхаргын хөдөлгөөн, дууны эффект, үзэгдэл тус бүрийн AI найруулга, 3D загвар үүсгэх болон GLB хадгалах, найман горимоор урьдчилж үзэх боломжтой. Qwen, монгол хоолой болон дүрслэлийн сангууд суулгацад багтсан.'

@@ -49,8 +49,8 @@ const selected=()=>doc.scenes[idx];
 const px=f=>f/30*Number($('zoom').value);
 const timestamp=f=>[Math.floor(f/1800),Math.floor(f/30)%60,f%30].map(v=>String(v).padStart(2,'0')).join(':');
 const sec=f=>(f/30).toFixed(1)+' с';
-const estimate=s=>Math.max(60,Math.round((s.subtitle.trim().split(/\s+/).length*13+22)*100/doc.speed));
-const audioKey=()=>JSON.stringify([doc.voice,doc.speed,doc.profile,doc.pitch,doc.pause,doc.music,doc.volume,doc.scenes.map(s=>[s.subtitle,s.readAs,s.speaker,s.record])]);
+const estimate=s=>Math.max(60,Math.round((s.subtitle.trim().split(/\s+/).length*13+22)*100/(s.rate||doc.speed)));
+const audioKey=()=>JSON.stringify([doc.voice,doc.speed,doc.profile,doc.pitch,doc.pause,doc.music,doc.volume,doc.scenes.map(s=>[s.subtitle,s.readAs,s.speaker,s.record,s.rate,s.gain,s.tone,s.cue])]);
 function dirty(){
   $('dirty').textContent=saved===snap()?'':'•';
   $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
@@ -187,6 +187,7 @@ async function replace(data,isSaved=false) {
   pause();
   const next=new Map(),pics=new Map();
   for(const s of data.scenes){
+    for(const u of s.underlays||[])if(u.asset&&!next.has(u.asset))next.set(u.asset,await media(u.asset));
     if(s.picture&&!pics.has(s.picture))pics.set(s.picture,await work('Зураг бэлдэж байна…','image',s.picture));
     if(s.asset&&!next.has(s.asset))next.set(s.asset,await media(s.asset));
   }
@@ -315,13 +316,14 @@ async function media(path){
   return clip;
 }
 function paintLayer(canvas,s,live=false){
-  const im=s.symbol?s.glyph:layers.get(s.asset);
+  for(const u of s.underlays||[])paintLayer(canvas,{...u,start:s.start,frames:s.frames,accent:s.accent},false);
+  const im=s.symbol?(s.glyph||glyph(s.symbol,s.accent)):layers.get(s.asset);
   const video=im instanceof HTMLVideoElement;
   if(live){
     if(activeVideo!==im)activeVideo?.pause();
     activeVideo=video?im:null;
     if(video){
-      const t=((pos-s.start)/30)%im.duration;
+      const t=((pos-s.start)/30+(s.trimMs||0)/1000)%im.duration;
       if(!im.seeking&&Math.abs(im.currentTime-t)>(playing ? .14 : .016))im.currentTime=t;
       if(playing&&im.paused)im.play().catch(()=>{});
     }
@@ -330,7 +332,13 @@ function paintLayer(canvas,s,live=false){
   const w=canvas.width,h=canvas.height,iw=video?im.videoWidth:im.width,ih=video?im.videoHeight:im.height;
   const size=s.scale??24,k=Math.min(w/iw,h/ih)*size/100,anchor=s.anchor??2;
   const margin=Math.min(w,h)*Math.min(4,(100-size)/2)/100;
-  const x=margin+(w-iw*k-margin*2)*(anchor%3)/2,y=margin+(h-ih*k-margin*2)*Math.floor(anchor/3)/2;
+  let x=margin+(w-iw*k-margin*2)*(anchor%3)/2,y=margin+(h-ih*k-margin*2)*Math.floor(anchor/3)/2;
+  if(s.endAnchor>=0){
+    const t=canvas===$('video')?Math.max(0,Math.min(1,(pos-s.start)/Math.max(1,s.frames-1))):.55;
+    const kf=[t,t*t*(3-2*t),t*t,1-(1-t)**2,(1-Math.cos(Math.PI*t))/2][s.ease??1];
+    x+=(w-iw*k-margin*2)*(s.endAnchor%3-anchor%3)*kf/2;
+    y+=(h-ih*k-margin*2)*(Math.floor(s.endAnchor/3)-Math.floor(anchor/3))*kf/2;
+  }
   const g=canvas.getContext('2d');g.save();g.globalAlpha=(s.opacity??100)/100;
   g.drawImage(im,x,y,iw*k,ih*k);g.restore();
 }
@@ -542,7 +550,7 @@ async function main(){
   for(let i=75;i<=130;i+=5)$('speed').add(new Option(i+'%',i));
   Object.entries(cfg.sizes).forEach(([k,v])=>$('size').add(new Option(k,v.join(','))));
   Object.entries(cfg.effects).forEach(([k,v])=>$('effect').add(new Option(v,k)));
-  bind();await replace(cfg.doc,true);
+  bind();await replace(cfg.doc,true);bindPro();
   info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
   const status=await api('status');
   const engines={'rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
@@ -616,5 +624,148 @@ function bindCinema(){
     mark();Object.assign(selected(),{parts:structuredClone(pieces),model3d:'custom',picture:''});$('objectBox').close();refresh();
     if(id==='watchParts')return watch('rainy-3d',idx)
   })
+}
+function bindPro(){
+  const box=row('dialog'),nav=row('nav'),body=row('article'),note=row('output'),title=row('b');
+  box.id='proBox';document.body.append(box);
+  function button(parent,text,fn,style=''){
+    const b=row('button',style,text);parent.append(b);
+    b.onclick=async()=>{note.textContent='';b.disabled=true;try{await fn()}catch(e){note.textContent=e.message}finally{b.disabled=false}};
+    return b;
+  }
+  box.append(title,nav,body,note);button(box,'Хаах',()=>box.close());
+  let last=saved;
+  setInterval(async()=>{
+    if(!doc||snap()===saved||last===snap())return;
+    const state=snap();
+    try{await api('backup',JSON.parse(state));last=state}
+    catch(e){info('Автомат хадгалалт амжилтгүй. '+e.message)}
+  },30000);
+  function field(name,values,value,lo=0,hi=100){
+    const l=row('label','',name),input=row(values?'select':'input');
+    if(values)for(const [v,k] of Object.entries(values))input.add(new Option(k,v));
+    else Object.assign(input,{type:'number',min:lo,max:hi,required:true});
+    input.value=value;l.append(input);body.append(l);return input;
+  }
+  const list=(a)=>Object.fromEntries(a.map((v,i)=>[i,v]));
+  const anchors=list(['Зүүн дээд','Дээд','Баруун дээд','Зүүн','Төв','Баруун','Зүүн доод','Доод','Баруун доод']);
+  const keys=['asset','symbol','scale','anchor','opacity','endAnchor','ease','trimMs'];
+  const layer=s=>Object.fromEntries(keys.map(k=>[k,s[k]]));
+  function apply(data){
+    for(const el of body.querySelectorAll('input'))if(!el.reportValidity())return;
+    mark();Object.assign(selected(),data);box.close();refresh(true);
+  }
+  function section(name,render){
+    return button(nav,name,async()=>{
+      for(const b of nav.children)b.classList.toggle('primary',b.textContent===name);
+      body.replaceChildren();await render(selected());
+    });
+  }
+  const first=section('Давхарга',s=>{
+    const start=field('Эхлэх байрлал',anchors,s.anchor??2);
+    const end=field('Дуусах байрлал',{'-1':'Хөдөлгөөнгүй',...anchors},s.endAnchor??-1);
+    const ease=field('Хурд',list(['Жигд','Зөөлөн','Хурдасгах','Удаашруулах','Долгион']),s.ease??1);
+    const paths=[[0,2],[2,0],[6,8],[8,6],[0,6],[6,0],[2,8],[8,2],[0,8],[8,0],[6,2],[2,6],[3,5],[5,3],[1,7],[7,1],[4,0],[4,8],[0,4],[8,4]];
+    const path=field('Хөдөлгөөний зам',{'-1':'Өөрөө сонгох',...list(paths.map(([a,b])=>anchors[a]+' → '+anchors[b]))},-1);
+    path.onchange=()=>{if(+path.value>=0)[start.value,end.value]=paths[+path.value]};
+    start.onchange=end.onchange=()=>{path.value=-1};
+    const trim=field('Бичлэгийн эхлэл · мс',null,s.trimMs??0,0,3600000);
+    const scale=field('Хэмжээ · %',null,s.scale??24,10,100);
+    const opacity=field('Тодрол · %',null,s.opacity??100,10,100);
+    const values=()=>({anchor:+start.value,endAnchor:+end.value,ease:+ease.value,trimMs:+trim.value,scale:+scale.value,opacity:+opacity.value});
+    button(body,'Хэрэглэх',()=>apply(values()),'primary');
+    const back=s.underlays||[];
+    if((s.asset||s.symbol)&&back.length<4&&!/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))
+      button(body,'Ард байрлуулж шинэ давхарга нээх',()=>apply({underlays:[...back,{...layer(s),...values()}],asset:'',symbol:'',endAnchor:-1,trimMs:0}));
+    body.append(row('small','','Арын зураг · '+back.length+'/4. Урд талд зураг, дүрс эсвэл видео нэмж болно.'));
+    back.forEach((u,i)=>{
+      if(!/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))
+        button(body,'Урд гаргах · '+(u.symbol||basename(u.asset)),()=>{
+          const next=back.filter((_,j)=>j!==i);
+          if(s.asset||s.symbol)next.splice(i,0,layer(s));
+          apply({...layer(u),underlays:next});
+        });
+      button(body,'Арилгах · '+(i+1),()=>apply({underlays:back.filter((_,j)=>j!==i)}));
+    });
+  });
+  section('Таслах',s=>{
+    const words=s.subtitle.trim().split(/\s+/);
+    if(words.length<2||s.record||s.readAs||doc.scenes.length>=60){
+      body.append(row('small','','Хоёроос олон үгтэй, бичлэг болон тусгай дуудлагагүй үзэгдэл сонгоно уу. Нийт 60 хүртэл үзэгдэл үүсгэнэ.'));return;
+    }
+    const scene=movie.scenes[idx];
+    const count=field('Эхний хэсгийн үгийн тоо',null,Math.min(words.length-1,Math.max(1,Math.round(words.length*(pos-scene.start)/scene.frames))),1,words.length-1);
+    const preview=row('small');body.append(preview);
+    count.oninput=()=>{preview.textContent=words.slice(0,+count.value).join(' ')+'   /   '+words.slice(+count.value).join(' ')};
+    count.oninput();
+    button(body,'Хоёр үзэгдэл болгох',()=>{
+      if(!count.reportValidity())return;
+      const n=+count.value;
+      mark();
+      const next=JSON.parse(JSON.stringify(s));
+      next.subtitle=words.slice(n).join(' ');next.cue=0;
+      if(/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))next.trimMs=Math.min(3600000,(s.trimMs||0)+Math.round(scene.frames*n/words.length*1000/30));
+      s.subtitle=words.slice(0,n).join(' ');doc.scenes.splice(idx+1,0,next);box.close();refresh();
+    },'primary');
+  });
+  section('Загвар',s=>{
+    const effect=field('Үзэгдэл',cfg.effects,s.effect);
+    const color=field('Өнгө',Object.fromEntries(['#71e5d1','#ffad65','#bea5ff','#83baff','#f897a8','#ffd84d','#32dd91','#fafafa','#ff7359','#37cfff'].map((v,i)=>[v,['Гаа','Улбар','Нил ягаан','Цэнхэр','Ягаан','Шар','Ногоон','Цагаан','Шүрэн','Хөх'][i]])), '#71e5d1');
+    color.onchange=()=>{color.style.color=color.value};color.onchange();
+    const layout=field('Давхаргын хөдөлгөөн',list(['Зүүнээс төв рүү','Доороос дээш','Баруунаас зүүн','Төвөөс баруун доош']),0);
+    button(body,'Хэрэглэх',()=>{
+      const [anchor,endAnchor,ease,scale]=[[3,4,1,30],[7,1,3,24],[5,3,0,32],[4,8,4,26]][+layout.value];
+      apply({effect:effect.value,accent:color.value,anchor,endAnchor,ease,scale,symbol:s.asset?'':s.symbol||s.icon});
+    },'primary');
+    button(body,'Одоогийн хэв маягийг хадгалах',async()=>{
+      await api('saveStyle',s);note.textContent='Энэ компьютерт хадгаллаа.';
+    });
+    button(body,'Миний хэв маягийг хэрэглэх',async()=>apply(await api('loadStyle')));
+    body.append(row('small','','Одоогийн бичвэр болон зургийг хадгална. Хөдөлгөөн зөвхөн давхаргад үйлчилнэ.'));
+  });
+  section('3D',s=>{
+    const kind=field('Биет',{vase:'Ваар',urn:'Домбо',tower:'Цамхаг',lamp:'Чийдэн',tree:'Мод',rocket:'Пуужин',wheel:'Дугуй',column:'Багана',block:'Барилга',stairs:'Шат'},'rocket');
+    const n=field('Хувилбар · 1–100',null,1,1,100);
+    button(body,'3D биет үүсгэх',async()=>apply({model3d:'custom',parts:await api('geometry',{kind:kind.value,n:+n.value})}),'primary');
+    body.append(row('small','','AI · 3D горимоор урьдчилж үзнэ. Эд анги бүрийг 3D засварлагчаар өөрчилж болно.'));
+  });
+  section('Дуу',s=>{
+    const gain=field('Ярианы түвшин · %',null,s.gain??100,0,180);
+    const rate=field('Хурд',{0:'Төслийн хурд',...Object.fromEntries(Array.from({length:12},(_,i)=>[75+i*5,75+i*5+'%']))},s.rate??0);
+    const tone=field('Өнгө · хагас тон',{9:'Төслийн өнгө',...Object.fromEntries(Array.from({length:9},(_,i)=>[i-4,i-4]))},s.tone??9);
+    const cue=field('Эхлэлийн чимээ',list(['Чимээгүй','Нам','Өсөх','Буурах','Цохилт','Хонх','Дохио','Шилжилт','Салхи','Цуурай','Жингэнээ']),Math.ceil((s.cue||0)/50));
+    const n=field('Хувилбар · 1–50',null,s.cue?(s.cue-1)%50+1:1,1,50);
+    button(body,'Хэрэглэх',()=>apply({gain:+gain.value,rate:+rate.value,tone:+tone.value,cue:+cue.value?(+cue.value-1)*50+(+n.value):0}),'primary');
+  });
+  section('SVG сан',async s=>{
+    const q=field('Англи нэрээр хайх',null,0);q.type='search';q.value='';q.placeholder='car, cloud, school';
+    const color=field('Өнгө',null,0);color.type='color';color.value=s.accent;
+    const gallery=row('div','wide gallery'),foot=row('footer','wide');
+    body.append(gallery,foot);
+    let serial=0;
+    async function search(offset=0){
+      const id=++serial,paint=color.value;
+      const {items,count}=await api('searchIcons',{q:q.value,color:paint,offset});
+      if(serial!==id)return;
+      gallery.replaceChildren();foot.replaceChildren();
+      for(const [key,url] of items){
+        const b=button(gallery,'',async()=>{
+          const path=await api('useIcon',{id:key,color:paint});
+          box.close();layers.set(path,await media(path));mark();Object.assign(s,{asset:path,symbol:''});refresh(true);
+        });
+        b.title=key;const im=row('img');im.src=url;im.alt=key;b.append(im);
+      }
+      if(offset)button(foot,'Өмнөх',()=>search(offset-36));
+      foot.append(row('small','',(count?offset+1:0)+'–'+(offset+items.length)+' / '+count));
+      if(offset+36<count)button(foot,'Дараах',()=>search(offset+36));
+    }
+    q.oninput=color.onchange=()=>search();await search();
+  });
+  section('Сэргээх',async()=>{
+    const items=await api('drafts');
+    if(!items.length)body.append(row('small','','Өөрчлөлт орсон үед 30 секунд тутам хадгална. Сүүлийн 10 нооргийг эндээс сэргээнэ.'));
+    for(const [id,name] of items)button(body,name,async()=>{if(leave()){const data=await api('recover',id);box.close();await replace(data)}},'wide');
+  });
+  on('pro',()=>{pause();title.textContent='Студи +   /   '+(idx+1)+' · '+selected().title;box.showModal();first.click()});
 }
 main();

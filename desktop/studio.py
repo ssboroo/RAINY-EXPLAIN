@@ -90,7 +90,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   4.2  ·  Classic',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   4.7  ·  Classic',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Canvas HTML',self.export_canvas,side='right')
         btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')

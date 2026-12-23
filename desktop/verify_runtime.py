@@ -49,7 +49,7 @@ def verify(output):
         badge.write_text('<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">'
                          '<circle cx="50" cy="50" r="45" fill="#ffad52"/>'
                          '<path d="M39 30L72 50L39 70Z" fill="#1c1937"/></svg>',encoding="utf8")
-        doc["scenes"][0].update(asset=str(badge),anchor=2,scale=14)
+        doc["scenes"][0].update(asset=str(badge),anchor=2,scale=14,endAnchor=0,ease=1,cue=70,gain=95)
         doc["scenes"][1].update(symbol="gift",anchor=2,scale=14,opacity=85)
         doc.update(profile="clear",pitch=1,pause=6)
         doc=normalize(doc)

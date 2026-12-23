@@ -22,8 +22,18 @@ C2V = ROOT/"code2video/local_agent.py"
 TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
 
 
+def selected_model():
+    custom=os.getenv("RAINY_QWEN_GGUF")
+    if custom:
+        p=Path(custom)
+        if p.is_absolute() and p.is_file() and p.suffix.lower()==".gguf":
+            with p.open("rb") as f:
+                if f.read(4)==b"GGUF":return p
+    return GGUF
+
+
 def installed_model():
-    return LLAMA.is_file() and GGUF.is_file() and GGUF.stat().st_size == 397_808_000
+    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == 397_808_000))
 
 
 def command(kind):
@@ -107,10 +117,10 @@ def infer(prompt, schema, check, tokens=512):
         (work/"prompt.txt").write_text(text,encoding="utf8")
         (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
         with (work/"decision.json").open("wb") as out:
-            execute([str(LLAMA),"-m",str(GGUF),"-f","prompt.txt","-jf","schema.json",
+            execute([str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
                      "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
                      "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
-                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=160,output=out)
+                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=160 if selected_model()==GGUF else 600,output=out)
         result=(work/"decision.json").read_text(encoding="utf8",errors="replace")
         if "{" not in result:
             raise ValueError("Qwen хариу буцаасангүй.")

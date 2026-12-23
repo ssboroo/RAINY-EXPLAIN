@@ -1,5 +1,7 @@
 {
   "dependencies": {
+    "@mdi/svg": "7.4.47",
+    "@tabler/icons": "3.34.1",
     "esbuild": "0.25.10",
     "hyperframes": "0.10.63",
     "puppeteer-core": "25.19.0",

@@ -66,7 +66,7 @@ def launch(test=False):
         window=Editor()
         window.session=session
         window.dirty=False
-        window.setWindowTitle('RAINY EXPLAIN 4.2')
+        window.setWindowTitle('RAINY EXPLAIN 4.7')
         window.setContextMenuPolicy(Qt.NoContextMenu)
         page=Page(window)
         window.setPage(page)
