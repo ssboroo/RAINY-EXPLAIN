@@ -14,7 +14,7 @@ def configure():
     data=dict(mcpServers={'rainy':server})
     for name in ('Claude/claude_desktop_config.json','Gemini/.gemini/settings.json'):
         write(ROOT/name,data)
-    write(ROOT/'ChatGPT/plugin.json',dict({'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'},name='rainy-explain',version='5.1.0',description='Local Mongolian video studio',extensions={'com.openai':{'requires_local_executor':True}}))
+    write(ROOT/'ChatGPT/plugin.json',dict({'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'},name='rainy-explain',version='5.8.0',description='Local Mongolian video studio',extensions={'com.openai':{'requires_local_executor':True}}))
     write(ROOT/'ChatGPT/mcp.json',dict({'$schema':'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'},mcpServers={'rainy':dict(server,type='stdio')}))
     if (BASE/'MCP.md').exists():(ROOT/'MCP.md').write_bytes((BASE/'MCP.md').read_bytes())
     return ROOT
@@ -110,7 +110,7 @@ def dispatch(q):
     p=q.get('params') or {}
     if m=='initialize':
         v=p.get('protocolVersion')
-        r['result']=dict(protocolVersion=v if v in VERSIONS else VERSIONS[-1],capabilities=dict(tools={}),serverInfo=dict(name='rainy',version='5.1.0'))
+        r['result']=dict(protocolVersion=v if v in VERSIONS else VERSIONS[-1],capabilities=dict(tools={}),serverInfo=dict(name='rainy',version='5.8.0'))
     elif m=='ping':r['result']={}
     elif m=='tools/list':r['result']=dict(tools=TOOLS)
     elif m=='tools/call':

@@ -11,7 +11,7 @@ def validate(parts):
     for p in parts:
         loft=isinstance(p,list) and len(p)==31 and p[0]=='loft'
         curved=isinstance(p,list) and len(p)==19 and p[0]=='profile'
-        if not isinstance(p,list) or (not curved and not loft and (len(p) not in (8,11) or p[0] not in SHAPES)) or p[1] not in PALETTE:
+        if not isinstance(p,list) or (not curved and not loft and (len(p) not in (8,11) or p[0] not in SHAPES)) or p[1] not in PALETTE+['soil','meadow','slate','ochre','green','rose']:
             raise ValueError('Хэлбэр, өнгө, координат, хэмжээг шалгана уу.')
         if any(type(v) not in (float,int) or not math.isfinite(v) or abs(v)>1000 for v in p[2:]) or min(p[5:8])<=0:
             raise ValueError('Хэмжээ эерэг, утга нь ±1000 дотор байна.')

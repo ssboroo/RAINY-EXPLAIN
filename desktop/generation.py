@@ -41,6 +41,12 @@ def verify_wav(path,reference=False):
         if reference and not 3<=duration<=10.05:
             raise ValueError('Өөрийн хоолойн 3–10 секундийн цэвэр жишээ сонгоно уу.')
         data=array('h',w.readframes(w.getnframes()))
+        if reference:
+            import numpy as np
+            v=np.asarray(data,dtype='float32')/32768
+            if np.mean(abs(v)>.99)>.02:raise ValueError('Дуу хэт чанга байна. Микрофоноос холдож дахин бичнэ үү.')
+            levels=np.sqrt(np.mean(v[:len(v)//441*441].reshape(-1,441)**2,axis=1))
+            if (levels>.008).sum()<60:raise ValueError('Жишээнд хангалттай яриа алга. Чимээгүй хэсгийг богиносгоно уу.')
         if max(map(abs,data),default=0)<200:raise ValueError('Дуу хэт сул байна.')
 
 def generate(session,doc,args,pack):
@@ -64,7 +70,7 @@ def generate(session,doc,args,pack):
             ref=args.get('reference','')
             if not ref or ref!=session.reference:
                 raise ValueError('Өөрийн бичлэгээ дахин сонгоно уу.')
-            rt.execute([encoder(),'-nostdin','-v','error','-i',ref,'-t','11','-ac','1','-ar','22050',
+            rt.execute([encoder(),'-nostdin','-v','error','-i',ref,'-t','11','-af','highpass=f=75,lowpass=f=9800,afftdn=nf=-42','-ac','1','-ar','22050',
                         '-c:a','pcm_s16le','reference.wav'],tmp,session.check,timeout=45)
             verify_wav(tmp/'reference.wav',True)
             job=dict(lines=[(scenes[i].get('readAs') or scenes[i]['subtitle']) for i in ids])
@@ -72,8 +78,11 @@ def generate(session,doc,args,pack):
         else:
             w,h=doc['size']
             dims=[max(256,round(1152*n/max(w,h)/16)*16) for n in (w,h)]
-            lines=[scenes[i].get('visualPrompt') or (doc['title']+'. '+scenes[i]['subtitle']) for i in ids]
-            job=dict(lines=lines,width=dims[0],height=dims[1],seed=secrets.randbits(30))
+            from scene58 import context
+            prompts=context(doc)
+            lines=[prompts[i] for i in ids]
+            from scene58 import seed
+            job=dict(lines=lines,width=dims[0],height=dims[1],seed=seed(doc['title']) if index is None else secrets.randbits(30))
             ext='.png'
         invoke(session,pack,tmp,job)
         session.check()

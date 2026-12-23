@@ -181,3 +181,12 @@ label.agree{flex-direction:row;align-items:center;line-height:1.5}
 #visualPrompt{border-color:#344c52;resize:vertical}
 #installArt,#makeAllArt,#plan{white-space:normal}
 #inspect .row button{white-space:normal}
+#keys58,#paints58{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+#keys58 button{padding:4px 8px;border:1px solid #3a635f;color:var(--mint);font-variant-numeric:tabular-nums}
+#paints58 input{width:32px;height:29px;padding:3px}
+.cameraInputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.cameraInputs input{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.keyDot{width:7px;height:7px;position:absolute;bottom:5px;background:#7af2d6;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 0 1px #102d34}
+#motion58,#vectorPanel{background:linear-gradient(115deg,#20282e,#1c1f27);border:1px solid #343d46;padding:9px;border-radius:8px}
+#motion58 summary,#vectorPanel summary{font-weight:600;cursor:pointer}
+#motion58[open] summary,#vectorPanel[open] summary{color:var(--mint);margin-bottom:10px}

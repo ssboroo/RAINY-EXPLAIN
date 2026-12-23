@@ -75,7 +75,7 @@ function updateMovie(){
 }
 function inspector(){
   const s=selected();
-  layerControls(s);
+  layerControls(s);showKeys58(s);
   $('takeName').textContent=s.record?basename(s.record):'Микрофон эсвэл файл · энэ үзэгдэл';
   $('removeTake').disabled=!s.record;
   $('speaker').value=s.speaker??-1;
@@ -150,6 +150,9 @@ function tracks(){
     const thumb=$('scenes').children[i].querySelector('canvas');
     film.style.backgroundImage='url('+thumb.toDataURL('image/jpeg',.86)+')';
     film.append(row('b','',String(i+1).padStart(2,'0')+'   '+sec(s.frames)));
+    for(const [t] of s.camera||[]){
+      const diamond=row('i','keyDot');diamond.style.left='clamp(5px,'+t+'%,calc(100% - 6px))';diamond.title=t+'%';film.append(diamond);
+    }
     drop(film,i);
     clip('subs',s.subtitle,s.frames).onclick=()=>select(i);
     const speech=clip('speech',prepared?'':(speaker(s)===3&&basename(s.record))||cfg.voices[speaker(s)],s.frames);
@@ -264,6 +267,8 @@ async function suggest(all=false,useModel=false){
     if(all||i===idx){
       const target=doc.scenes[i];
       if(!useModel)target.title=s.title;
+      if(s.camera)target.camera=s.camera;
+      if(s.environment)target.environment=s.environment;
       if(s.model3d)Object.assign(target,{model3d:s.model3d,parts:structuredClone(s.parts)});
       target.effect=s.effect;target.accent=s.accent;target.icon=s.icon;
     }
@@ -489,7 +494,50 @@ async function generateMedia(pack,all=false,automatic=false){
   if(pack==='voice')await listen();
   else info(results.length+' шинэ зураг үүсгэлээ.');
 }
+function setKey58([t,x,y,z]){
+  $('at58').value=t;$('x58').value=x;$('y58').value=y;$('zoom58').value=z;
+}
+function showKeys58(s){
+  const host=$('keys58');host.replaceChildren();
+  setKey58(s.camera?.[0]||[0,0,0,110]);
+  for(const k of s.camera||[]){
+    const b=row('button','',k[0]+'%');
+    b.onclick=()=>{pause();const sc=movie.scenes[idx];seek(sc.start+(sc.frames-1)*k[0]/100);setKey58(k)};
+    host.append(b);
+  }
+  const paint=$('paints58');paint.replaceChildren();
+  $('svg58').disabled=!s.vectors?.length;
+  (s.vectors||[]).forEach((v,i)=>{
+    const color=row('input');color.type='color';color.value=v.color;color.title='Давхарга '+(i+1);
+    color.onchange=()=>{mark();v.color=color.value;refresh(true)};
+    paint.append(color);
+  });
+}
 function bindGeneration(){
+  on('place58',()=>{
+    const sc=movie.scenes[idx],t=Math.round(100*(pos-sc.start)/Math.max(1,sc.frames-1));
+    const point=rainyCamera(selected().camera,t/100)||[0,0,0,110];
+    setKey58([t,...point.slice(1).map(Math.round)]);
+  });
+  for(const id of ['key58','erase58'])on(id,()=>{
+    pause();
+    const inputs=['at58','x58','y58','zoom58'].map($);
+    if(!inputs.every(el=>el.value!==''&&el.reportValidity()))return;
+    const k=inputs.map(el=>el.valueAsNumber);
+    const s=selected(),arr=(s.camera||[]).filter(p=>p[0]!==k[0]);
+    if(id==='key58')arr.push(k);
+    if(arr.length>32)return info('32 хүртэл цэг оруулна уу.');
+    mark();s.camera=arr.sort((a,b)=>a[0]-b[0]);refresh(true);
+    const sc=movie.scenes[idx];seek(sc.start+(sc.frames-1)*k[0]/100);setKey58(k);
+  });
+  on('svg58',async()=>{const name=await api('svg58',{vectors:selected().vectors});if(name)info(name)});
+  on('vector58',async()=>{
+    pause();const s=selected();
+    const items=await work('Qwen вектор зурж байна…','vector58',{prompt:s.visualPrompt||s.subtitle});
+    if(!s.aiArt||!s.picture)await generateMedia('art');
+    if(selected()!==s||!s.picture)return;
+    mark();s.vectors=items;refresh(true);
+  });
   packState();
   $('useArt').checked=$('newArt').checked=cfg.packs.art;
   $('newArt').onchange=()=>$('useArt').checked=$('newArt').checked;
@@ -704,7 +752,7 @@ function drawParts(){
 function bindCinema(){
   const options=(id,data)=>Object.entries(data).forEach(([k,v])=>$(id).add(new Option(v,k)));
   options('solid',{box:'Хайрцаг',sphere:'Бөмбөрцөг',cylinder:'Цилиндр',cone:'Конус',torus:'Цагираг',capsule:'Капсул',diamond:'Талст',tube:'Хоолой',profile:'Эргэлтийн биет'});
-  options('material',{mint:'Ногоон',gold:'Алт',pearl:'Сувд',navy:'Хөх',coral:'Улаан',steel:'Ган',blue:'Цэнхэр',glass:'Шил'});
+  options('material',{soil:'Хөрс',meadow:'Зүлэг',slate:'Хад',ochre:'Шаргал',green:'Шилмүүс',rose:'Ягаан',mint:'Ногоон',gold:'Алт',pearl:'Сувд',navy:'Хөх',coral:'Улаан',steel:'Ган',blue:'Цэнхэр',glass:'Шил'});
   on('oneAI',()=>suggest(false,true));
   on('oneWatch',()=>watch('auto-film',idx));
   on('thisShot',()=>watch(lastKind,idx));on('allShots',()=>watch(lastKind,null));

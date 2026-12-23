@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.1</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.8</span></div>
   <button id="new" data-i="plus">Шинэ</button>
   <button id="pro" class="primary">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
@@ -113,6 +113,17 @@
     <label>Яриа ба хадмал<textarea id="line" maxlength="155" rows="3"></textarea></label>
     <label>Дүрслэл · монголоор<textarea id="visualPrompt" rows="3" maxlength="500" placeholder="Талд цагаан морь давхина. Камер баруун тийш дагана."></textarea></label>
     <div class="row"><button id="makeArt" class="grow">Шинэ зураг</button><button id="shapeText" class="grow">Шинэ 3D</button></div>
+    <details class="aiTools" id="motion58"><summary>Камер ба хөдөлгөөний цэгүүд</summary>
+      <small>AI зураг, 3D үзэгдэлд хэрэглэнэ. Таймлайн дээр хугацаагаа сонгоно уу.</small>
+      <div id="keys58" class="row"></div>
+      <div class="cameraInputs"><label>Хугацаа %<input id="at58" type="number" min="0" max="100" value="0"></label><label>Томрол %<input id="zoom58" type="number" min="100" max="250" value="110"></label>
+      <label>Хэвтээ<input type="number" min="-100" max="100" id="x58" value="0"></label><label>Босоо<input id="y58" type="number" min="-100" max="100" value="0"></label></div>
+      <div class="row"><button id="place58">Одоо</button><button class="primary grow" id="key58">◆ Хадгалах</button><button id="erase58">Хасах</button></div>
+    </details>
+    <details class="aiTools" id="vectorPanel"><summary>Вектор зураг · SVG</summary>
+      <div class="row"><button id="vector58" class="grow">AI-аар зурах</button><button id="svg58">SVG хадгалах</button></div>
+      <div id="paints58"></div>
+    </details>
     <details class="aiTools"><summary>Өнгө ба хуучин загварууд</summary>
     <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
     </details>

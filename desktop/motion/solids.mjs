@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-const colors={mint:0x56e7c3,gold:0xffb853,pearl:0xe8ecfa,navy:0x182344,coral:0xff634c,steel:0x8997b1,blue:0x318aff,glass:0x7ceaff}
+const colors={soil:0x845238,green:0x237457,meadow:0x8cbf45,slate:0x50678a,ochre:0xc98034,rose:0xff8da6,mint:0x56e7c3,gold:0xffb853,pearl:0xe8ecfa,navy:0x182344,coral:0xff634c,steel:0x8997b1,blue:0x318aff,glass:0x7ceaff}
 export function assembly(key,parts){
  const root=new T.Group(),materials={},geoms={}
  function part(type,col,x,y,z,w,h,d,rx=0,ry=0,rz=0,parent=root){

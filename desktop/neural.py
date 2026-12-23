@@ -74,10 +74,14 @@ def synthesize(line,speaker,out,profile="neutral"):
             if not candidates:raise ValueError('Өөр хоолой сонгож дахин оролдоно уу.')
             y=min(candidates,key=lambda item:item[0])[1]
             y=y-np.mean(y)
+            # Control isolated loud syllables before normalising the whole phrase.
+            peaks=np.maximum.reduceat(np.abs(y),np.arange(0,len(y),max(1,int(rate*.04))))
+            envelope=np.interp(np.arange(len(y)),np.arange(len(peaks))*max(1,int(rate*.04)),peaks)
+            y*=np.minimum(1.,(.56/np.maximum(.001,envelope))**.45).astype('float32')
             rms=float(np.sqrt(np.mean(y*y)))
             y*=min(3.,.085/max(.001,rms),.94/max(.001,float(np.max(np.abs(y)))))
             if i:
-                pause=.32 if previous.endswith(('.', '!', '?','…')) else .19 if previous.endswith((',',':',';')) else .09
+                pause=.43 if previous.endswith(('?', '!','…')) else .32 if previous.endswith(('.', '!', '?','…')) else .19 if previous.endswith((',',':',';')) else .09
                 w.writeframes(bytes(2*int(rate*pause*duration)))
             previous=phrase
             ramp=np.linspace(0,1,int(rate*.008))

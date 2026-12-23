@@ -96,6 +96,7 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                                   'product':'turn'}.get(item.get('effect'),shot['move'])
                     from objects3d import preset
                     model=(scenes or [{} for _ in lines])[i]
+                    shot['camera']=model.get('camera',[])
                     if 'filmCount' in model:
                         shot.update(filmCount=model['filmCount'],filmIndex=model['filmIndex'])
                     key=model.get('model3d','auto')
@@ -103,7 +104,7 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                     if key and mode!=1 and not pictures.get(i):
                         shot.update(three=True,model=key,parts=model.get('parts',[]))
                         if key=='custom':
-                            shot['environment']=preset(lines[i]) or preset(title)
+                            shot['environment']=model.get('environment') or preset(lines[i]) or preset(title)
                     elif pictures.get(i):
                         shot.update(three=False,image=picture_data(pictures[i]))
                         if model.get("aiArt"):

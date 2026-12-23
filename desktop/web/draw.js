@@ -93,10 +93,18 @@ window.Rainy = (() => {
     g.lineCap='round';
     if(s.aiArt&&s.photo&&images.has(s.photo)){
       const im=images.get(s.photo),glide=.5-.5*Math.cos(t*Math.PI)
+      const view=rainyCamera(s.camera,t)
+      if(view){
+        const [,cx,cy,z]=view
+        const factor=Math.max(W/im.width,H/im.height)*z/100
+        const w=im.width*factor,h=im.height*factor
+        g.drawImage(im,(W-w)*(.5+cx/200),(H-h)*(.5+cy/200),w,h)
+      }else{
       const prompt=s.visualPrompt||s.subtitle
       const pan=/баруун|давхи|нис|хурд/i.test(prompt)?1:/зүүн/i.test(prompt)?-1:0
       const k=Math.max(W/im.width,H/im.height)*(1.04+.1*(/холдо|ухар|цааш/i.test(prompt)?1-glide:glide))
       g.drawImage(im,(W-im.width*k)*(.5+pan*(glide-.5)*.9),(H-im.height*k)*.5,im.width*k,im.height*k)
+      }
       for(const item of s.vectors||[]){
         g.save()
         g.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)
@@ -137,7 +145,26 @@ window.Rainy = (() => {
       const im=images.get(m.icons[s.icon]);
       if(im) g.drawImage(im,cx-r,cy-r,2*r,2*r);
     };
-    if(s.photo && images.get(s.photo)) {
+    const shotCam=rainyCamera(s.camera,t);
+    if(shotCam){g.translate(-shotCam[1]*.78,-shotCam[2]*.78);g.scale(shotCam[3]/110,shotCam[3]/110)}
+    if(s.model3d==='custom'&&s.parts?.length&&!s.photo){
+      const palette={mint:'#56e7c3',pearl:'#e8ecfa',gold:'#ffb853',coral:'#ff634c',blue:'#318aff',navy:'#182344',glass:'#7ceaff',steel:'#8997b1',soil:'#845238',green:'#237457',meadow:'#8cbf45',slate:'#50678a',ochre:'#c98034',rose:'#ff8da6'};
+      const yaw=.42*(t-.5),sn=Math.sin(yaw),cs=Math.cos(yaw);
+      const bounds=s.parts.map(p=>Math.max(Math.abs(p[2])+p[5]/2,Math.abs(p[3])+p[6]/2,Math.abs(p[4])+p[7]/2));
+      const k=270/Math.max(.01,...bounds);
+      const blocks=s.parts.map(p=>({p,z:p[4]*cs-p[2]*sn})).sort((a,b)=>(a.z+2*a.p[3])-(b.z+2*b.p[3]));
+      for(const {p,z} of blocks){
+        const [type,col,X,Y,Z,w,h,d]=p;
+        g.save();g.translate(k*(X*cs+Z*sn),k*(z*.33-Y*.94));g.scale(k,k);g.rotate(-(p[10]||0)*Math.PI/180);
+        const shade=g.createLinearGradient(-w/2,0,w/2,h*.4);
+        shade.addColorStop(0,palette[col]||a);shade.addColorStop(1,'#24324b');
+        fill(shade);g.beginPath();
+        if(type==='cone'){g.moveTo(0,-h/2);g.lineTo(-w/2,h/2);g.lineTo(w/2,h/2);g.closePath()}
+        else if(type==='box')g.rect(-w/2,-h/2,w,h);
+        else g.ellipse(0,0,w/2,Math.max(h/2,d*.165),0,0,tau);
+        g.fill();g.restore();
+      }
+    }else if(s.photo && images.get(s.photo)) {
       const im=images.get(s.photo), k=Math.min(600/im.width,560/im.height)*(.94+.06*t);
       g.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);
     } else if(space) {
@@ -248,3 +275,12 @@ window.Rainy = (() => {
   }
   return {measure,at,paint,preload,player,mask:url=>images.get(url)};
 })();
+
+function rainyCamera(keys,t){
+ if(!keys?.length)return null
+ const p=Math.min(100,Math.max(0,t*100))
+ const n=keys.findIndex(k=>k[0]>=p)
+ if(n<1)return keys[n===0?0:keys.length-1]
+ const a=keys[n-1],b=keys[n],f=(p-a[0])/(b[0]-a[0]),v=f*f*(3-2*f)
+ return a.map((x,i)=>x+(b[i]-x)*v)
+}

@@ -22,13 +22,17 @@ def draw(text,width,height,seed,path,check):
     rng=random.Random(seed)
     r=rng.uniform
     night=bool(re.search('шөн|одод|сансар|сарны|орой',text))
-    cold=bool(re.search('өвөл|цас|мөс|хүйт',text))
-    autumn='намар' in text or 'намрын' in text
+    from scene58 import season
+    cold=season(text)=='өвөл' or (not season(text) and bool(re.search('цас|мөс|хүйт',text)))
+    autumn=season(text)=='намар'
     wet=bool(re.search('голын|нуур|далай|усны|загас|мөрөн',text))
     natural=bool(re.search('уул|хангай|ой мод|мод|тал нутаг|говь|байгал|нар манд|хавар|зуны|зун',text)) or cold or wet or autumn
+    if season(text) in ('хавар','зун'):natural=True
     w,h=width*2,height*2
     u=min(w,h)
     sky,haze,back,mid,front=('#101738','#75448a','#433970','#282753','#141937') if night else ('#467eb0','#ffebde','#94b7d3','#c5e4ee','#779bbd') if cold else ('#518bb2','#ffdfa9','#ce8255','#a44a36','#482e3d') if autumn else ('#2067a3','#ffe6b5','#6c9d9e','#228783','#104958')
+    if not night and season(text)=='хавар':sky,haze,back,mid,front=('#6d90cc','#ffdacc','#a2ad99','#79ad80','#315e59')
+    if not night and season(text)=='зун':sky,haze,back,mid,front=('#178ac2','#fff3c0','#79bc96','#50a967','#145d54')
     im=Image.new('RGB',(w,h))
     d=ImageDraw.Draw(im)
     a,b=map(ImageColor.getrgb,(sky,haze))

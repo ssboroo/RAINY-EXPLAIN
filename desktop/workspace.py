@@ -16,7 +16,7 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
-import objects3d, autodirect, orchestration, generation
+import scene58, objects3d, autodirect, orchestration, generation
 import pro
 VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
@@ -72,6 +72,8 @@ def normalize(doc):
             if not isinstance(value,str) or len(value)>500:
                 raise ValueError("Дүрслэлийн тайлбар эсвэл яриа хэт урт байна.")
             if value.strip():scene[field]=value.strip()
+        if scenes[i].get('camera'):scene['camera']=scene58.keys(scenes[i]['camera'])
+        if scenes[i].get('environment') in objects3d.PRESETS[1:-1]:scene['environment']=scenes[i]['environment']
         if scenes[i].get('vectors'):
             from rainy_mcp import vectors
             scene['vectors']=vectors(scenes[i]['vectors'])
@@ -476,6 +478,15 @@ class Session:
                 return str(folder)
             if action=="generateMedia":
                 return await asyncio.to_thread(generation.generate,self,self.validate(args["doc"]),args,args["pack"])
+            if action=="vector58":
+                return await asyncio.to_thread(scene58.vector_art,args['prompt'],self.check)
+            if action=="svg58":
+                source=scene58.svg(args['vectors'])
+                name=self.dialog(fd.asksaveasfilename,defaultextension=".svg",filetypes=[("SVG","*.svg")])
+                if not name:return
+                if Path(name).suffix.lower()!='.svg':raise ValueError('SVG өргөтгөл сонгоно уу.')
+                pro.atomic(Path(name),source.encode())
+                return Path(name).name
             if action=="glb":
                 name=self.dialog(fd.asksaveasfilename,defaultextension=".glb",filetypes=[("GLB","*.glb")])
                 if not name:return

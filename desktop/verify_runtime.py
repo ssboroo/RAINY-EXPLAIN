@@ -110,6 +110,23 @@ def verify(output):
             sample_doc["size"]=[1280,720]
             (output/"Rainy-Truck.rainy").write_text(json.dumps(sample_doc,ensure_ascii=False,indent=2),encoding="utf8")
             session.export(sample_doc,output/"Rainy-Truck.mp4","auto-film")
+            import autodirect
+            demo=fresh('Монгол орны дөрвөн улирал',[
+                'Хавар талд цэцэг дэлгэрнэ.',
+                'Зуны ногоон талд малчин айл зусна.',
+                'Намар модны навч шарлана.',
+                'Өвөл уулын орой цасанд хучигдана.'])
+            shots=[{} for _ in demo['scenes']]
+            result=autodirect.design(demo,shots,session.check,session.progress_to)
+            assert result['created']==4,result
+            for s,plan in zip(demo['scenes'],shots):
+                s.update(plan)
+            demo['size']=[1280,720]
+            demo['profile']='clear'
+            demo=normalize(demo)
+            (output/'Rainy-Seasons-5.8.rainy').write_text(json.dumps(demo,ensure_ascii=False,indent=2),'utf8')
+            session.export(demo,output/'Rainy-Seasons-5.8.mp4','auto-film')
+            report['seasonal_scenes']=len(shots)
         report["errors"]=errors
         (output/"offline.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
         if errors:

@@ -42,6 +42,11 @@ def convert(folder,reference,sources,check,progress):
         if not np.isfinite(y).all() or not len(y) or abs(y).max()<.001:
             raise ValueError('Хоолой хөрвүүлж чадсангүй. Жишээ бичлэгээ солино уу.')
         y-=y.mean()
+        fade=min(len(y)//2,int(RATE*.012))
+        if fade:
+            ramp=np.linspace(0,1,fade)
+            y[:fade]*=ramp
+            y[-fade:]*=ramp[::-1]
         y*=.91/max(.01,abs(y).max())
         with wave.open(str(dest),'wb') as w:
             w.setparams((1,2,RATE,0,'NONE',''))

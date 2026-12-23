@@ -24,7 +24,8 @@ def number(n,attr=False):
 
 def spoken(text):
     # Apply spoken forms only to synthesis, never to subtitles or titles.
-    abbreviations={"AI":"эй ай","SVG":"эс ви жи","PNG":"пи эн жи","JPEG":"жэй пэг",
+    abbreviations={"MCP":"эм си пи","CPU":"си пи юү","GPU":"жи пи юү","API":"эй пи ай",
+                   "3D":"гурван хэмжээст","2D":"хоёр хэмжээст","4K":"дөрвөн кэй","AI":"эй ай","SVG":"эс ви жи","PNG":"пи эн жи","JPEG":"жэй пэг",
                    "MP3":"эм пи гурав","MP4":"эм пи дөрөв","WAV":"вэйв","PDF":"пи ди эф",
                    "QR":"кью ар","USB":"юу эс би","IT":"ай ти","SMS":"эс эм эс",
                    "HD":"эйч ди","ChatGPT":"чат жи пи ти","OpenAI":"өү пэн эй ай",
@@ -117,6 +118,14 @@ def phrases_for(line):
     # Keep short clauses together. Long sentences break at punctuation or a word boundary.
     text=spoken(line)
     parts=[]
+    # Keep an audible pause at internal sentence boundaries even in short scenes.
+    chunks=re.split(r'(?<=[!?…])\s+|(?<=\.)\s+(?=[А-ЯӨҮа-яөү])',text)
+    if len(chunks)>1 and all(len(c)>3 for c in chunks):
+        return [v for c in chunks for v in _split_phrase(c)]
+    return _split_phrase(text)
+
+def _split_phrase(text):
+    parts=[]
     while len(text)>115:
         end=max(text.rfind(c,42,112) for c in (',',';','.',':','?','!'))
         cut=end+1 if end>=0 else text.rfind(' ',40,110)
@@ -181,4 +190,3 @@ def synthesize(folder,lines,speaker=None,speed=100):
         offset+=len(group)
         files.append(mastered)
     return files
-

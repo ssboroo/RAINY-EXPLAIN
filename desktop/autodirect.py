@@ -1,7 +1,7 @@
 """Generate editable narration and scene geometry with the selected local GGUF."""
 import re
 import local_runtime as rt
-import objects3d
+import objects3d,scene58
 from orchestration import route
 
 def narrate(idea,check):
@@ -21,7 +21,14 @@ def narrate(idea,check):
                 'One concrete sentence per shot, 8-14 words, maximum 140 characters. '
                 'Introduce the topic, explain through examples, finish with a conclusion. No labels. '
                 'Монгол хэлээр бич. Сэдэв: '+idea+' Previous narration: '+' '.join(lines[-3:]))
-        batch=rt.infer(prompt,schema,check,tokens=900,writing=True)['lines']
+        for attempt in range(3):
+            check()
+            try:
+                batch=rt.infer(prompt+('' if not attempt else ' Rewrite in fresh Mongolian words. Avoid repeated sentences and foreign words. Vary the concrete examples. Revision '+str(attempt)),schema,check,tokens=900,writing=True)['lines']
+                batch=[' '.join(v.split()) for v in batch]
+                if len(batch)==n and len(set(batch+lines))==n+len(lines) and all(4<=len(v)<=155 and re.search('[а-яөү]',v,re.I) for v in batch):break
+            except (KeyError,ValueError,TypeError,AttributeError):pass
+        else:raise ValueError('Зохиол дутуу эсвэл давхардсан байна. Санаагаа тодруулна уу.')
         if len(batch)!=n:raise ValueError('Зохиол дутуу байна.')
         for line in batch:
             line=' '.join(line.split())
@@ -32,18 +39,25 @@ def narrate(idea,check):
 
 def design(doc,plan,check,progress):
     cache={}
+    contexts=scene58.context(doc)
     failed=created=0
     for i,(scene,shot) in enumerate(zip(doc['scenes'],plan)):
         check()
         progress(10+89*i/len(plan))
         if scene.get('picture') or scene.get('parts') or scene.get('model3d','auto')!='auto':
             continue
-        text=scene.get('visualPrompt') or scene['subtitle']
+        text=contexts[i]
+        if not scene.get('camera'):shot['camera']=scene58.camera(text,i)
         if not scene.get('visualPrompt') and route(scene)!='rainy-mix':
             if re.search(r'\d+\s*%',text):shot['effect']='chart'
             continue
         if not scene.get('visualPrompt') and re.search(r'\d+\s*хувь',text):
             shot['effect']='chart'
+            continue
+        landscape=scene58.landscape(text,doc['title'])
+        if landscape:
+            shot.update(model3d='custom',parts=landscape,environment='forest')
+            created+=1
             continue
         prompt=(text+' | Context: '+doc['title'])[:320]
         try:

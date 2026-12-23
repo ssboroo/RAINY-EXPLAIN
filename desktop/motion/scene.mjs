@@ -93,10 +93,18 @@ window.paint=frame=>{
  const x=land?W*.72:W*.5,y=land?H*.5:H*.34
  const glide=.5-.5*Math.cos(t*Math.PI)
  if(s.fullArt){
+      const view=rainyCamera(s.camera,t)
+      if(view){
+        const [,cx,cy,z]=view
+        const factor=Math.max(W/img.width,H/img.height)*z/100
+        const w=img.width*factor,h=img.height*factor
+        c.drawImage(img,(W-w)*(.5+cx/200),(H-h)*(.5+cy/200),w,h)
+      }else{
    const travel=s.travel<0?1-glide:glide
    const scale=Math.max(W/img.naturalWidth,H/img.naturalHeight)*(1.04+.1*travel)
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale
    c.drawImage(img,(W-w)*(.5+s.pan*(glide-.5)*.9),(H-h)*.5,w,h)
+      }
       for(const item of s.vectors||[]){
         c.save()
         c.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)
@@ -122,7 +130,12 @@ window.paint=frame=>{
  }
  c.drawImage(plate,-U*.016*glide,0,W+U*.016,H)
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+ const shotCam=rainyCamera(s.camera,t)
  c.save();c.translate(x,y)
+ if(shotCam){
+   c.translate(-shotCam[1]*D*.001,-shotCam[2]*D*.001)
+   c.scale(shotCam[3]/110,shotCam[3]/110)
+ }
  for(let j=0;j<(s.model?0:3);j++){
    c.strokeStyle=accent+'30';c.lineWidth=U*.001
    c.beginPath();c.arc(0,0,D*(.46+j*.048),0,tau);c.stroke()
@@ -157,6 +170,10 @@ window.paint=frame=>{
    }
    if(rotor)rotor.rotation.z=.18+f/30*1.46
    camera.position.set(.26*Math.sin(t*3),.3-.22*t,4.65-.35*t)
+   if(s.environment==='forest'&&s.model==='custom'){
+     group.rotation.x=.24
+     group.rotation.y=.45*(glide-.5)
+   }
    camera.lookAt(0,0,0)
    renderer.render(world,camera)
    c.drawImage(renderer.domElement,-D/2,-D/2,D,D)
@@ -220,4 +237,13 @@ window.exportSolid=async([key,parts])=>{
   let result=''
   for(let i=0;i<bytes.length;i+=24576)result+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)))
   return result
+}
+
+function rainyCamera(keys,t){
+ if(!keys?.length)return null
+ const p=Math.min(100,Math.max(0,t*100))
+ const n=keys.findIndex(k=>k[0]>=p)
+ if(n<1)return keys[n===0?0:keys.length-1]
+ const a=keys[n-1],b=keys[n],f=(p-a[0])/(b[0]-a[0]),v=f*f*(3-2*f)
+ return a.map((x,i)=>x+(b[i]-x)*v)
 }
