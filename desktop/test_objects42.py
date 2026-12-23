@@ -7,7 +7,7 @@ from workspace import fresh,normalize
 class Parts(unittest.TestCase):
     def test_model(self):
         good=dict(shape='sphere',color='mint',x=0,y=0,z=0,w=2,h=2,d=2)
-        with patch('local_runtime.infer',return_value={'parts':[good]*3}),patch('local_runtime.installed_model',return_value=True):
+        with patch('local_runtime.infer',return_value={'parts':[good,dict(good,x=2,color='blue'),dict(good,x=-2,color='blue')]}),patch('local_runtime.installed_model',return_value=True):
             parts=objects3d.generate("Дугуй",lambda:None)
         d=fresh('Тест',['Санчир','Хот'])
         d['scenes'][0].update(model3d='custom',parts=parts)
