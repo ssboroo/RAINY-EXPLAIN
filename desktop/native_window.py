@@ -27,7 +27,7 @@ class Bridge(QObject):
         s=self.session
         result=await s.handle(action,args)
         if result:
-            if action=='prepare':result['audio']=s.track.resolve().as_uri()
+            if action=='prepare':result['audio']=s.track.resolve().as_uri()+'?v='+str(s.version)
             if action=='listen':result['url']=s.sample.resolve().as_uri()
             if action in ('image','preview') and isinstance(result,str) and result in s.clips:
                 result=s.clips[result].resolve().as_uri()
@@ -35,6 +35,16 @@ class Bridge(QObject):
 
     @Slot(str,str,str)
     def request(self,key,action,args):
+        if action=='microphone':
+            try:
+                from capture import record
+                name=record()
+                if name:self.session.permit(name,('.wav',))
+                result=dict(data=name)
+            except Exception as exc:
+                result=dict(error=str(exc)[:400])
+            self.reply.emit(key,json.dumps(result))
+            return
         def done(job):
             try:payload=json.dumps(dict(data=job.result()),ensure_ascii=False)
             except Exception as exc:payload=json.dumps(dict(error=str(exc)[:600] or type(exc).__name__))
@@ -66,7 +76,18 @@ def launch(test=False):
         window=Editor()
         window.session=session
         window.dirty=False
-        window.setWindowTitle('RAINY EXPLAIN 5.0')
+        window.setWindowTitle('RAINY EXPLAIN')
+        if sys.platform=='win32':
+            from PySide6.QtWidgets import QFileIconProvider
+            from PySide6.QtCore import QFileInfo
+            import ctypes
+            app.setWindowIcon(QFileIconProvider().icon(QFileInfo(sys.executable)))
+            window.setWindowIcon(app.windowIcon())
+            # Native dark caption on supported Windows versions, retaining snap and resize.
+            hwnd=ctypes.c_void_p(int(window.winId()))
+            for attr,value in [(20,1),(35,0x18100B),(36,0xD2F071)]:
+                v=ctypes.c_uint(value)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd,attr,ctypes.byref(v),4)
         window.setContextMenuPolicy(Qt.NoContextMenu)
         page=Page(window)
         window.setPage(page)
@@ -83,7 +104,7 @@ def launch(test=False):
         script.setInjectionPoint(QWebEngineScript.DocumentCreation)
         script.setWorldId(QWebEngineScript.MainWorld)
         script.setSourceCode(bytes(lib.readAll()).decode()+"""
-        ;const hostReady=new Promise(resolve=>new QWebChannel(qt.webChannelTransport,c=>resolve(c.objects.host)));
+        ;window.rainyMic=true;const hostReady=new Promise(resolve=>new QWebChannel(qt.webChannelTransport,c=>resolve(c.objects.host)));
         const queue=new Map();let serial=0;
         hostReady.then(host=>host.reply.connect((id,result)=>{
           const done=queue.get(id);queue.delete(id);if(done)done(JSON.parse(result))

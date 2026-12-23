@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src data: 'self'">
-<title>RAINY EXPLAIN 5.0 • Видео студи</title>
+<title>RAINY EXPLAIN</title>
 <link rel="stylesheet" href="editor.css">
 <script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.0</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.0.1</span></div>
   <button id="new" data-i="plus">Шинэ</button>
   <button id="pro" class="primary">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
@@ -47,7 +47,7 @@
       </div>
       <hr><strong>Үндсэн зураг ба яриа</strong>
       <div class="row"><button class="grow" id="photo" data-i="photo">Үндсэн зураг</button><button id="detach" data-i="delete" title="Үндсэн зургийг салгах"></button></div>
-      <div class="row"><button class="grow" id="record" data-i="mic">Өөрийн яриа</button><button id="unrecord" data-i="delete" title="Ярианы бичлэгийг салгах"></button></div>
+      <div class="row"><button class="grow" id="record" data-i="mic">Ярианы файл</button><button id="unrecord" data-i="delete" title="Ярианы бичлэгийг салгах"></button></div>
       <small id="files"></small>
       <hr><strong>Бусад төсөл</strong>
       <button id="code2" data-i="open">Code2Video зохиол нээх</button>
@@ -55,6 +55,8 @@
     </div>
     <div class="pane" id="audio" hidden>
       <div class="row"><strong>Уншлага</strong><small id="voiceNote" class="end"></small></div>
+      <div class="row"><button id="micTake" data-i="mic" hidden>Микрофон</button><button id="addTake">Файл оруулах</button><button id="removeTake">Салгах</button></div>
+      <small id="takeName"></small>
       <label>Төслийн хоолой<select id="voice"></select></label>
       <div class="row"><label class="grow">Өнгө аяс<select id="profile"><option value="neutral">Энгийн</option><option value="clear">Тод</option><option value="warm">Намуухан</option><option value="lively">Эрчтэй</option></select></label>
         <label class="grow">Хурд<select id="speed"></select></label></div>
@@ -75,7 +77,7 @@
       <strong>Qwen2.5 Coder · 0.5B</strong>
       <p id="model"></p>
       <button id="pull" hidden>Qwen татах · 398 МБ</button>
-      <button id="plan" class="primary" data-i="stars">Дүрслэл сонгох</button>
+      <button id="plan" class="primary" data-i="stars">AI найруулга · бүх үзэгдэл</button>
       <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
       <hr><strong>Хөдөлгүүрээр урьдчилж үзэх</strong>
       <div id="engines"></div>
@@ -128,9 +130,11 @@
 <footer class="row"><span id="status" role="status"></span><small id="details" class="end"></small></footer>
 <dialog id="importBox">
   <strong>Санаанаас видео</strong>
-  <label>Гарчиг<input id="idea" maxlength="80"></label>
-  <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Өгүүлбэр, шинэ мөрөөр үзэгдлүүдийг салгана."></textarea></label>
-  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>Qwen-ээр өнгө, хөдөлгөөн сонгуулах</label>
+  <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500"></label>
+  <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
+  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
+  <label class="row"><input type="checkbox" id="autoGeometry" checked>Үзэгдэл бүрд засварлах 3D биет үүсгэх · удаж болно</label>
+  <label class="row"><input type="checkbox" id="autoFilm" checked>Дуу, хадмалтай видео урьдчилж үзэх</label>
   <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>
 </dialog>
 <dialog id="exportBox">

@@ -1,9 +1,9 @@
 [Setup]
 AppId={{68D64B11-BBAB-47FB-92AE-7CACDB7769D9}
 AppName=RAINY EXPLAIN
-AppVersion=5.0.0
+AppVersion=5.0.1
 AppPublisher=Rainy Explain
-VersionInfoVersion=5.0.0.0
+VersionInfoVersion=5.0.1.0
 DefaultDirName={localappdata}\Programs\RainyVideoStudio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -25,4 +25,3 @@ Name: "{autoprograms}\RAINY EXPLAIN"; Filename: "{app}\RAINY-Video-Studio.exe"; 
 Name: "{autodesktop}\RAINY EXPLAIN"; Filename: "{app}\RAINY-Video-Studio.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\RAINY-Video-Studio.exe"; Description: "Open RAINY EXPLAIN"; WorkingDir: "{userdocs}"; Flags: nowait postinstall skipifsilent
-

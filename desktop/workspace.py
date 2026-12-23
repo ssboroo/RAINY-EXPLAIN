@@ -16,12 +16,12 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
-import objects3d
+import objects3d, autodirect
 import pro
 VIDEO_MODES=(*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
-from engine import audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from engine import CHIMEGE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
@@ -83,7 +83,7 @@ def normalize(doc):
         scene.update(model3d=choice,parts=objects3d.validate(scenes[i].get("parts",[])))
         if choice=="custom" and not scene["parts"]:raise ValueError("3D эд анги оруулаагүй байна.")
         speaker=scenes[i].get("speaker",-1)
-        if type(speaker) is not int or speaker not in (-1,0,*range(3,len(VOICES))):
+        if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
         scene["speaker"]=speaker
         read_as=scenes[i].get("readAs","").strip()
@@ -409,7 +409,7 @@ class Session:
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             return dict(doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
-                        sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
+                        chimege=bool(os.getenv("CHIMEGE_TOKEN")),sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -419,6 +419,16 @@ class Session:
             return
         if action=="suggest":
             return creative.heuristic_plan(args["title"],args["lines"])
+        if action=="new" and args.get("auto") and not args["script"].strip():
+            if self.busy:raise ValueError("Боловсруулж байна.")
+            self.busy=True
+            self.stop.clear()
+            self.progress=0
+            try:
+                lines=await asyncio.to_thread(autodirect.narrate,args["title"],self.check)
+                return normalize(fresh(" ".join(args["title"].split())[:80].strip(),lines))
+            finally:
+                self.busy=False
         if action=="new":
             title,text,_=storyboard(args["title"],args["script"])
             return fresh(title,text.splitlines())
@@ -450,12 +460,17 @@ class Session:
                 lines=[s["subtitle"] for s in doc["scenes"]]
                 try:
                     plan=await asyncio.to_thread(creative.local_plan,doc["title"],lines,check=self.check)
-                    return dict(scenes=plan,model=True)
+                    used=True
                 except InterruptedError:
                     raise
                 except (OSError,RuntimeError,ValueError,TypeError,KeyError,http.client.HTTPException):
                     self.check()
-                    return dict(scenes=creative.heuristic_plan(doc["title"],lines),model=False)
+                    plan=creative.heuristic_plan(doc["title"],lines)
+                    used=False
+                stats={}
+                if args.get("geometry"):
+                    stats=await asyncio.to_thread(autodirect.design,doc,plan,self.check,self.progress_to)
+                return dict(scenes=plan,model=used,**stats)
             kind = args.get("kind")
             if action=="export":
                 path = self.destination("mp4" if kind in (*MODES,"manim","hyperframes","givemotion","code2video","motion-canvas") else kind,doc)
@@ -475,7 +490,14 @@ class Session:
                     requested=[doc["scenes"][index]]
                 else:
                     requested=doc["scenes"]
-                if (any(voice_for(doc,s) in (1,2) and clip_key(doc,s) not in self.samples for s in requested)
+                pending={voice_for(doc,s) for s in requested if clip_key(doc,s) not in self.samples}
+                if pending.intersection(CHIMEGE):
+                    if not os.getenv('CHIMEGE_TOKEN'):
+                        raise ValueError('Чимэгэ ашиглахад CHIMEGE_TOKEN шаардлагатай. Офлайн хоолой сонгож болно.')
+                    if not self.dialog(messagebox.askyesno,title='Чимэгэ · Онлайн',
+                            message='Сонгосон бичвэрийг Чимэгэ рүү илгээх үү? API хэрэглээ төлбөртэй байж болно.'):
+                        return
+                if (pending.intersection((1,2))
                         and not self.dialog(messagebox.askyesno,title="Онлайн дуу",
                             message="Онлайн хоолойгоор уншуулах бичвэрийг Microsoft руу илгээх үү?")):
                     return

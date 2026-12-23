@@ -51,9 +51,9 @@ def synthesize(line,speaker,out,profile="neutral"):
             ids=encode(phrase,meta)
             inputs={'input':np.array([ids],np.int64),'input_lengths':np.array([len(ids)],np.int64),
                     'scales':np.array([.48,1,.34],np.float32),'sid':np.array([meta['speakers'][speaker]],np.int64)}
-            # Compare two independent duration/prosody samples for the same speaker.
+            # Compare three independent duration/prosody samples for the same speaker.
             candidates=[]
-            for scales in ((noise,duration,rhythm),(noise+.06,duration*.96,rhythm+.10)):
+            for scales in ((noise,duration,rhythm),(noise+.06,duration*.96,rhythm+.10),(noise*.8,duration*1.04,rhythm*.7)):
                 inputs['scales']=np.array(scales,np.float32)
                 y=session.run(None,inputs)[0].reshape(-1)
                 if not 1000<len(y)<rate*70 or not np.isfinite(y).all() or abs(y).max()<.002:continue
@@ -66,11 +66,16 @@ def synthesize(line,speaker,out,profile="neutral"):
                 pace=sum(c.isalnum() for c in phrase)*rate/len(y)
                 penalty=(abs(np.log(max(.01,pace)/target))+max(0,longest-.45)*1.45
                          +8*float(np.mean(np.abs(y)>.985)))
+                # Penalize erratic phrase volume as well as clipping and unnatural timing.
+                active=peaks[nonzero]
+                spread=float(np.percentile(active,90)/max(.001,np.percentile(active,25)))
+                penalty+=.03*max(0,spread-8)
                 candidates.append((penalty,y))
             if not candidates:raise ValueError('Өөр хоолой сонгож дахин оролдоно уу.')
             y=min(candidates,key=lambda item:item[0])[1]
             y=y-np.mean(y)
-            y*=min(1.,.96/max(.001,float(np.max(np.abs(y)))))
+            rms=float(np.sqrt(np.mean(y*y)))
+            y*=min(3.,.085/max(.001,rms),.94/max(.001,float(np.max(np.abs(y)))))
             if i:
                 pause=.32 if previous.endswith(('.', '!', '?','…')) else .19 if previous.endswith((',',':',';')) else .09
                 w.writeframes(bytes(2*int(rate*pause*duration)))
@@ -79,4 +84,3 @@ def synthesize(line,speaker,out,profile="neutral"):
             y[:len(ramp)]*=ramp
             y[-len(ramp):]*=ramp[::-1]
             w.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes())
-

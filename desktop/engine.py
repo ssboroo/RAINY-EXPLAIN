@@ -3,6 +3,7 @@ import contextlib, asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
+import chimege
 from neural import PACK, synthesize
 from narration import spoken, master
 def stamp(t):
@@ -17,6 +18,9 @@ if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
     VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
 DEFAULT_VOICE=70 if len(VOICES)>70 else 0
 if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
+CHIMEGE={82+i:v for i,v in enumerate(chimege.VOICES)}
+if len(VOICES)==82:
+    VOICES.extend('Чимэгэ · '+('Эмэгтэй ' if v.startswith('F') else 'Эрэгтэй ')+v[-3]+' · Онлайн' for v in chimege.VOICES)
 from frames import STYLES
 @lru_cache
 def encoder():
@@ -38,6 +42,7 @@ def local_wav(line,file):
 def audio(folder,i,line,voice,speed,record,profile='neutral',pitch=0):
     raw=folder/f'raw{i}.wav'
     if voice==0:local_wav(line,raw)
+    elif voice in CHIMEGE:chimege.speak(line,CHIMEGE[voice],raw)
     elif voice>=4:synthesize(line,voice-4,raw,profile)
     elif voice in (1,2):
         import edge_tts
@@ -50,7 +55,11 @@ def audio(folder,i,line,voice,speed,record,profile='neutral',pitch=0):
         if not raw.is_file():raise ValueError(f'{i+1}-р хэсгийн бичлэгийг сонгоно уу.')
         raw=raw.resolve()
     dest=folder/f'dub{i}.wav'
-    master([raw],dest,speed,encoder(),pitch,profile)
+    try:
+        master([raw],dest,speed,encoder(),pitch,profile)
+    except (wave.Error,ValueError,sp.CalledProcessError) as exc:
+        if voice!=3:raise
+        raise ValueError('Бичлэгийн формат, чанга сул болон уртыг шалгана уу. 65 секунд хүртэлх бичлэг сонгоорой.') from exc
     return dest
 
 def check_lines(text):
@@ -99,7 +108,7 @@ def mix_audio(folder, lengths, music, volume):
              f'afade=t=out:st={max(0,seconds-1)}:d=1[bg];[0:a]asplit=2[voice][key];'
              '[bg][key]sidechaincompress=threshold=0.025:ratio=7:attack=20:release=450[bed];'
              '[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[mix]')
-    result = folder/'mixed.wav'
+    result = folder/('mixed-'+os.urandom(6).hex()+'.wav')
     sp.run([encoder(),'-v','error','-nostdin','-y','-i',str(track),'-stream_loop','-1',
             '-i',str(Path(music).resolve()),'-filter_complex',graph,'-map','[mix]',
             '-ar','48000','-ac','2','-c:a','pcm_s16le',str(result)],check=True,timeout=300)
@@ -189,4 +198,3 @@ def render(target,title,lines,style,voice,speed,records,progress=lambda x:None,c
         check()
         install(files+[(root/'final.mp4',target)],root)
         progress(100)
-
