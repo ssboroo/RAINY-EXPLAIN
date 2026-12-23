@@ -74,6 +74,7 @@ def main():
         if not view.selection():raise ValueError('Захиалгаа сонгоно уу.')
         return orders[view.selection()[0]]
     def export():
+        unlock(ROOT,owner.get())
         o=selected()
         path=filedialog.asksaveasfilename(initialfile='RAINY-6.rainylic',defaultextension='.rainylic')
         if path:Path(path).write_text(o['serial'],encoding='ascii')
@@ -83,6 +84,7 @@ def main():
         status.set(inbox.get());reload()
         for b in controls:b.state(['!disabled'])
     def mail(o):
+        unlock(ROOT,owner.get())
         settings=(host.get().strip(),int(port.get()),user.get().strip(),password.get())
         if not msg.askyesno('Имэйл илгээх',f"{o['email']} • {o['months']} сар\n{o['pc']}\n{display(o['expires'])} хүртэл\nЛиценз илгээх үү?"):return
         for b in controls:b.state(['disabled'])
@@ -99,7 +101,7 @@ def main():
         status.set('Хүчинтэй хугацаа '+display(o['expires'])+' хүртэл')
         if send:mail(o)
     def copy():
-        o=selected();root.clipboard_clear();root.clipboard_append(o['serial']);status.set('Сериал хууллаа.')
+        unlock(ROOT,owner.get());o=selected();root.clipboard_clear();root.clipboard_append(o['serial']);status.set('Сериал хууллаа.')
     controls=[button(8,0,'Бүртгээд имэйлээр илгээх',lambda:submit(True),2),button(8,2,'Зөвхөн сериал үүсгэх',lambda:submit(False),2),
               button(11,0,'Дахин илгээх',lambda:mail(selected()),2)]
     button(11,2,'Сериал хуулах',copy);button(11,3,'Файл хадгалах',export)

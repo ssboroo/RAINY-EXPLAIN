@@ -13,7 +13,7 @@ def end_date(start,months):
     return int(d.replace(year=y,month=m+1,day=min(d.day,calendar.monthrange(y,m+1)[1])).timestamp())
 
 def display(ts):
-    return dt.datetime.fromtimestamp(ts,dt.timezone(dt.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M УБ')
+    return dt.datetime.fromtimestamp(ts,dt.timezone(dt.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')+' УБ'
 
 def machine_code(raw):
     ident=hashlib.sha256(PRODUCT+b'device/'+raw).digest()[:16]
