@@ -1,0 +1,23 @@
+name: RAINY Seller 6
+on:
+  workflow_dispatch:
+  push:
+    paths: ['commercial/seller.py','commercial/issuer6.py','commercial/serial6.py','.github/workflows/seller6.yml']
+permissions:
+  contents: read
+jobs:
+  seller:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install cryptography==46.0.5 "pyinstaller>=6.12,<7"
+      - run: python -m unittest discover -s commercial -p test_serial6.py
+      - run: pyinstaller --onefile --windowed --name Rainy-Seller-6 commercial/seller.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Seller-6-Windows
+          path: dist/Rainy-Seller-6.exe
+          retention-days: 90
