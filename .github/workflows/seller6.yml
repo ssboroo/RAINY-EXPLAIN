@@ -14,8 +14,22 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install cryptography==46.0.5 "pyinstaller>=6.12,<7"
-      - run: python -m unittest discover -s commercial -p test_serial6.py
+      - run: python -m unittest discover -s commercial
       - run: pyinstaller --onefile --windowed --name Rainy-Seller-6 commercial/seller.py
+      - name: Check actual seller window
+        run: |
+          $proc = Start-Process -FilePath .\dist\Rainy-Seller-6.exe -PassThru
+          try {
+            for ($i=0;$i -lt 45;$i++){
+              Start-Sleep -Seconds 1
+              $ui = Get-Process -Name 'Rainy-Seller-6' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'RAINY 6.0*' }
+              if ($ui) {break}
+            }
+            if (!$ui) {throw 'Seller desktop did not open'}
+            Write-Host $ui.MainWindowTitle
+          } finally {
+            Get-Process -Name 'Rainy-Seller-6' -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Rainy-Seller-6-Windows
