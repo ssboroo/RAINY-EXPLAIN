@@ -10,17 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Verify size, revision and checksums of public ONNX releases
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 onnxruntime==1.22.1
+      - run: python tools/fetch_tone.py
+      - if: always()
         run: |
-          python - <<'PY'
-          import json,urllib.request
-          for repo in ['moonbox-dev/OpenVoiceV2-ONNX','Miyauel/openvoice-v2-onnx']:
-              try:
-                  with urllib.request.urlopen('https://huggingface.co/api/models/'+repo+'?blobs=true',timeout=60) as response:
-                      data=json.load(response)
-                  print(repo,data['sha'],data.get('cardData',{}).get('license'))
-                  for entry in data['siblings']:
-                      if entry['rfilename'].endswith('.onnx'):
-                          print(entry['rfilename'],entry.get('size'),entry.get('lfs',{}).get('sha256'))
-              except OSError as exc:print(str(exc))
+          python -u - <<'PY'
+          import onnxruntime as ort, numpy as np
+          for name in ['ref_encoder','converter']:
+              m=ort.InferenceSession('dist/tone/'+name+'.onnx')
+              print([(i.name,i.shape,i.type) for i in m.get_inputs()])
+              data={i.name:np.zeros([v if isinstance(v,int) else 80 for v in i.shape],np.float32) for i in m.get_inputs()}
+              print(m.run(None,data)[0].shape)
           PY
