@@ -318,6 +318,8 @@ class Session:
         return key
 
     def export(self,doc,path,kind):
+        import licensing6
+        licensing6.enforce()
         layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
         if layers and kind in VIDEO_MODES:
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
@@ -409,6 +411,15 @@ class Session:
         return path
 
     async def handle(self, action, args):
+        import licensing6
+        if action=="license6":return licensing6.summary()
+        if action=="renew6":
+            from serial6 import display
+            result=licensing6.check(args['serial'])
+            return display(result['expires'])
+        # Never lock unsaved edits or recovery when a subscription expires.
+        if action in ('listen','plan','generateMedia','prepare','preview','glb','svg58','sculpt','vector58','model3d') or (action=='export' and args.get('kind')!='rainy'):
+            licensing6.enforce()
         if action in ("saveStyle","loadStyle"):
             path=pro.home()/"style.json"
             if action=="loadStyle" and not path.is_file():raise ValueError("Эхлээд хэв маягаа хадгална уу.")

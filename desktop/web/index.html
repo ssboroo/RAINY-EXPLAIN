@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 5.8</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 6.0</span></div>
   <button id="new" data-i="plus">Шинэ</button>
   <button id="pro" class="primary">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
@@ -82,6 +82,11 @@
       <label>Чанга сул <output id="volText"></output><input type="range" min="0" max="40" id="volume"></label>
     </div>
     <div class="pane" id="ai" hidden>
+      <details class="aiTools" id="license6"><summary>Лиценз ба сунгалт</summary>
+        <p id="expires6"></p><input readonly id="device6" aria-label="Компьютерийн код">
+        <label>Сунгах сериал<textarea id="token6" rows="4" placeholder="RE6-…"></textarea></label>
+        <button class="primary" id="renew6">Лиценз сунгах</button>
+      </details>
       <strong>Дотоод AI найруулагч</strong>
       <button id="mcpConfig">MCP · Тохиргоо ба төслүүд</button>
       <p id="model"></p>

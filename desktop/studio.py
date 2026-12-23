@@ -90,7 +90,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   5.0  ·  Classic',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   6.0  ·  Classic',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Canvas HTML',self.export_canvas,side='right')
         btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')
@@ -270,6 +270,11 @@ class Studio:
         self.strip.update(lines,self.pictures,self.records,self.music,self.index)
 
     def export_canvas(self):
+        import licensing6
+        try:licensing6.enforce()
+        except (OSError,ValueError) as exc:
+            msg.showerror('RAINY',str(exc))
+            return
         try:
             title,lines,*_=self.values()
             name=fd.asksaveasfilename(defaultextension='.html',
@@ -483,6 +488,11 @@ class Studio:
         self.cancel.config(state='normal' if busy else 'disabled')
 
     def run(self,listen,wavonly=False):
+        import licensing6
+        try:licensing6.enforce()
+        except (OSError,ValueError) as exc:
+            msg.showerror('RAINY',str(exc))
+            return
         if self.playing:self.toggle()
         self.refresh()
         try:title,lines,style,voice,speed=self.values()
@@ -542,6 +552,8 @@ class Studio:
             winsound.PlaySound(None,0);self.temp.cleanup();self.root.destroy()
 
 if __name__=='__main__':
+    import licensing6
+    licensing6.startup()
     if '--mcp-render' in sys.argv:
         import rainy_mcp
         rainy_mcp.render_job(sys.argv[-1])

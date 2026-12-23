@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 EXE = 'RAINY-Video-Studio.exe'
-SETUP = 'Rainy-Explain-5.0-Commercial-Setup-x64.exe'
+SETUP = 'Rainy-Explain-6.0-Commercial-Setup-x64.exe'
 NOTICES = ['GPL-3.txt','voice/NOTICE.txt','voice/LICENSE.txt','runtime/ai/Qwen-LICENSE.txt',
            'runtime/code2video/LICENSE','Three-LICENSE.txt','MDI-LICENSE.txt','Tabler-LICENSE.txt',
            'Motion-Canvas-LICENSE.txt','Motion-Canvas-2D-LICENSE.txt','Cinetic-LICENSE.txt',
@@ -65,11 +65,8 @@ def build(root, owner, email, thumb, notices, approved):
         script=stage/'desktop/installer.iss'
         script.parent.mkdir()
         base=(root/'desktop/installer.iss').read_text(encoding='utf-8-sig')
-        for old,new in [('AppPublisher=Rainy Explain',f'AppPublisher={owner}\nAppCopyright=Copyright (C) 2026 {owner}\nLicenseFile=..\\dist\\EULA.txt'),
-                        ('OutputBaseFilename=Rainy-Explain-5.0-Offline-Setup-x64','OutputBaseFilename='+Path(SETUP).stem)]:
-            if base.count(old)!=1:
-                raise ValueError('Review updated Inno Setup template')
-            base=base.replace(old,new)
+        if 'LicenseFile=' not in base or 'AppPublisher='+owner not in base or 'OutputBaseFilename='+Path(SETUP).stem not in base:
+            raise ValueError('Review updated Inno Setup template')
         script.write_text(base,encoding='utf-8-sig')
         signed(dist/EXE,thumb)
         run('ISCC.exe',script)

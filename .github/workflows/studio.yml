@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - 'desktop/**'
+      - 'commercial/rainy-public.txt'
+      - 'commercial/serial6.py'
+      - 'commercial/stage6.py'
+      - 'commercial/EULA.mn.txt'
       - 'tools/prepare_agent.py'
       - 'tools/offline_runtime.py'
       - 'tools/export_mn.py'
@@ -13,6 +17,11 @@ on:
   pull_request:
     paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
   workflow_dispatch:
+    inputs:
+      issuer_public:
+        description: 'Optional 64 hexadecimal characters from rainy-public.txt. Never submit a secret.'
+        type: string
+        required: false
 permissions:
   contents: read
   actions: read
@@ -111,10 +120,20 @@ jobs:
           python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
           if ($LASTEXITCODE) { exit 1 }
           Get-Item sample.*
+      - name: Verify commercial licensing
+        run: python -m unittest discover -s commercial
+      - name: Prepare public verification key
+        id: license
+        env:
+          RAINY_ISSUER_PUBLIC: ${{ inputs.issuer_public }}
+        run: |
+          New-Item -ItemType Directory -Path dist -Force
+          python commercial/stage6.py stage
+          if ($LASTEXITCODE) {throw "Invalid licensing setup"}
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path dist)) { New-Item -Type Directory dist }
           Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force
@@ -149,13 +168,17 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          Rename-Item release/Rainy-Explain-5.0-Offline-Setup-x64.exe Rainy-Explain-5.8-Offline-Setup-x64.exe
-          $result=Start-Process .\release\Rainy-Explain-5.8-Offline-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-6.0-Commercial-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
           Write-Host "Installer SHA256 $($setup.Hash)"
+      - name: Check device and serial gate on installed EXE
+        run: |
+          python commercial/stage6.py smoke "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe"
+          if ($LASTEXITCODE) {throw 'Activation gate failed'}
       - name: Verify eight installed render modes and bundled Qwen without external network
+        if: steps.license.outputs.mode == 'test'
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
           $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
@@ -182,6 +205,7 @@ jobs:
             foreach ($rule in $rules) {Remove-NetFirewallRule -Name $rule.Name}
           }
       - name: Open installed editor and render MP4 with Mongolian audio
+        if: steps.license.outputs.mode == 'test'
         run: |
           Remove-Item sample.mp4,sample.srt
           $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
@@ -192,8 +216,9 @@ jobs:
           Copy-Item sample.mp4,sample.srt,sample.wav samples/
           if (Test-Path studio-screen.png) { Copy-Item studio-screen.png samples/ }
       - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.mode == 'seller'
         with:
-          name: RAINY-Explain-5.8-Offline-Win64
+          name: RAINY-Explain-6.0-Commercial-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -202,37 +227,8 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.mode == 'test'
         with:
           name: Rainy-Studio-Preview
           path: samples/
           retention-days: 14
-
-
-  release-50:
-    needs: build
-    if: >-
-      always() && needs.build.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/release/5.0-offline' &&
-      startsWith(github.event.head_commit.message, 'Release RAINY EXPLAIN 5.0 Offline')
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: RAINY-Explain-5.8-Offline-Win64
-          path: release
-      - name: Publish verified Windows installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd release
-          test -s Rainy-Explain-5.0-Offline-Setup-x64.exe
-          test -s SHA256.txt
-          echo "$(tr -d '[:space:]' < SHA256.txt)  Rainy-Explain-5.0-Offline-Setup-x64.exe" | sha256sum --check
-          gh release create v5.0.0 Rainy-Explain-5.0-Offline-Setup-x64.exe SHA256.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'RAINY EXPLAIN 5.0 Offline' \
-            --notes 'Windows 10/11 x64. 4K босоо болон хэвтээ экспорт, шинэ 3D орчин, PNG кадр, 360p–1080p урьдчилан үзэх сонголт, SVG хайлт, давхаргын хөдөлгөөн, дууны эффект, үзэгдэл тус бүрийн AI найруулга, 3D загвар үүсгэх болон GLB хадгалах, найман горимоор урьдчилж үзэх боломжтой. Qwen, монгол хоолой болон дүрслэлийн сангууд суулгацад багтсан.'

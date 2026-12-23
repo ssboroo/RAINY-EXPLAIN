@@ -77,7 +77,7 @@ def launch(test=False):
         window=Editor()
         window.session=session
         window.dirty=False
-        window.setWindowTitle('RAINY EXPLAIN')
+        window.setWindowTitle('RAINY EXPLAIN 6.0 Commercial')
         if sys.platform=='win32':
             from PySide6.QtWidgets import QFileIconProvider
             from PySide6.QtCore import QFileInfo

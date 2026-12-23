@@ -1,0 +1,46 @@
+"""CI uses a fresh test key. A seller build only consumes the public verification bytes."""
+from pathlib import Path
+import os,sys,tempfile,re,shutil,subprocess
+from serial6 import pc
+from issuer6 import issue,Ed25519PrivateKey
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'desktop'))
+import licensing6 as lic
+
+def stage():
+    seller=os.environ.get('RAINY_ISSUER_PUBLIC','').strip()
+    pinned=ROOT/'commercial/rainy-public.txt'
+    if not seller and pinned.is_file():seller=pinned.read_text().strip()
+    if seller:
+        if not re.fullmatch('[0-9a-f]{64}',seller) or len(set(seller))<8:raise ValueError('Expected rainy-public.txt contents only')
+    else:
+        key=Ed25519PrivateKey.generate()
+        seller=key.public_key().public_bytes_raw().hex()
+        with tempfile.TemporaryDirectory() as tmp:
+            order=issue(Path(tmp),key,'TEST-6','test@example.org',pc(),1,True)
+            (ROOT/'test-activation.tmp').write_text(order['serial'],encoding='ascii')
+    (ROOT/'desktop/trust6.py').write_text('PUBLIC=bytes.fromhex("'+seller+'")\n',encoding='ascii')
+    (ROOT/'dist/EULA.txt').write_text((ROOT/'commercial/EULA.mn.txt').read_text('utf8'),encoding='utf-8-sig')
+    with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('mode='+('test' if (ROOT/'test-activation.tmp').exists() else 'seller'),file=out)
+
+def smoke(app):
+    from trust6 import PUBLIC
+    def probe(expected):
+        rc=subprocess.run([app,'--license-check'],timeout=90).returncode
+        if rc!=expected:raise RuntimeError(f'Activation check {rc} instead of {expected}')
+    probe(6)
+    f=ROOT/'test-activation.tmp'
+    if f.exists():
+        token=f.read_text('ascii')
+        lic.check(token,public=PUBLIC)
+        probe(0)
+        data=lic.directory()/'license.json'
+        original=data.read_bytes()
+        data.write_text('{"token":"invalid","seen":0}')
+        probe(6)
+        data.write_bytes(original)
+        print('Tested absent, valid and invalid license on installed app.')
+    else:print('Verified locked customer installation. Private key remains with seller.')
+if __name__=='__main__':
+    if sys.argv[1]=='stage':stage()
+    elif sys.argv[1]=='smoke':smoke(sys.argv[2])

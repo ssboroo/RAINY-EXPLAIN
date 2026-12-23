@@ -572,6 +572,18 @@ function bindGeneration(){
 
 function bind(){
   bindGeneration();bindMesh58();
+  $('license6').ontoggle=async()=>{
+    if(!$('license6').open)return;
+    const data=await api('license6');
+    $('expires6').textContent='Хүчинтэй хугацаа • '+data.until;
+    $('device6').value=data.device;
+  };
+  $('device6').onclick=()=>$('device6').select();
+  on('renew6',async()=>{
+    const until=await api('renew6',{serial:$('token6').value.trim()});
+    $('expires6').textContent='Хүчинтэй хугацаа • '+until;
+    $('token6').value='';info('Лиценз шинэчлэгдлээ.');
+  });
   bindCinema();bindLayers();shortcuts();on('listen',listen);
   editText('readAs',selected,'readAs');
   $('micTake').hidden=!window.rainyMic;
