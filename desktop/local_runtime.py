@@ -52,7 +52,7 @@ def command(kind):
 
 def environment():
     env=dict(os.environ)
-    for name in ("PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
+    for name in ("CHIMEGE_TOKEN","PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
         env.pop(name,None)
     env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",HYPERFRAMES_NO_AUTO_INSTALL="1",
                GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")

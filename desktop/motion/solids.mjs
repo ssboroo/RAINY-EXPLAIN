@@ -15,7 +15,16 @@ export function assembly(key,parts){
   m.rotation.set(...[rx,ry,rz].map(v=>v*Math.PI/180));parent.add(m);return m
  }
  const box=(...a)=>part('box',...a),ball=(c,x,y,z,r)=>part('sphere',c,x,y,z,r,r,r)
- if(key==='custom')parts.forEach(p=>part(...p))
+ if(key==='custom')parts.forEach(p=>{
+   if(p[0]!=='profile'){part(...p);return}
+   // Revolve an editable silhouette with a thin inner wall and an open mouth.
+   const radii=p.slice(11),points=[new T.Vector2(0,-.5)]
+   radii.forEach((r,i)=>points.push(new T.Vector2(.5*r,i/7-.5)))
+   for(let i=7;i>=0;i--)points.push(new T.Vector2(Math.max(.002,radii[i]*.5-.022),i/7*.96-.46))
+   points.push(new T.Vector2(0,-.46))
+   const mesh=part('cylinder',...p.slice(1,11))
+   mesh.geometry=new T.LatheGeometry(points,80)
+ })
  if(key==='saturn'){
   const map=document.createElement('canvas');map.width=64;map.height=512
   const ctx=map.getContext('2d')

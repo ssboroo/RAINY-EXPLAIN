@@ -64,3 +64,41 @@ class Auto(unittest.TestCase):
             self.assertEqual(connect.return_value.request.call_args.args[2],'Мэнд'.encode())
             response.status=403
             with self.assertRaises(RuntimeError):chimege.speak('Тест','MALE4v2',dest)
+
+    def test_adaptive_mux(self):
+        from engine import encoder
+        import subprocess
+        import orchestration
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            doc=fresh('Тест',['Тэгшитгэл','Хямдрал 20%','График'])
+            doc['size']=[320,180]
+            for s in doc['scenes']:s['renderer']=orchestration.route(s)
+            counts=[11,13,17]
+            with wave.open(str(root/'dub.wav'),'wb') as w:
+                w.setparams((1,2,48000,0,'NONE',''))
+                w.writeframes(bytes(sum(counts)*3200))
+            (root/'dub.srt').write_text('Test')
+            def fixture(kind,path,doc,prepared,check,progress):
+                subprocess.run([encoder(),'-v','error','-f','lavfi','-i','color=blue:s=320x180:r=30',
+                                '-frames:v',str(sum(prepared[1])),'-c:v','libx264',str(path)],check=True)
+            target=root/'out.mp4'
+            with patch('orchestration.render_group',side_effect=fixture) as draw:
+                orchestration.combine(target,doc,(root,counts),lambda:None,lambda x:None)
+            self.assertEqual([c.args[0] for c in draw.call_args_list],['code2video','hyperframes','manim'])
+            raw=subprocess.check_output([encoder(),'-v','error','-i',str(target),'-an','-f','rawvideo','-pix_fmt','rgb24','-'])
+            self.assertEqual(len(raw),320*180*3*sum(counts))
+            self.assertEqual(target.with_suffix('.wav').read_bytes(),(root/'dub.wav').read_bytes())
+
+    def test_generated_profile(self):
+        import objects3d
+        outline=dict(height=1.5,color='blue',radii=[4,5,6,7,6,4,3,4])
+        with patch('local_runtime.installed_model',return_value=True),patch('local_runtime.infer',return_value=outline):
+            doc=fresh('Урлал',['Шаазан ваар'])
+            shots=[{}]
+            self.assertEqual(autodirect.design(doc,shots,lambda:None,lambda x:None)['created'],1)
+            part=shots[0]['parts'][0]
+            self.assertEqual(part[0],'profile')
+            self.assertEqual(len(part),19)
+            part[11]=-1
+            with self.assertRaises(ValueError):objects3d.validate([part])

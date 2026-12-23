@@ -16,9 +16,9 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
-import objects3d, autodirect
+import objects3d, autodirect, orchestration
 import pro
-VIDEO_MODES=(*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
+VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
 from engine import CHIMEGE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
@@ -82,6 +82,9 @@ def normalize(doc):
         if choice not in objects3d.PRESETS:raise ValueError("3D загвараа шалгана уу.")
         scene.update(model3d=choice,parts=objects3d.validate(scenes[i].get("parts",[])))
         if choice=="custom" and not scene["parts"]:raise ValueError("3D эд анги оруулаагүй байна.")
+        renderer=scenes[i].get("renderer","")
+        if renderer not in ("",*orchestration.ENGINES):raise ValueError("Хөдөлгүүрээ шалгана уу.")
+        if renderer:scene["renderer"]=renderer
         speaker=scenes[i].get("speaker",-1)
         if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
@@ -301,7 +304,7 @@ class Session:
 
     def export(self,doc,path,kind):
         layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
-        if layers and kind in (*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes"):
+        if layers and kind in VIDEO_MODES:
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
                 base=Path(tmp)/"base.mp4"
                 self.export_base(doc,base,kind,lambda n:self.progress_to(n*.85))
@@ -322,7 +325,14 @@ class Session:
             creative.export_canvas_html(path,doc["title"],lines,scenes,lengths=lengths,**opts)
         else:
             prepared = self.prepare(doc,False)
-            if kind in ("manim","hyperframes","givemotion","code2video"):
+            if kind=="auto-film":
+                for scene in scenes:
+                    if not scene.get("renderer"):scene["renderer"]=orchestration.route(scene)
+                modes={s["renderer"] for s in scenes}
+                if len(modes)==1:
+                    return self.export_base(doc,path,modes.pop(),progress)
+                orchestration.combine(path,doc,prepared,self.check,progress)
+            elif kind in ("manim","hyperframes","givemotion","code2video"):
                 from interchange import external_render
                 external_render(kind,path,doc,prepared,self.check,progress)
             elif kind == "zip":
@@ -473,7 +483,7 @@ class Session:
                 return dict(scenes=plan,model=used,**stats)
             kind = args.get("kind")
             if action=="export":
-                path = self.destination("mp4" if kind in (*MODES,"manim","hyperframes","givemotion","code2video","motion-canvas") else kind,doc)
+                path = self.destination("mp4" if kind in VIDEO_MODES else kind,doc)
                 if not path:
                     return
                 if kind=="rainy":
@@ -592,7 +602,7 @@ async def run_editor(test=False):
                         await page.click('[data-tab="ai"]')
                         await page.wait_for_selector("#engines button:enabled")
                         assert await page.locator("#engines button:enabled").count()==5+len(MODES)
-                        assert await page.locator("#type option").count()==9+len(MODES)
+                        assert await page.locator("#type option").count()==10+len(MODES)
                         await page.screenshot(path="samples/engines/editor.png")
                         await page.keyboard.press("Control+Enter")
                         await page.wait_for_selector("#sampleInfo",timeout=45000)

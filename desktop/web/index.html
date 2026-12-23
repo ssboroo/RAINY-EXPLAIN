@@ -74,9 +74,10 @@
       <label>Чанга сул <output id="volText"></output><input type="range" min="0" max="40" id="volume"></label>
     </div>
     <div class="pane" id="ai" hidden>
-      <strong>Qwen2.5 Coder · 0.5B</strong>
+      <strong>Дотоод AI найруулагч</strong>
       <p id="model"></p>
       <button id="pull" hidden>Qwen татах · 398 МБ</button>
+      <label>Энэ үзэгдлийн хөдөлгүүр<select id="renderer"><option value="">AI · Автомат</option></select></label>
       <button id="plan" class="primary" data-i="stars">AI найруулга · бүх үзэгдэл</button>
       <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
       <hr><strong>Хөдөлгүүрээр урьдчилж үзэх</strong>
@@ -140,6 +141,7 @@
 <dialog id="exportBox">
   <strong>Экспорт</strong>
   <label>Файлын төрөл<select id="type">
+    <option value="auto-film">AI · Үзэгдэл бүрд өөр хөдөлгүүр · MP4 + WAV + SRT</option>
     <option value="mp4">MP4 + WAV + SRT</option>
     <option value="wav">Яриа · WAV + SRT</option>
     <option value="html">Canvas · HTML (дуу орохгүй)</option>

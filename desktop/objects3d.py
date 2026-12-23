@@ -1,5 +1,5 @@
 """Data-only solid assemblies. No generated script, paths or external textures."""
-import json,math
+import json,math,re
 import local_runtime as rt
 
 SHAPES=['box','sphere','cylinder','cone','torus','capsule','diamond','tube']
@@ -9,16 +9,30 @@ def validate(parts):
     if not isinstance(parts,list) or len(parts)>192:raise ValueError('1–192 эд анги оруулна уу.')
     result=[]
     for p in parts:
-        if not isinstance(p,list) or len(p) not in (8,11) or p[0] not in SHAPES or p[1] not in PALETTE:
+        curved=isinstance(p,list) and len(p)==19 and p[0]=='profile'
+        if not isinstance(p,list) or (not curved and (len(p) not in (8,11) or p[0] not in SHAPES)) or p[1] not in PALETTE:
             raise ValueError('Хэлбэр, өнгө, координат, хэмжээг шалгана уу.')
         if any(type(v) not in (float,int) or not math.isfinite(v) or abs(v)>1000 for v in p[2:]) or min(p[5:8])<=0:
             raise ValueError('Хэмжээ эерэг, утга нь ±1000 дотор байна.')
+        if curved and (min(p[11:])<0 or max(p[11:])>1 or max(p[11:])<=0):
+            raise ValueError('Муруйн радиусыг 0–1 дотор сонгоно уу.')
         result.append(p)
     return result
 
 def generate(prompt,check):
     if not rt.installed_model():raise ValueError('Qwen олдсонгүй. Загвар эсвэл эд анги засах горим сонгоно уу.')
     if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>320:raise ValueError('3D тайлбараа 1–320 тэмдэгтэд бичнэ үү.')
+    if re.search(r'\b(ваар|лонх|аяга|домбо|данх|хундага|bottle|vase|urn|cup|goblet)',prompt.casefold().split(' | Context:')[0]):
+        fields={'color':{'type':'string','enum':PALETTE},
+                'height':{'type':'number'},
+                'radii':{'type':'array','minItems':8,'maxItems':8,'items':{'type':'number'}}}
+        schema={'type':'object','properties':fields,'required':list(fields),'additionalProperties':False}
+        desc=('Design a surface of revolution. Return height relative to diameter, color and 8 radii '
+              'from base to rim at evenly spaced heights. Use positive radii up to 1. Subject: '+prompt)
+        curve=rt.infer(desc,schema,check,tokens=320)
+        radii=[max(.025,abs(v)) for v in curve['radii']]
+        h=max(.3,min(5,abs(curve['height'])))
+        return validate([['profile',curve['color'],0,0,0,1,h,1,0,0,0,*[v/max(radii) for v in radii]]])
     fields={'shape':{'type':'string','enum':SHAPES},'color':{'type':'string','enum':PALETTE}}
     fields.update({k:{'type':'number'} for k in 'xyzwhd'})
     part={'type':'object','properties':fields,'required':list(fields),'additionalProperties':False}

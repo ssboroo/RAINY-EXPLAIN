@@ -65,7 +65,8 @@ window.loadShot=async(shot,i)=>{
    if(s.three)world.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
  }
  s=shot;index=i;accent=s.accent||['#6aefd4','#ffb85e','#a7afff','#fe9387'][i%4]
- plate=sky(W,H,land?W*.72:W*.5,land?H*.5:H*.34,s,accent)
+ const backdrop=s.model==='custom'&&s.environment?{...s,model:s.environment}:s
+ plate=sky(W,H,land?W*.72:W*.5,land?H*.5:H*.34,backdrop,accent)
  if(s.three)await build()
  else{img=new Image();img.src=s.image||svgGraphic();await img.decode()}
 }
@@ -114,6 +115,10 @@ window.paint=frame=>{
  if(s.three){
    group.rotation.y=(s.move==='turn'?2.8:1.1)*(t-.5)+.55*(1-a)
    if(s.model)group.rotation.y=.87*(glide-.5)
+   if(s.model==='custom'){
+     const side=index%2?-1:1
+     group.rotation.y=side*(glide-.5)*(s.move==='turn'?1.68:.78)
+   }
    if(['city','castle','solar','forest','wind'].includes(s.model)){group.rotation.x=s.model==='wind'?.23:.39;group.rotation.y=.21+.51*glide}
    else group.rotation.x=.13*Math.sin(t*tau)
    group.children[0].children.forEach((m,j)=>{if(!s.image&&!s.model)m.rotation.z=t*(1+j*.33)})

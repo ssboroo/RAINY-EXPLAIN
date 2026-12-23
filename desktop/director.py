@@ -100,6 +100,8 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                     if key=='auto':key=preset(lines[i]) if not shot['metric'] else ''
                     if key and mode!=1 and not pictures.get(i):
                         shot.update(three=True,model=key,parts=model.get('parts',[]))
+                        if key=='custom':
+                            shot['environment']=preset(lines[i]) or preset(title)
                     elif pictures.get(i):
                         shot.update(three=False,image=picture_data(pictures[i]))
                     elif shot['obj'] and (shot['three'] or not shot['metric']):
