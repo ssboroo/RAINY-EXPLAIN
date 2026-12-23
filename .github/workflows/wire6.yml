@@ -20,7 +20,8 @@ jobs:
         run: |
           docker build -t rainy6-web web
           docker run -d -p 127.0.0.1:8765:80 rainy6-web
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8765/ | grep -q "RAINY EXPLAIN"
+          curl --retry 5 --retry-all-errors -fsS -o /tmp/page.html http://127.0.0.1:8765/
+          grep -q "RAINY EXPLAIN" /tmp/page.html
           for file in plane.mp4 truck.mp4 seasons.mp4 editor.png ui.css ui.js; do
             curl -fsS "http://127.0.0.1:8765/$file" | cmp - "web/public/$file"
           done
