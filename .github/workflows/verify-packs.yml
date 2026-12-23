@@ -1,0 +1,45 @@
+name: Test optional AI voices
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/ai_worker.py'
+      - '.github/workflows/verify-packs.yml'
+permissions:
+  contents: read
+jobs:
+  local-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install isolated CPU dependencies
+        run: |
+          python -m pip install uv==0.9.26
+          uv venv .pack
+          uv pip install --python .pack/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          uv pip install --python .pack/bin/python torch==2.8.0 torchaudio==2.8.0 'transformers>=5.3,<6' 'omnivoice>=0.2,<0.3' soundfile
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg
+      - name: Load public OmniVoice weights
+        run: |
+          echo '{"pack":"voice","setup":true}' > job.json
+          .pack/bin/python -I desktop/ai_worker.py
+      - name: Synthesize a new sentence using only a synthetic reference
+        run: |
+          espeak-ng -v mn -s 135 -w reference.wav "Өнөөдөр сайхан өдөр байна. Би монгол хэлээр ярьж байна."
+          echo '{"pack":"voice","transcript":"Өнөөдөр сайхан өдөр байна. Би монгол хэлээр ярьж байна.","lines":["Дөрвөн улирал ээлжлэн солигддог."]}' > job.json
+          .pack/bin/python -I desktop/ai_worker.py
+          .pack/bin/python -c "import soundfile as sf,numpy as np; a,s=sf.read('0.wav'); assert s==24000 and s*.5<len(a)<s*30 and np.abs(a).max()>.01"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Synthetic-voice-test
+          path: |
+            reference.wav
+            0.wav
+          retention-days: 5

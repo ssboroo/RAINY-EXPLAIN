@@ -170,3 +170,14 @@ kbd{display:inline-block;font:600 12px ui-monospace,monospace;color:#93efdc;bord
 #importBox > *{flex-shrink:0}
 #importBox .row:has(input){flex-direction:row;cursor:pointer;align-items:center}
 #importBox input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--mint)}
+.aiTools{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#16181e}
+.aiTools summary{cursor:pointer;font-weight:600;color:#bdd6df}
+.aiTools[open]>*:not(summary){margin-top:10px}
+.aiTools>button{width:100%;white-space:normal}
+.aiTools small{display:block;overflow-wrap:anywhere}
+.aiTools .row{flex-wrap:wrap}
+label.agree{flex-direction:row;align-items:center;line-height:1.5}
+.agree input{width:16px;height:16px;flex:none;accent-color:var(--mint)}
+#visualPrompt{border-color:#344c52;resize:vertical}
+#installArt,#makeAllArt,#plan{white-space:normal}
+#inspect .row button{white-space:normal}

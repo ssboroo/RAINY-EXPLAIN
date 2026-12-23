@@ -16,6 +16,37 @@ export function assembly(key,parts){
  }
  const box=(...a)=>part('box',...a),ball=(c,x,y,z,r)=>part('sphere',c,x,y,z,r,r,r)
  if(key==='custom')parts.forEach(p=>{
+   if(p[0]==='loft'){
+     const sections=p.slice(11),verts=[],faces=[],N=48,steps=32
+     function value(i,k){return sections[4*Math.min(4,Math.max(0,i))+k]}
+     function spline(t,k){
+       const i=Math.min(3,Math.floor(t)),u=t-i
+       const a=value(i-1,k),b=value(i,k),c=value(i+1,k),d=value(i+2,k)
+       return b+.5*u*((c-a)+u*((2*a-5*b+4*c-d)+u*(3*b-3*c+d-a)))
+     }
+     for(let j=0;j<=steps;j++){
+       const t=4*j/steps,x=spline(t,0)-.5,z=spline(t,1)-.5
+       const rx=Math.max(.0005,.5*spline(t,2)),rz=Math.max(.0005,.5*spline(t,3))
+       for(let i=0;i<N;i++){
+         const angle=2*Math.PI*i/N
+         verts.push(x+rx*Math.cos(angle),j/steps-.5,z+rz*Math.sin(angle))
+         if(j){
+           const a=(j-1)*N+i,b=(j-1)*N+(i+1)%N
+           faces.push(a,a+N,b,b,a+N,b+N)
+         }
+       }
+     }
+     for(let i=1;i<N-1;i++){
+       const h=steps*N
+       faces.push(0,i,i+1,h,h+i+1,h+i)
+     }
+     const geo=new T.BufferGeometry()
+     geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+     geo.setIndex(faces);geo.computeVertexNormals()
+     const mesh=part('box',...p.slice(1,11))
+     mesh.geometry=geo
+     return
+   }
    if(p[0]!=='profile'){part(...p);return}
    // Revolve an editable silhouette with a thin inner wall and an open mouth.
    const radii=p.slice(11),points=[new T.Vector2(0,-.5)]

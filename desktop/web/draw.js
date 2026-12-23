@@ -91,6 +91,20 @@ window.Rainy = (() => {
     g.save();g.scale(g.canvas.width/W,g.canvas.height/H);
     g.imageSmoothingQuality='high';
     g.lineCap='round';
+    if(s.aiArt&&s.photo&&images.has(s.photo)){
+      const im=images.get(s.photo),glide=.5-.5*Math.cos(t*Math.PI)
+      const prompt=s.visualPrompt||s.subtitle
+      const pan=/баруун|давхи|нис|хурд/i.test(prompt)?1:/зүүн/i.test(prompt)?-1:0
+      const k=Math.max(W/im.width,H/im.height)*(1.04+.1*(/холдо|ухар|цааш/i.test(prompt)?1-glide:glide))
+      g.drawImage(im,(W-im.width*k)*(.5+pan*(glide-.5)*.9),(H-im.height*k)*.5,im.width*k,im.height*k)
+      if(m.captions){
+        const grad=g.createLinearGradient(0,H*.6,0,H)
+        grad.addColorStop(0,'#070b1400');grad.addColorStop(1,'#070b14e6')
+        g.fillStyle=grad;g.fillRect(0,H*.6,W,H*.4)
+        words(s.subtitle,W*.5,H*.84,W*.81,Math.min(W,H)*.05,4,'center','#ffffff',650)
+      }
+      g.restore();return
+    }
     const space=s.effect==='orbit';
     fill(space?'#04081c':'#0d1122');g.fillRect(0,0,W,H);
     glow(x,y,W*.68,space?'#41478abc':a+'4a');

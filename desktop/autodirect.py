@@ -38,20 +38,24 @@ def design(doc,plan,check,progress):
         progress(10+89*i/len(plan))
         if scene.get('picture') or scene.get('parts') or scene.get('model3d','auto')!='auto':
             continue
-        text=scene['subtitle']
-        if route(scene)!='rainy-mix':
+        text=scene.get('visualPrompt') or scene['subtitle']
+        if not scene.get('visualPrompt') and route(scene)!='rainy-mix':
             if re.search(r'\d+\s*%',text):shot['effect']='chart'
             continue
-        if re.search(r'\d+\s*хувь',text):
+        if not scene.get('visualPrompt') and re.search(r'\d+\s*хувь',text):
             shot['effect']='chart'
             continue
         prompt=(text+' | Context: '+doc['title'])[:320]
         try:
             if prompt not in cache:
-                parts=objects3d.generate(prompt,check)
+                try:
+                    parts=objects3d.generate(prompt,check)
+                except (ValueError,KeyError,TypeError):
+                    check()
+                    parts=objects3d.sculpt(prompt,check)
                 # Remove coincident solids that would flicker during rotation.
                 unique={tuple(p[:1]+p[2:]):p for p in parts}
-                if not (len(parts)==1 and parts[0][0]=='profile') and (len(unique)<3 or len({tuple(p[2:5]) for p in parts})<2):
+                if parts[0][0]!='loft' and not (len(parts)==1 and parts[0][0]=='profile') and (len(unique)<3 or len({tuple(p[2:5]) for p in parts})<2):
                     raise ValueError('Degenerate geometry')
                 cache[prompt]=list(unique.values())
             shot.update(model3d='custom',parts=cache[prompt])

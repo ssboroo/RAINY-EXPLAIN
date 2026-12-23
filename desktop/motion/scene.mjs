@@ -92,6 +92,24 @@ window.paint=frame=>{
  const [a,b,d]=s.phases[f]||[1,1,1]
  const x=land?W*.72:W*.5,y=land?H*.5:H*.34
  const glide=.5-.5*Math.cos(t*Math.PI)
+ if(s.fullArt){
+   const travel=s.travel<0?1-glide:glide
+   const scale=Math.max(W/img.naturalWidth,H/img.naturalHeight)*(1.04+.1*travel)
+   const w=img.naturalWidth*scale,h=img.naturalHeight*scale
+   c.drawImage(img,(W-w)*(.5+s.pan*(glide-.5)*.9),(H-h)*.5,w,h)
+   if(s.caption){
+     const grad=c.createLinearGradient(0,H*.58,0,H)
+     grad.addColorStop(0,'#070b1400');grad.addColorStop(1,'#070b14e6')
+     c.fillStyle=grad;c.fillRect(0,H*.58,W,H*.42)
+     const [rows,px]=lines(s.caption,W*.82,H*.22,U*.05)
+     c.save();type(px,650);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff'
+     c.shadowColor='#000';c.shadowBlur=6
+     rows.forEach((line,j)=>c.fillText(line.trim(),W*.5,H*.91-(rows.length-1-j)*px*1.19,W*.84))
+     c.restore()
+   }
+   if(start>0&&f<fade){c.globalAlpha=1-(f+1)/fade;c.drawImage(prev,0,0);c.globalAlpha=1}
+   return canvas.toDataURL('image/png').split(',')[1]
+ }
  c.drawImage(plate,-U*.016*glide,0,W+U*.016,H)
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  c.save();c.translate(x,y)

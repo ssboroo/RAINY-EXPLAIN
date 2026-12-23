@@ -35,11 +35,12 @@ class Bridge(QObject):
 
     @Slot(str,str,str)
     def request(self,key,action,args):
-        if action=='microphone':
+        if action in ('microphone','referenceMic'):
             try:
                 from capture import record
                 name=record()
                 if name:self.session.permit(name,('.wav',))
+                if name and action=='referenceMic':self.session.reference=name
                 result=dict(data=name)
             except Exception as exc:
                 result=dict(error=str(exc)[:400])

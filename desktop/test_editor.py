@@ -59,6 +59,7 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     await page.keyboard.press("Escape")
                     await page.wait_for_selector("#watchBox",state="hidden")
                     await page.click('[data-tab="ai"]')
+                    await page.click("#advancedEngines summary")
                     for kind in KINDS:
                         await page.click(f'[data-engine="{kind}"]')
                         await page.wait_for_selector("#watchBox[open]")

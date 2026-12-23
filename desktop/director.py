@@ -106,6 +106,11 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                             shot['environment']=preset(lines[i]) or preset(title)
                     elif pictures.get(i):
                         shot.update(three=False,image=picture_data(pictures[i]))
+                        if model.get("aiArt"):
+                            shot.update(fullArt=True, caption=lines[i] if captions else "")
+                            brief=model.get("visualPrompt") or lines[i]
+                            shot["travel"]=-1 if re.search("холдо|ухар|цааш",brief,re.I) else 1
+                            shot["pan"]=1 if re.search("баруун|давхи|нис|хурд",brief,re.I) else -1 if "зүүн" in brief else 0
                     elif shot['obj'] and (shot['three'] or not shot['metric']):
                         ext='GLB' if shot['three'] else 'SVG'
                         name=next(x for x in assets.namelist() if x.startswith(f"{ext}/{shot['obj']:02}-"))

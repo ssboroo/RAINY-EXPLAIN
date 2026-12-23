@@ -9,11 +9,13 @@ def validate(parts):
     if not isinstance(parts,list) or len(parts)>192:raise ValueError('1–192 эд анги оруулна уу.')
     result=[]
     for p in parts:
+        loft=isinstance(p,list) and len(p)==31 and p[0]=='loft'
         curved=isinstance(p,list) and len(p)==19 and p[0]=='profile'
-        if not isinstance(p,list) or (not curved and (len(p) not in (8,11) or p[0] not in SHAPES)) or p[1] not in PALETTE:
+        if not isinstance(p,list) or (not curved and not loft and (len(p) not in (8,11) or p[0] not in SHAPES)) or p[1] not in PALETTE:
             raise ValueError('Хэлбэр, өнгө, координат, хэмжээг шалгана уу.')
         if any(type(v) not in (float,int) or not math.isfinite(v) or abs(v)>1000 for v in p[2:]) or min(p[5:8])<=0:
             raise ValueError('Хэмжээ эерэг, утга нь ±1000 дотор байна.')
+        if loft and (min(p[11:])<0 or max(p[11:])>1):raise ValueError('Гадаргууг 0–1 дотор тохируулна уу.')
         if curved and (min(p[11:])<0 or max(p[11:])>1 or max(p[11:])<=0):
             raise ValueError('Муруйн радиусыг 0–1 дотор сонгоно уу.')
         result.append(p)
@@ -138,4 +140,32 @@ def vehicle(prompt,check):
         for side in [-1,1]:
             for col,r,depth,z in [('navy',1.02,.36,1.01),('steel',.68,.055,1.2),('pearl',.42,.06,1.24),(paint,.2,.065,1.28)]:
                 parts.append(['cylinder',col,x,.51,side*z,r,depth,r,90,0,0])
+    return validate(parts)
+
+
+def sculpt(prompt,check):
+    """Each section describes a center and two radii, never executable code."""
+    if not rt.installed_model() or not isinstance(prompt,str) or not 1<=len(prompt.strip())<=320:
+        raise ValueError('Дотоод GGUF загвар болон дүрслэлийн тайлбарыг шалгана уу.')
+    def vector(n):
+        return dict(type='array',items={'type':'number'},minItems=n,maxItems=n)
+    fields={'color':dict(type='string',enum=PALETTE),'center':vector(3),'size':vector(3),
+            'rotation':vector(3),'sections':dict(type='array',items=vector(4),minItems=5,maxItems=5)}
+    part=dict(type='object',properties=fields,required=list(fields),additionalProperties=False)
+    schema=dict(type='object',properties={'surfaces':dict(type='array',items=part,minItems=1,maxItems=6)},
+                required=['surfaces'],additionalProperties=False)
+    brief=('Sculpt a coherent 3D subject from 1 to 6 distinct connected curved surfaces. '
+           'Each has center [x,y,z], positive size [width,height,depth] in scene units, rotation [x,y,z] in degrees. '
+           'Y up. Each surface has five cross sections bottom to top. Each [centerX,centerZ,width,depth] '
+           'uses percentages 0 to 100, 50 means centered. Vary the widths and centers to follow the actual silhouette. '
+           'Colors: '+','.join(PALETTE)+'. Subject: '+prompt)
+    parts=[]
+    for item in rt.infer(brief,schema,check,tokens=1950)['surfaces']:
+        check()
+        knots=[round(max(0,min(100,x))/100,4) for row in item['sections'] for x in row]
+        if len(knots)!=20 or max(knots[2::4])<.05 or max(knots[3::4])<.05:
+            raise ValueError('Гадаргууны өргөн эсвэл гүн хэт бага байна.')
+        p=['loft',item['color'],*item['center'],*[max(.01,abs(x)) for x in item['size']],*item['rotation'],*knots]
+        if p not in parts:parts.append(p)
+    if not parts:raise ValueError('Гадаргуу үүссэнгүй. Тайлбараа тодруулна уу.')
     return validate(parts)

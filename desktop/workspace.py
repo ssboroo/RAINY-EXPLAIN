@@ -16,7 +16,7 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
-import objects3d, autodirect, orchestration
+import objects3d, autodirect, orchestration, generation
 import pro
 VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
@@ -67,6 +67,12 @@ def normalize(doc):
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
+        for field in ("visualPrompt","aiReading"):
+            value=scenes[i].get(field,"")
+            if not isinstance(value,str) or len(value)>500:
+                raise ValueError("Дүрслэлийн тайлбар эсвэл яриа хэт урт байна.")
+            if value.strip():scene[field]=value.strip()
+        if scenes[i].get("aiArt") is True:scene["aiArt"]=True
         scene["icon"] = clean["scenes"][i]["icon"]
         scene.update(layer_settings(scenes[i]))
         scene.update(pro.settings(scenes[i]))
@@ -134,6 +140,8 @@ def voice_for(doc,scene):
 def clip_key(doc,scene):
     speaker=voice_for(doc,scene)
     value=scene.get("readAs") or scene["subtitle"]
+    if speaker==3 and scene.get("aiReading") and scene["aiReading"]!=value.strip():
+        raise ValueError("Яриа өөрчлөгдсөн байна. Дуу цэснээс өөрийн AI хоолойгоор дахин уншуулна уу.")
     if speaker==3:
         p=Path(scene.get("record",""))
         if not p.is_file():
@@ -162,6 +170,7 @@ class Session:
     def __init__(self, root):
         self.root = Path(root)
         self.allowed = set()
+        self.reference=None
         self.stop = threading.Event()
         self.progress = 0
         self.busy = False
@@ -418,7 +427,7 @@ class Session:
         if action in ('searchIcons','useIcon'):return pro.library(action,args,self)
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
-            return dict(doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
+            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
                         chimege=bool(os.getenv("CHIMEGE_TOKEN")),sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
@@ -444,17 +453,29 @@ class Session:
             return fresh(title,text.splitlines())
         if self.busy:
             raise ValueError("Боловсруулж байна.")
+        if action=="reference":
+            name=self.open("record")
+            if name:self.reference=name
+            return name
+        if action=="clearReference":
+            self.reference=None
+            return
         if action in ("open","code2","record","music","photo","asset"):
             return self.open(action)
         self.stop.clear()
         self.progress = 0
         self.busy = True
         try:
+            if action=="setupPack":
+                return await asyncio.to_thread(generation.setup,self,args["pack"],args.get("gpu") is True)
+            if action=="generateMedia":
+                return await asyncio.to_thread(generation.generate,self,self.validate(args["doc"]),args,args["pack"])
             if action=="glb":
                 name=self.dialog(fd.asksaveasfilename,defaultextension=".glb",filetypes=[("GLB","*.glb")])
                 if not name:return
                 if Path(name).suffix.lower()!=".glb":raise ValueError("GLB өргөтгөл сонгоно уу.")
                 return await asyncio.to_thread(objects3d.export_glb,args["model"],args["parts"],Path(name))
+            if action=="sculpt":return await asyncio.to_thread(objects3d.sculpt,args["prompt"],self.check)
             if action=="model3d":
                 return await asyncio.to_thread(objects3d.generate,args["prompt"],self.check)
             if action=="image":
@@ -600,6 +621,7 @@ async def run_editor(test=False):
                     await page.screenshot(path="studio-screen.png")
                     if creative.runtime.FROZEN:
                         await page.click('[data-tab="ai"]')
+                        await page.click("#advancedEngines summary")
                         await page.wait_for_selector("#engines button:enabled")
                         assert await page.locator("#engines button:enabled").count()==5+len(MODES)
                         assert await page.locator("#type option").count()==10+len(MODES)

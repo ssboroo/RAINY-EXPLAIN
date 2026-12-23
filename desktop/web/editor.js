@@ -80,7 +80,8 @@ function inspector(){
   $('removeTake').disabled=!s.record;
   $('speaker').value=s.speaker??-1;
   $('speakerLabel').textContent='Үзэгдэл '+(idx+1)+' · '+cfg.voices[speaker(s)];
-  $('readAs').value=s.readAs||'';$('readAs').disabled=speaker(s)===3;
+  $('readAs').value=s.readAs||'';$('readAs').disabled=speaker(s)===3&&!s.aiReading;
+  $('visualPrompt').value=s.visualPrompt||'';
   $('heading').value=s.title;$('line').value=s.subtitle;
   $('renderer').value=s.renderer||'';
   $('model3d').value=s.model3d||'auto';$('effect').value=s.effect;$('color').value=s.accent;
@@ -252,7 +253,8 @@ function move(i,j){
 }
 async function suggest(all=false,useModel=false){
   const ref=doc;
-  const geometry=$('autoGeometry').checked;
+  const draw=useModel&&$('useArt').checked;
+  const geometry=!draw&&$('autoGeometry').checked;
   const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',all?{doc,geometry}:{doc,index:idx,geometry}):
     {scenes:await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)})};
   if(doc!==ref)return;
@@ -267,6 +269,7 @@ async function suggest(all=false,useModel=false){
     }
   });
   refresh();
+  if(draw){await generateMedia('art',all);return res}
   if(res.created!==undefined){
     info((res.model?'AI':'Дүрэм')+' · 3D үүссэн '+res.created+' · Орлуулах дүрслэл '+res.failed);
     return res;
@@ -453,7 +456,76 @@ function shortcuts(){
   };
 }
 
+let reference='';
+function packState(){
+  $('installVoice').textContent=cfg.packs.voice?'OmniVoice · Суулгасан':'OmniVoice татах';
+  $('installArt').textContent=cfg.packs.art?'Z-Image · Суулгасан':'Z-Image + орчуулга татах';
+  $('useArt').disabled=$('newArt').disabled=!cfg.packs.art;
+}
+async function setupPack(pack){
+  const gpu=$('cudaPack').checked;
+  const label=pack==='art'?'Z-Image Turbo + M2M100 · хэдэн арван ГБ, өндөр санах ой шаардлагатай':'OmniVoice · хэдэн ГБ';
+  if(!confirm(label+'\n'+(gpu?'NVIDIA CUDA':'CPU')+' горим. Python, PyTorch болон загварыг татаж суулгах уу? Жишээ дуу болон зохиолыг илгээхгүй.'))return false;
+  cfg.packs[pack]=await work('AI багц татаж суулгаж байна…','setupPack',{pack,gpu});
+  if(pack==='art')$('newArt').checked=$('useArt').checked=!!cfg.packs.art;
+  packState();info('Суулгалаа. Одоо интернэтгүй ашиглаж болно.');return true;
+}
+async function generateMedia(pack,all=false){
+  pause();
+  if(!cfg.packs[pack]&&!await setupPack(pack))return;
+  const args={pack,doc,index:all?null:idx};
+  if(pack==='voice'){
+    if(!reference||!$('ownVoice').checked||!$('transcript').value.trim()){
+      tab('audio');$('personalVoice').open=true;
+      throw Error('Жишээ бичлэг, түүний текст болон зөвшөөрөл шаардлагатай.');
+    }
+    if(all&&doc.scenes.some(s=>s.record)&&!confirm('Бүх үзэгдлийн яриаг солих уу? Эх файлууд хэвээр үлдэнэ.'))return;
+    Object.assign(args,{reference,consent:true,transcript:$('transcript').value.trim()});
+  }
+  const results=await work(pack==='voice'?'Өөрийн өнгөөр монгол яриа үүсгэж байна…':'Монгол тайлбарыг орчуулж, шинэ дүрслэл зурж байна…','generateMedia',args);
+  if(!results.length)return info('Зураггүй үзэгдэл алга. Энэ үзэгдлийг дахин зурахын тулд Шинэ зураг дарна уу.');
+  if(pack==='art'){
+    for(const [,path] of results)photos.set(path,await api('image',path));
+  }
+  mark();
+  for(const [i,path] of results){
+    const s=doc.scenes[i];
+    if(pack==='voice')Object.assign(s,{record:path,speaker:3,aiReading:(s.readAs||s.subtitle).trim()});
+    else Object.assign(s,{picture:path,aiArt:true,renderer:'',model3d:'auto',parts:[]});
+  }
+  updateMovie();await Rainy.preload(movie);refresh();
+  if(pack==='voice')await listen();
+  else info(results.length+' шинэ зураг үүсгэлээ.');
+}
+function bindGeneration(){
+  packState();
+  $('useArt').checked=$('newArt').checked=cfg.packs.art;
+  $('newArt').onchange=()=>$('useArt').checked=$('newArt').checked;
+  $('useArt').onchange=()=>$('newArt').checked=$('useArt').checked;
+  $('refMic').hidden=!window.rainyMic;
+  for(const [id,action] of [['refMic','referenceMic'],['refFile','reference'],['forgetVoice','clearReference']]){
+    on(id,async()=>{
+      pause();const path=await api(action);
+      if(!path&&action!=='clearReference')return;
+      reference=path||'';$('ownVoice').checked=false;$('transcript').value='';
+      $('refName').textContent=reference?basename(reference):'Бичлэг сонгоогүй';
+    });
+  }
+  on('installVoice',()=>setupPack('voice'));on('installArt',()=>setupPack('art'));
+  on('cloneHere',()=>generateMedia('voice'));on('cloneAll',()=>generateMedia('voice',true));
+  on('makeArt',()=>generateMedia('art'));on('makeAllArt',()=>generateMedia('art',true));
+  on('shapeText',async()=>{
+    pause();
+    const prompt=(selected().visualPrompt||selected().subtitle).trim();
+    const parts=await work('Текстээс шинэ 3D гадаргуу зохиож байна…','sculpt',{prompt:prompt.slice(0,320)});
+    mark();Object.assign(selected(),{model3d:'custom',parts,picture:'',aiArt:false,renderer:''});refresh();
+    await watch('rainy-3d',idx);
+  });
+  editText('visualPrompt',selected,'visualPrompt');
+}
+
 function bind(){
+  bindGeneration();
   bindCinema();bindLayers();shortcuts();on('listen',listen);
   editText('readAs',selected,'readAs');
   $('micTake').hidden=!window.rainyMic;
@@ -461,7 +533,7 @@ function bind(){
     pause();
     const path=await api('microphone');
     if(!path)return;
-    mark();Object.assign(selected(),{record:path,speaker:3});prepared=null;refresh();await listen();
+    mark();Object.assign(selected(),{record:path,speaker:3,aiReading:''});prepared=null;refresh();await listen();
   });
   on('addTake',()=>$('record').click());
   on('removeTake',()=>$('unrecord').click());
@@ -481,7 +553,7 @@ function bind(){
   };
   $('volume').oninput=()=>$('volText').textContent=$('volume').value+'%';
   $('size').onchange=()=>{mark();doc.size=$('size').value.split(',').map(Number);refresh()};
-  $('effect').onchange=()=>{mark();selected().effect=$('effect').value;selected().picture='';refresh()};
+  $('effect').onchange=()=>{mark();selected().effect=$('effect').value;selected().picture='';selected().aiArt=false;refresh()};
   $('color').onchange=()=>{mark();selected().accent=$('color').value;refresh()};
   on('undo',()=>historyMove(undo,redo));on('redo',()=>historyMove(redo,undo));
   on('left',()=>move(idx,idx-1));on('right',()=>move(idx,idx+1));
@@ -539,13 +611,13 @@ function bind(){
     if(id==='photo')photos.set(path,await work('Зураг бэлдэж байна…','image',path));
     mark();
     if(id==='music')doc.music=path;
-    if(id==='record'){selected().record=path;selected().speaker=3;prepared=null}
-    if(id==='photo'){selected().renderer='';selected().picture=path;updateMovie();await Rainy.preload(movie)}
+    if(id==='record'){selected().record=path;selected().aiReading='';selected().speaker=3;prepared=null}
+    if(id==='photo'){selected().renderer='';selected().picture=path;selected().aiArt=false;updateMovie();await Rainy.preload(movie)}
     refresh();
   });
   on('clearMusic',()=>{mark();doc.music='';refresh()});
   on('detach',()=>{mark();selected().picture='';refresh()});
-  on('unrecord',()=>{mark();selected().record='';if(selected().speaker===3)selected().speaker=-1;refresh()});
+  on('unrecord',()=>{mark();selected().record='';selected().aiReading='';if(selected().speaker===3)selected().speaker=-1;refresh()});
   on('pull',async()=>{
     pause();
     if(await work('Qwen татаж байна…','pull')){
@@ -621,13 +693,14 @@ function drawParts(){
   const list=$('partList');list.replaceChildren();
   pieces.forEach((p,i)=>{
     const box=row('div','part');
-    const head=row('div','row',String(i+1)+' · '+$('solid').querySelector('[value="'+p[0]+'"]').textContent);
+    const head=row('div','row',String(i+1)+' · '+(p[0]==='loft'?'Муруй гадаргуу':$('solid').querySelector('[value="'+p[0]+'"]').textContent));
     const color=$('material').cloneNode(true);color.removeAttribute('id');color.value=p[1];color.onchange=()=>p[1]=color.value;
     const del=row('button','','Хасах');del.onclick=()=>{pieces.splice(i,1);drawParts()};
     head.append(color,del);box.append(head);
     const grid=row('div','partGrid');
     if(p.length===8)p.push(0,0,0);
     const keys=['X','Y','Z','Өргөн','Өндөр','Гүн','X°','Y°','Z°'];
+    if(p[0]==='loft')for(let j=1;j<=5;j++)for(const a of ['X','Z','Өргөн','Гүн'])keys.push(j+' · '+a);
     if(p[0]==='profile')for(let i=1;i<=8;i++)keys.push('Радиус '+i);
     keys.forEach((key,n)=>{
       const l=row('label','',key),v=row('input');v.type='number';v.step='any';v.min=n>=3&&n<=5?.001:-1000;v.max=n>=9?1:1000;if(n>=9)v.min=0;
@@ -657,7 +730,7 @@ function bindCinema(){
     const name=await work('3D загвар хадгалж байна…','glb',{model,parts});
     if(name)info('Хадгаллаа · '+name);
   });
-  on('build3d',()=>{pause();$('brief').value=selected().subtitle;pieces=structuredClone(selected().parts||[]);drawParts();$('objectBox').showModal()});
+  on('build3d',()=>{pause();$('brief').value=(selected().visualPrompt||selected().subtitle).slice(0,320);pieces=structuredClone(selected().parts||[]);drawParts();$('objectBox').showModal()});
   on('makeObject',async()=>{try{pieces=await work('3D биет зохиож байна…','model3d',{prompt:$('brief').value});drawParts()}catch(e){alert(e.message)}});
   on('appendPart',()=>{if(pieces.length>=192)return;pieces.push([$('solid').value,$('material').value,0,pieces.length,0,1,1,1,0,0,0,...($('solid').value==='profile'?[.5,.8,1,.95,.7,.4,.35,.44]:[])]);drawParts();$('partList').lastChild.scrollIntoView()});
   for(const id of ['commitParts','watchParts'])on(id,()=>{

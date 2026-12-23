@@ -122,6 +122,13 @@ jobs:
           if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
           Move-Item -Path runtime -Destination dist/runtime
           Copy-Item desktop/README.txt dist/
+          Copy-Item desktop/ai_worker.py dist/
+          Copy-Item "$env:pythonLocation/Scripts/uv.exe" dist/
+          & ./dist/uv.exe --version
+          if ($LASTEXITCODE) { throw "Model pack installer is missing" }
+          if (Test-Path "$env:pythonLocation/Lib/site-packages/uv-0.9.26.dist-info/licenses") {
+            Copy-Item "$env:pythonLocation/Lib/site-packages/uv-0.9.26.dist-info/licenses" dist/uv-licenses -Recurse
+          }
           Copy-Item desktop/motion/node_modules/@mdi/svg/LICENSE dist/MDI-LICENSE.txt
           Copy-Item desktop/motion/node_modules/@tabler/icons/LICENSE dist/Tabler-LICENSE.txt
           Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
