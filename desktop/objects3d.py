@@ -22,7 +22,10 @@ def validate(parts):
 def generate(prompt,check):
     if not rt.installed_model():raise ValueError('Qwen олдсонгүй. Загвар эсвэл эд анги засах горим сонгоно уу.')
     if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>320:raise ValueError('3D тайлбараа 1–320 тэмдэгтэд бичнэ үү.')
-    if re.search(r'\b(ваар|лонх|аяга|домбо|данх|хундага|bottle|vase|urn|cup|goblet)',prompt.casefold().split(' | Context:')[0]):
+    subject=prompt.casefold().split(' | context:')[0]
+    if re.search(r'\b(truck|lorry|машин|автомашин|фургон|тэвш|хүргэлтийн тэрэг|car\b)',subject):
+        return vehicle(prompt,check)
+    if re.search(r'\b(ваар|лонх|аяга|домбо|данх|хундага|bottle|vase|urn|cup|goblet)',prompt.casefold().split(' | context:')[0]):
         fields={'color':{'type':'string','enum':PALETTE},
                 'height':{'type':'number'},
                 'radii':{'type':'array','minItems':8,'maxItems':8,'items':{'type':'number'}}}
@@ -42,6 +45,8 @@ def generate(prompt,check):
            '. Colors: '+','.join(PALETTE)+'. Example part {"shape":"box","color":"steel","x":0,"y":0,"z":0,"w":4,"h":2,"d":3}. Model: '+prompt)
     raw=rt.infer(brief,schema,check,tokens=1400)['parts']
     if not 3<=len(raw)<=12:raise ValueError('Хэсгийн тоо буруу байна.')
+    if len({(p['shape'],p['color'],p['w'],p['h'],p['d']) for p in raw})==1:
+        raise ValueError('Давхардсан 3D биетүүд байна. Дүрслэлийг тодруулна уу.')
     return validate([[p['shape'],p['color'],*[max(-50,min(50,p[k])) for k in 'xyz'],*[max(.03,min(50,abs(p[k]))) for k in 'whd']] for p in raw])
 
 def preset(text):
@@ -70,3 +75,67 @@ def export_glb(key,parts,path):
         dest.write_bytes(data)
         os.replace(dest,path)
     return path.name
+
+
+def vehicle(prompt,check):
+    """Constrain topology while the director chooses proportions, finish and cargo."""
+    options={'paint':['blue','mint','gold','pearl','navy','coral'],
+             'load':['parcel','container','empty'],'length':['short','long'],'axles':['2','3']}
+    schema={'type':'object','properties':{k:{'type':'string','enum':v} for k,v in options.items()},
+            'required':list(options),'additionalProperties':False}
+    choice=rt.infer('Pick the paint, payload, length and axle count of this vehicle: '+prompt,schema,check,tokens=150)
+    text=prompt.casefold().split(' | context:')[0]
+    paint=choice['paint']
+    for word,c in [('цэнхэр','blue'),('blue','blue'),('улаан','coral'),('red ','coral'),('шар','gold'),
+                   ('цагаан','pearl'),('ногоон','mint'),('хөх','navy')]:
+        if word in text:paint=c
+    truck=bool(re.search('truck|ачааны|тэвш|хүргэлт|фургон|lorry',text))
+    long=choice['length']=='long' and truck
+    cargo='container' if re.search('box body|container|чингэлэг',text) else choice['load']
+    axles=3 if long and choice['axles']=='3' and not re.search('four|дөрвөн|4 wheel',text) else 2
+    length=(3.45 if long else 2.7) if truck else 2.2
+    parts=[]
+    def box(color,x,y,z,w,h,d):
+        parts.append(['box',color,x,y,z,w,h,d])
+    box('navy',0,.55,0,2+length,.28,1.93)
+    cab=length/2
+    box(paint,cab,1.03,0,1.91,.84,2.05)
+    box('navy',cab-.13,1.76,0,1.46,.79,1.92)
+    box(paint,cab-.13,2.19,0,1.63,.16,2.04)
+    box('glass',cab+.61,1.78,0,.055,.57,1.75)
+    box('steel',cab+.99,.62,0,.16,.22,2.13)
+    for j in range(3):box('navy',cab+.962,.91+.115*j,0,.05,.062,1.08)
+    for side in [-1,1]:
+        box('glass',cab-.11,1.79,side*.97,1.13,.56,.055)
+        box('steel',cab-.54,1.23,side*1.037,.24,.064,.038)
+        box('gold',cab+.966,1.09,side*.79,.07,.25,.34)
+        box('coral',-1-length/2,.73,side*.8,.07,.16,.26)
+        box('navy',cab+.42,1.8,side*1.13,.16,.3,.14)
+        box('steel',cab+.42,1.68,side*1.04,.06,.05,.24)
+    rear=-length/2-.32
+    if truck:
+        box('steel',-1,.82,0,length,.24,2.12)
+        if cargo=='container':
+            box('pearl',-1,1.73,0,length-.12,1.6,2.02)
+            for side in [-1,1]:
+                box(paint,-1,1.34,side*1.024,length-.16,.22,.045)
+                for j in range(6):
+                    box('steel',-1+(j/5-.5)*(length-.24),1.94,side*1.02,.035,1.01,.04)
+            box(paint,-1,2.54,0,length,.1,2.09)
+        else:
+            for side in [-1,1]:box(paint,-1,1.06,side, length,.33,.14)
+            if cargo=='parcel':
+                for i in range(2):
+                    for j in (-1,1):
+                        x=-1+(i-.5)*length*.45
+                        box('gold',x,1.38,j*.44,length*.42,.88,.84)
+                        box('pearl',x,1.38,j*.44,.16,.9,.855)
+    else:
+        box(paint,-1,1,0,length,.85,2.04)
+        box('navy',-.61,1.73,0,1.44,.78,1.92)
+        box(paint,-.61,2.19,0,1.46,.16,2.04)
+    for x in [cab+.14,rear]+([rear+1.06] if axles==3 else []):
+        for side in [-1,1]:
+            for col,r,depth,z in [('navy',1.02,.36,1.01),('steel',.68,.055,1.2),('pearl',.42,.06,1.24),(paint,.2,.065,1.28)]:
+                parts.append(['cylinder',col,x,.51,side*z,r,depth,r,90,0,0])
+    return validate(parts)

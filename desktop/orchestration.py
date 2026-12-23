@@ -51,7 +51,7 @@ def combine(target,doc,prepared,check,progress):
                 ids=list(indexes)
                 frames=[lengths[i] for i in ids]
                 count=sum(frames)
-                subset=dict(doc,scenes=[doc['scenes'][i] for i in ids],music='',volume=0)
+                subset=dict(doc,scenes=[dict(doc['scenes'][i],filmIndex=i,filmCount=len(lengths)) for i in ids],music='',volume=0)
                 sub=work/str(k)
                 sub.mkdir()
                 with wave.open(str(sub/'dub.wav'),'wb') as audio:

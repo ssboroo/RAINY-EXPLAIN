@@ -96,6 +96,8 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                                   'product':'turn'}.get(item.get('effect'),shot['move'])
                     from objects3d import preset
                     model=(scenes or [{} for _ in lines])[i]
+                    if 'filmCount' in model:
+                        shot.update(filmCount=model['filmCount'],filmIndex=model['filmIndex'])
                     key=model.get('model3d','auto')
                     if key=='auto':key=preset(lines[i]) if not shot['metric'] else ''
                     if key and mode!=1 and not pictures.get(i):

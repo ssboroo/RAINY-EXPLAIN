@@ -102,3 +102,17 @@ class Auto(unittest.TestCase):
             self.assertEqual(len(part),19)
             part[11]=-1
             with self.assertRaises(ValueError):objects3d.validate([part])
+
+    def test_vehicle_and_repetition(self):
+        import objects3d
+        config=dict(paint='mint',length='long',axles='3',load='empty')
+        with patch('local_runtime.installed_model',return_value=True),patch('local_runtime.infer',return_value=config):
+            truck=objects3d.generate('A blue toy truck with box body and four black wheels',lambda:None)
+            tires=[p for p in truck if p[:2]==['cylinder','navy']]
+            self.assertEqual(len(tires),4)
+            self.assertEqual(len({p[2] for p in tires}),2)
+            self.assertTrue(any(p[1]=='blue' for p in truck))
+            self.assertTrue(any(p[1]=='glass' for p in truck))
+        repeat=[dict(shape='box',color='steel',x=i,y=0,z=0,w=4,h=2,d=3) for i in range(5)]
+        with patch('local_runtime.installed_model',return_value=True),patch('local_runtime.infer',return_value={'parts':repeat}):
+            with self.assertRaises(ValueError):objects3d.generate('Завь',lambda:None)

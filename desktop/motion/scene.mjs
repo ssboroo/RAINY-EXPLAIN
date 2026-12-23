@@ -64,7 +64,7 @@ window.loadShot=async(shot,i)=>{
    prev.getContext('2d').drawImage(canvas,0,0);start+=s.frames
    if(s.three)world.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
  }
- s=shot;index=i;accent=s.accent||['#6aefd4','#ffb85e','#a7afff','#fe9387'][i%4]
+ s=shot;index=shot.filmIndex??i;count=shot.filmCount??count;accent=s.accent||['#6aefd4','#ffb85e','#a7afff','#fe9387'][i%4]
  const backdrop=s.model==='custom'&&s.environment?{...s,model:s.environment}:s
  plate=sky(W,H,land?W*.72:W*.5,land?H*.5:H*.34,backdrop,accent)
  if(s.three)await build()
@@ -123,6 +123,10 @@ window.paint=frame=>{
    else group.rotation.x=.13*Math.sin(t*tau)
    group.children[0].children.forEach((m,j)=>{if(!s.image&&!s.model)m.rotation.z=t*(1+j*.33)})
    const rotor=group.getObjectByName('rotor')
+   if(s.model==='custom'&&s.move==='drive'){
+     group.rotation.x=.21
+     group.rotation.y=-.68+.49*glide
+   }
    if(rotor)rotor.rotation.z=.18+f/30*1.46
    camera.position.set(.26*Math.sin(t*3),.3-.22*t,4.65-.35*t)
    camera.lookAt(0,0,0)
@@ -176,7 +180,7 @@ window.paint=frame=>{
    c.fillStyle='#ffffff28';c.fillRect(l,.932*H,segment-gap,U*.004)
    c.fillStyle=accent;c.fillRect(l,.932*H,(segment-gap)*(i<index?1:i===index?(f+1)/s.frames:0),U*.004)
  }
- if(index&&f<fade){const blend=(f+1)/fade;c.globalAlpha=1-blend*blend*(3-2*blend);c.drawImage(prev,0,0);c.globalAlpha=1}
+ if(start>0&&f<fade){const blend=(f+1)/fade;c.globalAlpha=1-blend*blend*(3-2*blend);c.drawImage(prev,0,0);c.globalAlpha=1}
  return canvas.toDataURL('image/png').split(',')[1]
 }
 
