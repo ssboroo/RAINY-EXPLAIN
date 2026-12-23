@@ -202,12 +202,17 @@ async def no_cache(request,call_next):
     response.headers['X-Content-Type-Options']='nosniff'
     return response
 
+@app.get('/health')
+def health():
+    return {'ready':store is not None}
+
 @app.get('/v6/plans')
 def plans():
     return dict(prices=store.prices,public=store.key.public_key().public_bytes_raw().hex())
 
 @app.post('/v6/start')
 def start(order:Order):
+    if os.getenv('WIRE_SALES_ENABLED')!='true':raise HTTPException(503,'Борлуулалт нээгдээгүй')
     if order.amount!=store.prices.get(order.months):raise HTTPException(409)
     try:return dict(url=store.create(order.device,order.months,order.claim))
     except ValueError:raise HTTPException(400)

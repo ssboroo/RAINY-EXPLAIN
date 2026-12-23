@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import tempfile,unittest,time,secrets,hmac,json
 from pathlib import Path
 from fastapi.testclient import TestClient
@@ -21,6 +22,7 @@ class Fake:
         return True
 class Flow(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(s.os.environ,WIRE_SALES_ENABLED="true"))
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.key=Ed25519PrivateKey.generate()
@@ -29,6 +31,12 @@ class Flow(unittest.TestCase):
         self.desk=s.store=s.Store(Path(temp.name),self.key,self.api,123,{1:100,6:600,12:1200},'https://example.org','only-test')
         self.client=TestClient(s.app)
         self.addCleanup(self.client.close)
+    def test_sales_closed(self):
+        s.os.environ.pop("WIRE_SALES_ENABLED")
+        req=dict(device=self.device,claim=secrets.token_hex(32),months=1,amount=100)
+        self.assertEqual(self.client.post("/v6/start",json=req).status_code,503)
+        self.assertFalse(self.api.orders)
+        self.assertTrue(self.client.get("/health").json()["ready"])
     def begin(self,m=6):
         self.claim=secrets.token_hex(32)
         req=dict(device=self.device,claim=self.claim,months=m,amount=m*100)

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0e18">
+<title>RAINY EXPLAIN · Монгол хэлтэй видео студи</title>
+<meta name="description" content="Монгол текстээ хөдөлгөөнт видео болгоорой. Windows дээр офлайн ажиллах RAINY EXPLAIN студийн жишээ, лицензийн үнэ, ашиглах заавар.">
+<link rel="stylesheet" href="ui.css"><script defer src="ui.js"></script>
+</head>
+<body>
+<header><nav><a href="#top" class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#66e9d1" d="M3 4h18a11 11 0 0 1 4 21l8 8H21L3 16z"/><path fill="#091521" d="M13 9v13l10-6.5z"/><path fill="#66e9d1" d="M3 21v12h12z"/></svg>RAINY <span>EXPLAIN</span></a><div class="navlinks"><a href="#demo">Жишээ видео</a><a href="#tools">Засварлагч</a><a href="#faq">Тусламж</a></div><a href="#plans" class="edge">Лицензийн үнэ</a></nav></header>
+<main id="top">
+<section class="hero">
+<div class="intro"><div class="windows"><svg width="17" height="17" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> Windows 10 / 11 &nbsp; · &nbsp; 64 бит</div>
+<h1>Монгол текстээс<br><em>хөдөлгөөнт <br>видео.</em></h1>
+<p>Ярих текстээ оруулаад дүрслэл, монгол дуу хоолой, хадмалтай видео бүтээ. Үзэгдэл бүрийг компьютер дээрээ засаж, MP4 хэлбэрээр хадгалаарай.</p>
+<div class="actions"><a class="cta" href="#plans">Үнэ харах</a><button id="watch"><span class="play"></span>Дуутай үзэх</button></div>
+</div>
+<div class="stage" id="demo">
+<div class="topbar"><div class="dots"><i></i><i></i><i></i></div><span id="file">Цаасан онгоц.mp4</span><span>720p</span></div>
+<div class="screen"><video id="player" preload="auto" src="plane.mp4" playsinline muted loop aria-label="Туршилтын видео"></video></div>
+<div class="toolbar"><button id="toggle" aria-label="Тоглуулах">▶</button><output id="time">0:00</output><input type="range" aria-label="Видео гүйлгэх" min="0" max="1000" value="0" id="seek"><button id="sound">Дуу нээх</button><button id="full" aria-label="Бүтэн дэлгэц"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></div>
+<div id="clips"><button aria-pressed="true" data-src="plane">Цаасан онгоц</button><button aria-pressed="false" data-src="seasons">Дөрвөн улирал</button><button aria-pressed="false" data-src="truck">Ачааны машин</button></div>
+<small>RAINY EXPLAIN 5.8-аар бүтээсэн жишээнүүд</small>
+</div>
+</section>
+<section id="tools" class="band">
+<div><span class="over">ЗАСВАРЛАГЧ</span><h2>Үзэгдэл бүрийг<br>өөрийнхөөрөө.</h2>
+<dl><dt>Монгол яриа</dt><dd>Хоолой сонгож, дуудлага, хурд, завсарлагаа тохируул. Өөрийн бичлэгээр дууны өнгийг ойртуулж болно.</dd>
+<dt>2D ба 3D дүрслэл</dt><dd>Векторын цэг, биетийн өнгө, хэмжээ, камерын хөдөлгөөнийг өөрчил.</dd>
+<dt>Офлайн засвар</dt><dd>Идэвхжүүлсний дараа видео үүсгэх, засах, хадгалахад интернэт шаардахгүй.</dd></dl></div>
+<figure><a href="editor.png" target="_blank" rel="noopener"><img src="editor.png" loading="lazy" alt="RAINY EXPLAIN 5.8 засварлагчийн бодит цонх"></a><figcaption>5.8 хувилбарын засварлагч · Зургийг дарж томруулна уу.</figcaption></figure>
+</section>
+<section class="band" id="plans"><div class="over">RAINY EXPLAIN 6.0 COMMERCIAL</div><h2>Нэг компьютерийн лиценз</h2>
+<p>Бүх хугацаанд ижил боломжтой. Автоматаар мөнгө суутгахгүй.</p>
+<div class="plans">
+<button data-term="1" aria-pressed="true"><b>1 сар</b><strong>29,999 ₮</strong><span>Сарын эрх</span></button>
+<button data-term="6" aria-pressed="false"><b>6 сар</b><strong>149,999 ₮</strong><span>Сард ойролцоогоор 25,000 ₮</span></button>
+<button data-term="12" aria-pressed="false"><b>12 сар</b><strong>269,999 ₮</strong><span>Сард ойролцоогоор 22,500 ₮</span></button>
+</div>
+<div class="order"><div><b id="quote">1 сарын эрх · 29,999 ₮</b><p>Урьдчилсан үнэ. Борлуулалт хараахан нээгдээгүй.</p></div><a class="cta" id="contact" href="mailto:apple.ssboroo@gmail.com">Эрхийн талаар асуух</a></div>
+</section>
+<section id="faq" class="band"><div><span class="over">ТУСЛАМЖ</span><h2>Түгээмэл асуулт</h2></div><div>
+<details open><summary>Эрхээ хэрхэн идэвхжүүлэх вэ?</summary><p>Борлуулалт нээгдэхэд 6.0 программаа ажиллуулж хугацаагаа сонгоод Wire.mn дээр төлнө. Админ төлбөрийг зөвшөөрөхөд эрх таны компьютерт автоматаар идэвхжинэ.</p></details>
+<details><summary>Компьютерээ сольж болох уу?</summary><p>Лиценз нэг Windows компьютерт холбогдоно. Компьютер солих, Windows дахин суулгахын өмнө дэмжлэгтэй холбогдоорой.</p></details>
+<details><summary>Хугацаа дуусахад миний видео устах уу?</summary><p>Хадгалсан MP4, төслийн файлууд таны компьютерт үлдэнэ. Шинэ видео гаргахын тулд эрхээ сунгана.</p></details>
+<details><summary>Ямар мэдээллийг төлбөрийн серверт илгээх вэ?</summary><p>Компьютерийн код, сонгосон хугацаа, дүн болон захиалгын дугаарыг ашиглана. Төлбөрийн мэдээллийг Wire.mn боловсруулна. Таны яриа, видео, зохиолыг лиценз шалгахдаа илгээхгүй.</p></details>
+</div></section>
+</main>
+<footer><span>© 2026 Boroo Boldkhuu</span><a href="mailto:apple.ssboroo@gmail.com">apple.ssboroo@gmail.com</a></footer>
+</body></html>

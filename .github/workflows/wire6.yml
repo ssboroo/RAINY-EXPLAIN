@@ -1,7 +1,7 @@
 name: Wire + Telegram billing tests
 on:
   push:
-    paths: ['billing/**','commercial/serial6.py','commercial/issuer6.py','.github/workflows/wire6.yml']
+    paths: ['web/**','billing/**','commercial/serial6.py','commercial/issuer6.py','.github/workflows/wire6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,3 +16,11 @@ jobs:
       - run: pip install -r billing/requirements.txt
       - run: python -m unittest billing.test_wire
       - run: docker build -f billing/Dockerfile -t rainy6-billing .
+      - name: Check website and video delivery
+        run: |
+          docker build -t rainy6-web web
+          docker run -d -p 127.0.0.1:8765:80 rainy6-web
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8765/ | grep -q "RAINY EXPLAIN"
+          for file in plane.mp4 truck.mp4 seasons.mp4 editor.png ui.css ui.js; do
+            curl -fsS "http://127.0.0.1:8765/$file" | cmp - "web/public/$file"
+          done
