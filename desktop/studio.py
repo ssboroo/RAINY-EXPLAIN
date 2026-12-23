@@ -563,7 +563,10 @@ if __name__=='__main__':
             assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
-            assert DEFAULT_VOICE==70 and len(VOICES)==82
+            from engine import CHIMEGE
+            assert DEFAULT_VOICE==70 and len(VOICES)==91
+            assert len(VOICES[4:82])==78 and set(CHIMEGE)==set(range(82,91))
+            assert all(VOICES[i].startswith("Чимэгэ") for i in CHIMEGE)
             app.local.set('Бүтээгдэхүүн');app.set_style()
             app.edit_scene('copy');app.edit_scene(1)
             assert app.overrides=={0:'product',2:'product'}
@@ -607,4 +610,3 @@ if __name__=='__main__':
                 (log/'startup.log').write_text(traceback.format_exc(),encoding='utf8')
                 msg.showwarning('RAINY EXPLAIN','Шинэ засварлагчийг нээж чадсангүй. Хуучин горимд шилжинэ.\n'+str(exc)[:240])
         root=tk.Tk();Studio(root);root.mainloop()
-
