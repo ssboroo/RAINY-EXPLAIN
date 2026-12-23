@@ -33,11 +33,12 @@ def connect(root):
     db.execute('CREATE TABLE IF NOT EXISTS orders (ref TEXT PRIMARY KEY,email TEXT,pc TEXT,months INTEGER,issued INTEGER,expires INTEGER,serial TEXT,sent INTEGER)')
     return db
 
-def issue(root,key,ref,email,device,months,paid,now=None):
+def issue(root,key,ref,email,device,months,paid,now=None,wire=False):
     if paid is not True:raise ValueError('Эхлээд төлбөр орсныг шалгаж баталгаажуулна уу.')
     ref=ref.strip().upper()
     if not re.fullmatch(r'[A-Z0-9._-]{3,64}',ref):raise ValueError('Гүйлгээний дугаар 3–64 латин үсэг, тоо эсвэл . _ - агуулна.')
-    email=address(email.strip())
+    if wire:email='wire:'+device.strip().upper()
+    else:email=address(email.strip())
     device=device.strip().upper()
     ident=parse_pc(device)
     now=int(time.time()) if now is None else now

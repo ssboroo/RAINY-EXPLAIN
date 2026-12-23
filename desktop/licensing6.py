@@ -56,7 +56,8 @@ def gate():
         tk.Label(root,text=t,bg=bg,fg=c,font=('Segoe UI',size),anchor='w',justify='left').pack(fill='x',padx=24,pady=6)
     label('RAINY   /   EXPLAIN 6.0', '#71ead3',20)
     label('Лиценз идэвхжүүлэх    •    1, 6 эсвэл 12 сар')
-    label('Төлбөрөө хийсний дараа худалдан авсан имэйл хаяг, гүйлгээний дугаар\nболон доорх компьютерийн кодыг apple.ssboroo@gmail.com руу илгээнэ үү.',size=10)
+    from trust6 import ORIGIN
+    label('Wire.mn дээр төлбөрөө хийнэ. Админ зөвшөөрөхөд энэ компьютер дээр\nлиценз автоматаар идэвхжинэ. Тусламж • apple.ssboroo@gmail.com',size=10)
     device=pc()
     label(device,'#71ead3',13)
     def copy():
@@ -65,8 +66,17 @@ def gate():
         b=tk.Button(parent,text=t,command=fn,relief='flat',bg='#244259',fg='white',padx=14,pady=8)
         b.pack(side='left',padx=5)
     row=tk.Frame(root,bg=bg);row.pack(anchor='w',padx=19)
+    def wire():
+        nonlocal active
+        from wire6 import checkout
+        checkout(root,ORIGIN)
+        try:info=check()
+        except (ValueError,OSError):return
+        active=True
+        root.destroy()
+    if ORIGIN:button(row,'Wire.mn • Төлөх / шалгах',wire)
     button(row,'PC6 код хуулах',copy)
-    label('Имэйлээр ирсэн RE6 сериал код')
+    label('Нөөц идэвхжүүлэлт • RE6 сериал код')
     entry=tk.Text(root,width=64,height=5,wrap='char',font=('Consolas',11),bg='#1c293a',fg='white',insertbackground='white')
     entry.pack(padx=24,pady=5)
     active=False

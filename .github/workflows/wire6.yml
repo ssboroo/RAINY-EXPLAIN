@@ -1,0 +1,18 @@
+name: Wire + Telegram billing tests
+on:
+  push:
+    paths: ['billing/**','commercial/serial6.py','commercial/issuer6.py','.github/workflows/wire6.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r billing/requirements.txt
+      - run: python -m unittest billing.test_wire
+      - run: docker build -f billing/Dockerfile -t rainy6-billing .

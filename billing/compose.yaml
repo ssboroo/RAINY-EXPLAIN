@@ -1,0 +1,13 @@
+services:
+  billing:
+    build:
+      context: ..
+      dockerfile: billing/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - orders:/data
+    ports:
+      - '127.0.0.1:8686:8080'
+volumes:
+  orders:

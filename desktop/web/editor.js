@@ -579,6 +579,7 @@ function bind(){
     $('device6').value=data.device;
   };
   $('device6').onclick=()=>$('device6').select();
+  on('wire6',()=>api('wire6'));
   on('renew6',async()=>{
     const until=await api('renew6',{serial:$('token6').value.trim()});
     $('expires6').textContent='Хүчинтэй хугацаа • '+until;

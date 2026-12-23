@@ -9,9 +9,13 @@ import licensing6 as lic
 
 def stage():
     seller=os.environ.get('RAINY_ISSUER_PUBLIC','').strip()
+    origin=os.environ.get('RAINY_BILLING_ORIGIN','').strip().rstrip('/')
+    if not origin and (ROOT/'commercial/billing-origin.txt').is_file():origin=(ROOT/'commercial/billing-origin.txt').read_text().strip().rstrip('/')
+    if origin and not re.fullmatch(r'https://[a-z0-9.-]+(?::\d{1,5})?',origin):raise ValueError('Expected HTTPS billing origin')
     pinned=ROOT/'commercial/rainy-public.txt'
     if not seller and pinned.is_file():seller=pinned.read_text().strip()
     if seller:
+        if not origin:raise ValueError('Set RAINY_BILLING_ORIGIN')
         if not re.fullmatch('[0-9a-f]{64}',seller) or len(set(seller))<8:raise ValueError('Expected rainy-public.txt contents only')
     else:
         key=Ed25519PrivateKey.generate()
@@ -19,7 +23,7 @@ def stage():
         with tempfile.TemporaryDirectory() as tmp:
             order=issue(Path(tmp),key,'TEST-6','test@example.org',pc(),1,True)
             (ROOT/'test-activation.tmp').write_text(order['serial'],encoding='ascii')
-    (ROOT/'desktop/trust6.py').write_text('PUBLIC=bytes.fromhex("'+seller+'")\n',encoding='ascii')
+    (ROOT/'desktop/trust6.py').write_text('PUBLIC=bytes.fromhex("'+seller+'")\nORIGIN='+repr(origin)+'\n',encoding='ascii')
     (ROOT/'dist/EULA.txt').write_text((ROOT/'commercial/EULA.mn.txt').read_text('utf8'),encoding='utf-8-sig')
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('mode='+('test' if (ROOT/'test-activation.tmp').exists() else 'seller'),file=out)
 

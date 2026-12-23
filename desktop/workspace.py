@@ -412,6 +412,11 @@ class Session:
 
     async def handle(self, action, args):
         import licensing6
+        if action=="wire6":
+            import subprocess,sys
+            if not getattr(sys,'frozen',False):raise ValueError('Windows суулгац шаардлагатай.')
+            subprocess.Popen([sys.executable,'--license'])
+            return True
         if action=="license6":return licensing6.summary()
         if action=="renew6":
             from serial6 import display

@@ -4,6 +4,7 @@ on:
     paths:
       - 'desktop/**'
       - 'commercial/rainy-public.txt'
+      - 'commercial/billing-origin.txt'
       - 'commercial/serial6.py'
       - 'commercial/stage6.py'
       - 'commercial/EULA.mn.txt'
@@ -18,6 +19,10 @@ on:
     paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
   workflow_dispatch:
     inputs:
+      billing_origin:
+        description: 'Public HTTPS URL of your Wire licensing service'
+        type: string
+        required: false
       issuer_public:
         description: 'Optional 64 hexadecimal characters from rainy-public.txt. Never submit a secret.'
         type: string
@@ -125,6 +130,7 @@ jobs:
       - name: Prepare public verification key
         id: license
         env:
+          RAINY_BILLING_ORIGIN: ${{ inputs.billing_origin }}
           RAINY_ISSUER_PUBLIC: ${{ inputs.issuer_public }}
         run: |
           New-Item -ItemType Directory -Path dist -Force
