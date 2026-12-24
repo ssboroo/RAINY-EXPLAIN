@@ -45,6 +45,8 @@ def train():
     return vector,np.stack([vector(x) for x in CORPUS])
 
 def predict(title,text):
+    if re.search(r'\b(?:робот\w*|robot\w*)\b',text,re.I):
+        return 2
     encode,weights=train()
     scores=weights@(encode(text)+.4*encode((text.split() or [''])[0])+.12*encode(title))
     return int(scores.argmax())+1 if scores.max()>.075 else 0
