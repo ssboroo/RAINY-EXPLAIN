@@ -11,8 +11,8 @@
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 5h15a9 9 0 0 1 4 17l7 7H18l-7-9v9H3V5Zm8 6v8l8-4Z"/></svg>RAINY <span>EXPLAIN 6.0</span></div>
-  <button id="new" data-i="plus">Шинэ</button>
-  <button id="pro" class="primary">Студи +</button>
+  <button id="new" data-i="plus" title="Санаа эсвэл текстээс шинэ видео бүтээх">Шинэ видео</button>
+  <button id="pro" class="primary" title="Нарийвчилсан видео засварлагч">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
   <button id="save" data-i="save">Хадгалах</button>
   <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80"><span id="dirty"></span></div>
@@ -88,7 +88,7 @@
         <label>Нөөц сериал<textarea id="token6" rows="4" placeholder="RE6-…"></textarea></label>
         <button class="primary" id="renew6">Лиценз сунгах</button>
       </details>
-      <strong>Дотоод AI найруулагч</strong>
+      <strong>Дотоод AI найруулагч</strong><p>1. Зохиолоо оруулна. 2. AI найруулгаар дүрслэлээ сонгоно. 3. Урьдчилж үзээд MP4 хадгална.</p>
       <button id="mcpConfig">MCP · Тохиргоо ба төслүүд</button>
       <p id="model"></p>
       <button id="pull" hidden>Qwen татах · 398 МБ</button>
@@ -117,7 +117,7 @@
     <div class="row"><strong>Тохиргоо</strong><small class="end" id="sceneTag"></small></div>
     <label>Дэлгэцийн гарчиг<input id="heading" maxlength="80"></label>
     <label>Яриа ба хадмал<textarea id="line" maxlength="155" rows="3"></textarea></label>
-    <label>Дүрслэл · монголоор<textarea id="visualPrompt" rows="3" maxlength="500" placeholder="Талд цагаан морь давхина. Камер баруун тийш дагана."></textarea></label>
+    <label>Дүрслэл · монголоор<textarea id="visualPrompt" rows="3" maxlength="500" placeholder="Жишээ: серверийн өгөгдлийн урсгал, бүтээгдэхүүний 3D эргэлт, түүхэн газрын зураг."></textarea></label>
     <div class="row"><button id="makeArt" class="grow">Шинэ зураг</button><button id="shapeText" class="grow">Шинэ 3D</button></div>
     <details class="aiTools" id="motion58"><summary>Камер ба хөдөлгөөний цэгүүд</summary>
       <small>AI зураг, 3D үзэгдэлд хэрэглэнэ. Таймлайн дээр хугацаагаа сонгоно уу.</small>
@@ -132,7 +132,7 @@
       <div id="paints58"></div>
       <button id="editVector58">Цэг ба хөдөлгөөн засах</button>
     </details>
-    <details class="aiTools"><summary>Өнгө ба хуучин загварууд</summary>
+    <details class="aiTools"><summary>Дизайн, өнгө ба хөдөлгөөн</summary>
     <div class="row"><label class="grow">Хөдөлгөөн<select id="effect"></select></label><label>Өнгө<input id="color" type="color"></label></div>
     </details>
     <label>Үзэгдэл хоорондын шилжилт<select id="fade"><option value="0">Шууд</option><option value="6">Уусах · 0.2 с</option><option value="12">Уусах · 0.4 с</option><option value="24">Уусах · 0.8 с</option></select></label>
@@ -166,14 +166,14 @@
 </section>
 <footer class="row"><span id="status" role="status"></span><small id="details" class="end"></small></footer>
 <dialog id="importBox">
-  <strong>Санаанаас видео</strong>
-  <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500"></label>
+  <strong>Санаанаас тайлбар видео</strong><p>Технологи, бизнес, түүх, шинжлэх ухаан, бүтээгдэхүүн, программ болон дурын сэдэв оруулна.</p>
+  <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500" placeholder="Жишээ: Хиймэл оюун хэрхэн ажилладаг вэ? 1 минут"></label>
   <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
   <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
   <label class="row"><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
   <label class="row"><input type="checkbox" id="autoGeometry" checked>Үзэгдэл бүрд засварлах 3D биет үүсгэх · удаж болно</label>
   <label class="row"><input type="checkbox" id="autoFilm" checked>Дуу, хадмалтай видео урьдчилж үзэх</label>
-  <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>
+  <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Видео төсөл үүсгэх</button></div>
 </dialog>
 <dialog id="exportBox">
   <strong>Экспорт</strong>
