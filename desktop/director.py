@@ -12,17 +12,17 @@ from cinetic_motion import sweep
 HOME=Path(__file__).resolve().with_name('web')
 MODES={'rainy-mix':3,'rainy-2d':1,'rainy-3d':2}
 # One labelled document per asset class, in Rainy Objects 3.5 order.
-CORPUS="""пуужин сансар хөөрөх нислэг од эрхэс rocket space launch
-робот хиймэл оюун ухаан автоматжуулалт технологи компьютер программ robot ai
+CORPUS="""пуужин сансар хөөрөх нислэг од эрхэс rocket space launch шинжлэх ухаан одон орон гариг astronomy planet
+робот хиймэл оюун ухаан автоматжуулалт технологи компьютер программ robot ai сервер сүлжээ өгөгдөл алгоритм кибер аюулгүй байдал software server network database algorithm cybersecurity
 камер кино зураг бичлэг дуран видео бүтээл camera photo video
-монгол гэр нүүдэлчин хөдөө уламжлал тал нутаг ger yurt
+монгол гэр нүүдэлчин хөдөө уламжлал тал нутаг ger yurt түүх эзэнт гүрэн соёл иргэншил history empire civilization
 байшин байр орон сууц үл хөдлөх хөрөнгө барилга хаус house home
-бэлэг баяр хямдрал урамшуулал худалдаа захиалга gift discount
+бэлэг баяр хямдрал урамшуулал худалдаа захиалга gift discount бүтээгдэхүүн маркетинг борлуулалт бизнес хэрэглэгч product marketing sales business
 кофе цай өглөө кафе аяга ундаа coffee tea
 мод ой байгаль ургамал ногоон навч экологи tree forest
 машин авто тээвэр хүргэлт жолоо аялал зам хурд car delivery
-утас гар утас апп татах дэлгэц холбоо цахим phone mobile app
-цамхаг өндөр хот оффис нийслэл tower city
+утас гар утас апп татах дэлгэц холбоо цахим phone mobile app интерфэйс программ хангамж хэрэглүүр dashboard interface application
+цамхаг өндөр хот оффис нийслэл tower city эдийн засаг компани байгууллага economy enterprise company
 мөөг хөрс хүнс мөөгөнцөр mushroom
 сүрчиг үнэр гоо сайхан арьс гоёл perfume beauty
 хөгжим дуу хоолой яриа сонсох чанга яригч audio music voice
@@ -46,12 +46,14 @@ def train():
 
 def predict(title,text):
     encode,weights=train()
-    scores=weights@(encode(text)+.4*encode(text.split()[0])+.12*encode(title))
+    scores=weights@(encode(text)+.4*encode((text.split() or [''])[0])+.12*encode(title))
     return int(scores.argmax())+1 if scores.max()>.075 else 0
 
 def plan(title,line,i,mode,frames):
     obj=predict(title,line)
-    metric=re.search(r'\d+(?:[.,]\d+)?\s*(?:%|₮|км|кг|°C)?',line)
+    metric=re.search(r'\d+(?:[.,]\d+)?\s*(?:%|₮|км|кг|°C)',line)
+    if not metric and not re.search(r'түүх|он цаг|history|timeline', title+' '+line, re.I):
+        metric=re.search(r'\d+(?:[.,]\d+)?',line)
     use3=mode==2 or (mode==3 and not metric and (obj or i%2==0))
     move='rise' if obj in (1,8,11) else 'drive' if obj==9 else 'float' if obj in (2,16) else 'turn'
     if re.search('эрг|тойр',line.casefold()):move='turn'
