@@ -882,6 +882,31 @@ function bindPro(){
       s.subtitle=words.slice(0,n).join(' ');doc.scenes.splice(idx+1,0,next);box.close();refresh();
     },'primary');
   });
+  section('Дизайны сан',s=>{
+    const themes=[
+      ['Технологи · неон','#37cfff'],['Бизнес · итгэлцэл','#83baff'],
+      ['Түүх · алтлаг','#ffad65'],['Шинжлэх ухаан · нил','#bea5ff'],
+      ['Бүтээгдэхүүн · минимал','#fafafa'],['Программ · гаа','#71e5d1'],
+      ['Байгаль · ногоон','#32dd91'],['Баримтат · дулаан','#ffd84d'],
+      ['Инженерчлэл · шүрэн','#ff7359'],['Бүтээлч · ягаан','#f897a8']
+    ];
+    const theme=field('Дизайны өнгө',Object.fromEntries(themes.map(([name,color])=>[color,name])),s.accent);
+    const effect=field('Дүрслэлийн загвар',cfg.effects,s.effect);
+    const motion=field('Давхаргын хөдөлгөөн',list(['Зүүнээс төв','Доороос дээш','Баруунаас зүүн','Төвөөс доош']),0);
+    const scope=field('Хэрэглэх хүрээ',list(['Энэ үзэгдэл','Бүх үзэгдэл']),0);
+    const swatch=row('div','wide');
+    swatch.style.cssText='height:48px;border-radius:8px;border:1px solid #687080';
+    body.append(swatch);
+    function preview(){swatch.style.background='linear-gradient(120deg,#101827,'+theme.value+')'}
+    theme.onchange=preview;preview();
+    button(body,'Загвар хэрэглэх',()=>{
+      const [anchor,endAnchor,ease,scale]=[[3,4,1,30],[7,1,3,24],[5,3,0,32],[4,8,4,26]][+motion.value];
+      const style={accent:theme.value,effect:effect.value,anchor,endAnchor,ease,scale};
+      if(+scope.value===0){apply(style);return}
+      mark();doc.scenes.forEach(scene=>Object.assign(scene,style));box.close();refresh();
+    },'primary');
+    body.append(row('small','','Өнгө, дүрслэл, давхаргын хөдөлгөөнийг хослуулна. Яриа, зураг, 3D биетийг устгахгүй.'));
+  });
   section('Загвар',s=>{
     const effect=field('Үзэгдэл',cfg.effects,s.effect);
     const color=field('Өнгө',Object.fromEntries(['#71e5d1','#ffad65','#bea5ff','#83baff','#f897a8','#ffd84d','#32dd91','#fafafa','#ff7359','#37cfff'].map((v,i)=>[v,['Гаа','Улбар','Нил ягаан','Цэнхэр','Ягаан','Шар','Ногоон','Цагаан','Шүрэн','Хөх'][i]])), '#71e5d1');

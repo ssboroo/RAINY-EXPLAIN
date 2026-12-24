@@ -15,12 +15,16 @@ def route(scene):
         return 'rainy-2d'
     if scene.get('model3d','auto')!='auto':
         return 'rainy-3d'
-    text=scene['subtitle'].casefold()
+    text=' '.join(str(scene.get(key) or '') for key in ('subtitle','title','visualPrompt')).casefold()
     if re.search(r'теорем|томьёо|алгоритм|функц|тэгшитгэл',text):return 'code2video'
     if re.search(r'график|геометр|диаграм|координат',text):return 'manim'
     if re.search(r'хямдрал|урамшуулал|купон',text):return 'hyperframes'
     if re.search(r'захиал|татаж ав|бүртгүүл',text):return 'givemotion'
     if re.search(r'\d+\s*%|алхам|дараалал',text):return 'motion-canvas'
+    if re.search(r'он цаг|түүхэн дараалал|timeline|chronology|үйл явдлын дараалал',text):return 'hyperframes'
+    if re.search(r'системийн бүтэц|өгөгдлийн урсгал|архитектур|workflow|architecture|data flow',text):return 'motion-canvas'
+    if re.search(r'интерфэйс|хэрэглэгчийн дэлгэц|software demo|dashboard',text):return 'hyperframes'
+    if re.search(r'механизм|молекул|атомын бүтэц|exploded view|3d model',text):return 'rainy-3d'
     return 'rainy-mix'
 
 def render_group(kind,path,doc,prepared,check,progress):
