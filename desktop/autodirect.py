@@ -4,6 +4,19 @@ import local_runtime as rt
 import objects3d,scene58
 from orchestration import route
 
+def topic_style(idea):
+    """Select a narrative structure without requiring a manual template choice."""
+    rules = (
+        (r'программ|software|апп|interface|интерфэйс|saas', 'Show the user problem, workflow, features and practical outcome.'),
+        (r'бизнес|санхүү|маркетинг|business|finance|sales', 'Explain the market problem, value proposition, process and measurable outcome. Never invent metrics.'),
+        (r'түүх|history|эзэнт|он цаг', 'Use chronological events, context, causes and consequences. Never invent dates.'),
+        (r'шинжлэх|science|физик|хими|биологи', 'Explain the phenomenon, mechanism, concrete example and implications.'),
+        (r'бүтээгдэхүүн|product|танилцуулга', 'Show the problem, product features, use cases and benefits without unsupported claims.'),
+        (r'технологи|technology|сервер|algorithm|хиймэл оюун', 'Explain the system components, data flow, mechanism and practical applications.'),
+    )
+    return next((style for pattern, style in rules if re.search(pattern, idea, re.I)),
+                'Introduce the subject, explain its key concepts through concrete examples and conclude.')
+
 def narrate(idea,check):
     if not rt.installed_model():
         raise ValueError('Дотоод загвар олдсонгүй. Ярих текстээ оруулна уу.')
@@ -18,8 +31,8 @@ def narrate(idea,check):
         schema={'type':'object','properties':{'lines':{'type':'array','minItems':n,
                  'maxItems':n,'items':{'type':'string'}}},'required':['lines'],'additionalProperties':False}
         prompt=(f'Write original spoken Mongolian Cyrillic narration for shots {start+1}-{start+n} of {count}. '
-                'One concrete sentence per shot, 8-14 words, maximum 140 characters. '
-                'Introduce the topic, explain through examples, finish with a conclusion. No labels. '
+                'One concrete sentence per shot, 8-14 words, maximum 140 characters. '+
+                topic_style(idea)+' No labels. Do not invent facts, statistics or dates. '
                 'Монгол хэлээр бич. Сэдэв: '+idea+' Previous narration: '+' '.join(lines[-3:]))
         for attempt in range(3):
             check()
