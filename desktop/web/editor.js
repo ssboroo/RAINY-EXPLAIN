@@ -75,6 +75,13 @@ function updateMovie(){
 }
 function inspector(){
   const s=selected();
+  if(!s){
+    $('heading').value='';$('line').value='';$('visualPrompt').value='';
+    $('sceneTag').textContent='Үзэгдэл алга';
+    $('files').textContent='Файл оруулаагүй';
+    $('left').disabled=$('right').disabled=$('remove').disabled=true;
+    return;
+  }
   layerControls(s);showKeys58(s);
   $('action58').value=s.action58||'';
   $('takeName').textContent=s.record?basename(s.record):'Микрофон эсвэл файл · энэ үзэгдэл';
@@ -95,6 +102,14 @@ function inspector(){
   }
 }
 function seek(frame,follow=false){
+  if(!movie.scenes.length){
+    pos=0;
+    Rainy.paint($('video'),movie,0);
+    $('now').textContent=timestamp(0);
+    $('end').textContent='/ '+timestamp(0);
+    $('needle').style.left='0px';
+    return;
+  }
   pos=Math.min(movie.frames-1,Math.max(0,Math.round(frame)));
   const i=Rainy.paint($('video'),movie,pos);
   paintLayer($('video'),movie.scenes[i],true);
@@ -188,7 +203,10 @@ function refresh(keep=false){
   const c=$('video');
   if(c.width!==doc.size[0]||c.height!==doc.size[1])[c.width,c.height]=doc.size;
   settings();cards();tracks();inspector();dirty();
+  $('emptyStart').hidden=!!doc.scenes.length;
+  $('stageEmpty').hidden=!!doc.scenes.length;
   if($('templates')&&!$('templates').hidden)renderTemplates();
+  if(!doc.scenes.length){seek(0);return}
   if(keep)seek(pos);else select(idx);
 }
 async function replace(data,isSaved=false) {
@@ -205,7 +223,7 @@ async function replace(data,isSaved=false) {
   updateMovie();await Rainy.preload(movie);refresh();fit();
 }
 function fit(){
-  $('zoom').value=Math.min(240,Math.floor(($('scroll').clientWidth-40)*30/movie.frames));
+  $('zoom').value=Math.min(240,Math.floor(($('scroll').clientWidth-40)*30/Math.max(1,movie.frames)));
   tracks();$('scroll').scrollLeft=0;
 }
 function pause(){
@@ -236,6 +254,7 @@ async function prepare(){
   refresh(true);fit();info('Яриа болон дүрсийг таарууллаа.');return true;
 }
 async function play(){
+  if(!doc.scenes.length)return info('Эхлээд үзэгдэл нэмнэ үү.');
   if(playing)return pause();
   if(sound&&!prepared){
     try{if(!(await prepare()))return}
@@ -299,8 +318,9 @@ function editText(id,target,field){
     target()[field]=input.value.replace(/\n/g,' ');
     dirty();clearTimeout(timer);
     timer=setTimeout(()=>{
-      updateMovie();cards();tracks();$('scenes').children[idx].classList.add('selected');
-      const s=movie.scenes[idx];seek(s.start+Math.floor(s.frames*.38));
+      if(!doc.scenes.length)return;
+      updateMovie();cards();tracks();$('scenes').children[idx]?.classList.add('selected');
+      const s=movie.scenes[idx];if(s)seek(s.start+Math.floor(s.frames*.38));
     },120);
   };
   input.onblur=async()=>{
@@ -308,7 +328,7 @@ function editText(id,target,field){
     clearTimeout(timer);
     const ref=doc;
     updateMovie();dirty();
-    if(id!=='heading'&&id!=='readAs'){
+    if(id!=='heading'&&id!=='readAs'&&doc.scenes.length){
       const hints=await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)});
       if(ref!==doc)return;
       doc.scenes.forEach((s,i)=>{if(hints[i])s.icon=hints[i].icon});
@@ -576,8 +596,9 @@ function bind(){
   $('license6').ontoggle=async()=>{
     if(!$('license6').open)return;
     const data=await api('license6');
-    $('expires6').textContent='Хүчинтэй хугацаа • '+data.until;
+    $('expires6').textContent=data.until;
     $('device6').value=data.device;
+    if($('accessNote'))$('accessNote').textContent=data.until;
   };
   $('device6').onclick=()=>$('device6').select();
   on('wire6',()=>api('wire6'));
@@ -617,11 +638,19 @@ function bind(){
   $('color').onchange=()=>{mark();selected().accent=$('color').value;refresh()};
   on('undo',()=>historyMove(undo,redo));on('redo',()=>historyMove(redo,undo));
   on('left',()=>move(idx,idx-1));on('right',()=>move(idx,idx+1));
-  on('remove',()=>{if(doc.scenes.length===1)return;mark();doc.scenes.splice(idx,1);idx=Math.min(idx,doc.scenes.length-1);refresh()});
+  on('remove',()=>{if(doc.scenes.length<2)return;mark();doc.scenes.splice(idx,1);idx=Math.min(idx,doc.scenes.length-1);refresh()});
   for(const id of ['add','copy'])on(id,()=>{
     if(doc.scenes.length>=60)return info('Нэг төсөлд 60 хүртэл үзэгдэл багтана.');
-    mark();doc.scenes.splice(idx+1,0,id==='copy'?{...selected()}:{subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',icon:'bulb',accent:'#71e5d1'});
-    idx++;refresh();$('scenes').children[idx].scrollIntoView({block:'nearest'});
+    if(id==='copy'&&!doc.scenes.length)return info('Эхлээд үзэгдэл нэмнэ үү.');
+    mark();
+    if(!doc.scenes.length){
+      doc.scenes.push({subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',icon:'bulb',accent:'#71e5d1'});
+      idx=0;
+    }else{
+      doc.scenes.splice(idx+1,0,id==='copy'?{...selected()}:{subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',icon:'bulb',accent:'#71e5d1'});
+      idx++;
+    }
+    refresh();$('scenes').children[idx].scrollIntoView({block:'nearest'});
     if(id==='add')$('line').select();
   });
   on('play',play);on('previous',()=>select(idx-1));on('next',()=>select(idx+1));
@@ -716,6 +745,10 @@ function bind(){
 }
 async function main(){
   cfg=await api('init');
+  try{
+    const access=await api('license6');
+    if($('accessNote'))$('accessNote').textContent=access.until||'';
+  }catch(error){if($('accessNote'))$('accessNote').textContent=error.message}
   cfg.voices.forEach((v,i)=>{
     $('voice').add(new Option(v,i));
     $('speaker').add(new Option(v,i));
@@ -727,7 +760,9 @@ async function main(){
   Object.entries(cfg.effects).forEach(([k,v])=>$('effect').add(new Option(v,k)));
   bind();await replace(cfg.doc,true);bindPro();
   renderTemplates();
-  info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
+  on('emptyPrompt',()=>$('new').click());
+  on('emptyTemplate',()=>tab('templates'));
+  info(cfg.doc.scenes.length?'Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.':'Шинэ төсөл. Санаа бичих, загвар сонгох, эсвэл үзэгдэл нэмнэ үү.');
   const status=await api('status');
   const engines={'rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
   for(const [key,name] of Object.entries(engines)){

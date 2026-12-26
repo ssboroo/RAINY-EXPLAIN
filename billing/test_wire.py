@@ -57,27 +57,25 @@ class Flow(unittest.TestCase):
         self.assertIsNone(self.state()['serial'])
         self.pi['status']='succeeded'
         self.desk.refresh(self.ref);self.desk.refresh(self.ref)
-        self.assertEqual(len(self.api.messages),1)
-        self.assertEqual(self.api.messages[0][1]['chat_id'],123)
-        self.give(999)
-        self.assertEqual(self.state()['state'],'paid')
-        self.give()
+        self.assertEqual(self.state()['state'],'active')
         serial=self.state()['serial']
-        self.give()
+        self.assertTrue(serial)
+        self.desk.refresh(self.ref)
         self.assertEqual(self.state()['serial'],serial)
         pub=self.key.public_key().public_bytes_raw()
         info=verify(serial,pub,self.device)
         self.assertEqual(info['months'],6)
         with self.assertRaises(ValueError):verify(serial,pub,machine_code(b'other'))
         self.begin(12)
-        self.pi['status']='succeeded';self.desk.refresh(self.ref);self.give()
+        self.pi['status']='succeeded'
+        self.assertEqual(self.state()['state'],'active')
         self.assertEqual(verify(self.state()['serial'],pub,self.device)['expires'],end_date(info['expires'],12))
     def test_recheck(self):
-        self.begin();self.pi['status']='succeeded'
-        self.desk.refresh(self.ref)
+        self.begin()
         self.pi['status']='processing'
-        self.give()
+        self.desk.refresh(self.ref)
         self.assertIsNone(self.state()['serial'])
+        self.assertEqual(self.state()['state'],'pending')
     def test_fail_closed(self):
         self.begin()
         self.pi['status']='succeeded'

@@ -1,4 +1,4 @@
-"""Wire checkout opens on the provider website. Never expose merchant credentials."""
+"""QPay checkout opens on the payment website. Never expose merchant credentials."""
 import threading,queue,urllib.request,urllib.error,webbrowser,json,secrets,re
 from pathlib import Path
 
@@ -14,15 +14,15 @@ def request(origin,action,payload=None):
 def checkout(parent,origin):
     import tkinter as tk
     from tkinter import ttk,messagebox
-    from serial6 import pc,save,display
+    from serial6 import pc,save,display,PLAN_LABEL
     from licensing6 import directory,check
     from trust6 import PUBLIC
     dlg=tk.Toplevel(parent)
-    dlg.title('RAINY EXPLAIN • Wire.mn')
+    dlg.title('RAINY EXPLAIN • QPay')
     dlg.transient(parent);dlg.grab_set()
     p=ttk.Frame(dlg,padding=24);p.pack()
     text=tk.StringVar(value='Үнэ шалгаж байна…')
-    ttk.Label(p,text='RAINY EXPLAIN 6.0  /  Wire.mn',font=('Segoe UI',16,'bold')).pack(anchor='w')
+    ttk.Label(p,text='RAINY EXPLAIN 6.0  /  QPay',font=('Segoe UI',16,'bold')).pack(anchor='w')
     ttk.Label(p,textvariable=text,wraplength=440,width=57).pack(pady=12)
     body=ttk.Frame(p);body.pack(fill='x')
     events=queue.Queue()
@@ -36,7 +36,7 @@ def checkout(parent,origin):
         threading.Thread(target=worker,daemon=True).start()
     def load():return json.loads(path.read_text('utf8'))
     def pay(m,amount):
-        clear();text.set('Wire.mn нэхэмжлэх үүсгэж байна…')
+        clear();text.set('QPay нэхэмжлэх үүсгэж байна…')
         data=dict(claim=secrets.token_hex(32),device=pc(),months=m,amount=amount)
         save(path,json.dumps(data).encode())
         ask('start',data)
@@ -54,7 +54,7 @@ def checkout(parent,origin):
             else:ask('start',data)
         else:ask('plans')
     def launch(url):
-        if re.fullmatch(r'https://pay\.wire\.mn/[A-Za-z0-9_./?&=%-]+',url):webbrowser.open(url)
+        if re.fullmatch(r'https://pay\.wire\.mn/c/[A-Za-z0-9_-]+',url):webbrowser.open(url)
     def button(label,fn):ttk.Button(body,text=label,command=fn).pack(fill='x',pady=4)
     def tick():
         if not dlg.winfo_exists():return
@@ -64,10 +64,10 @@ def checkout(parent,origin):
             if action=='plans':
                 if result['public']!=PUBLIC.hex():text.set('Суулгацын түлхүүр сервертэй таарахгүй байна.')
                 else:
-                    text.set('Лицензийн хугацааг сонгоно уу. Төлбөрийг Wire.mn дээр хийнэ.')
+                    text.set('Лицензийн хугацааг сонгоно уу. Төлбөрийг QPay-ээр хийнэ.')
                     for m in (1,6,12):
                         a=int(result['prices'][str(m)])
-                        button(f'{m} сар    •    {a:,} ₮',lambda m=m,a=a:pay(m,a))
+                        button(f'{PLAN_LABEL[m]}    •    {a:,} ₮',lambda m=m,a=a:pay(m,a))
             elif action=='start':
                 data=load();data['url']=result['url'];save(path,json.dumps(data).encode())
                 launch(data['url']);probe()
@@ -82,11 +82,11 @@ def checkout(parent,origin):
                         dlg.destroy();return
                 elif state=='canceled':text.set('Нэхэмжлэх цуцлагдсан байна.');button('Шинэ захиалга',reset)
                 else:
-                    if state=='paid':text.set('Төлбөр баталгаажлаа. Админ зөвшөөрөхөд автоматаар идэвхжинэ.')
+                    if state=='paid':text.set('QPay төлбөр баталгаажлаа. Лиценз автоматаар идэвхжиж байна.')
                     else:
-                        text.set('Wire.mn төлбөр хүлээж байна. Төлбөрөө давхар хийхгүй байгаарай.')
-                        button('Wire.mn дахин нээх',lambda:launch(load()['url']))
-                    dlg.after(6000,probe)
+                        text.set('QPay төлбөр хүлээж байна. Төлбөрөө давхар хийхгүй байгаарай.')
+                        button('QPay дахин нээх',lambda:launch(load()['url']))
+                    dlg.after(4000,probe)
             else:
                 text.set('Холбогдож чадсангүй. Төлбөр хийсэн бол шинэ захиалга үүсгэлгүй дахин шалгаарай.')
                 button('Дахин шалгах',resume)

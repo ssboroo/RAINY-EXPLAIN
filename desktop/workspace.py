@@ -27,11 +27,10 @@ from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
 AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
-DEMO = ["Нарны аймгийн зургаа дахь гараг бол Санчир.",
-        "Түүний цагираг мөс, чулуулгаас бүрддэг.",
-        "Гараг нарыг тойрохдоо бараг 30 жил зарцуулдаг.",
-        "Түүний дагуул Титан өтгөн агаар мандалтай.",
-        "Санчирыг дурангаар ажиглаарай."]
+def blank():
+    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
+                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
+                voiceSchema=2, scenes=[])
 
 
 def fresh(title, lines):
@@ -223,6 +222,8 @@ class Session:
         self.allowed.add(str(p.resolve()))
 
     def validate(self, doc):
+        if not isinstance(doc, dict) or not doc.get("scenes"):
+            raise ValueError("Эхлээд үзэгдэл нэмнэ үү.")
         doc = normalize(doc)
         for name in [doc["music"], *(u["asset"] for s in doc["scenes"] for u in s["underlays"]), *(s[k] for s in doc["scenes"] for k in ("picture","record","asset"))]:
             if name and (str(name).startswith(("//","\\")) or str(Path(name).resolve()) not in self.allowed):
@@ -467,7 +468,7 @@ class Session:
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             from templates import catalog
-            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
+            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
                         recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
                         templates=catalog())
         if action=="status":
@@ -639,7 +640,7 @@ async def mount(context, page, session):
     await context.route("**/*",route)
     await page.expose_binding("studio",bridge)
     await page.goto(ORIGIN)
-    await page.wait_for_selector("#scenes .card",timeout=15000)
+    await page.wait_for_selector("#add",timeout=15000)
 
 
 async def run_editor(test=False):
@@ -675,6 +676,8 @@ async def run_editor(test=False):
                         assert await page.locator("#engines button:enabled").count()==5+len(MODES)
                         assert await page.locator("#type option").count()==10+len(MODES)
                         await page.screenshot(path="samples/engines/editor.png")
+                        await page.click("#add")
+                        await page.wait_for_selector("#scenes .card")
                         await page.keyboard.press("Control+Enter")
                         await page.wait_for_selector("#sampleInfo",timeout=45000)
                         await page.screenshot(path="samples/engines/voice.png")
@@ -682,10 +685,13 @@ async def run_editor(test=False):
                         await page.wait_for_selector("#bindings .row")
                         await page.keyboard.press("Escape")
                         await page.click('[data-tab="script"]')
+                    if await page.locator(".card").count()==0:
+                        await page.click("#add")
+                        await page.wait_for_selector("#scenes .card")
                     await page.click("#copy")
-                    assert await page.locator(".card").count()==len(DEMO)+1
+                    assert await page.locator(".card").count()==2
                     await page.click("#undo")
-                    assert await page.locator(".card").count()==len(DEMO)
+                    assert await page.locator(".card").count()==1
                 elif not page.is_closed():
                     await page.wait_for_event("close",timeout=0)
             finally:

@@ -4,7 +4,7 @@ from pathlib import Path
 from email.message import EmailMessage
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from serial6 import PRODUCT,FORMAT,MONTHS,end_date,parse_pc,verify,display,save
+from serial6 import PRODUCT,FORMAT,PLAN_LABEL,end_date,parse_pc,verify,display,save
 ROOT=Path(os.getenv('LOCALAPPDATA',Path.home()))/'RainySeller6'
 def unlock(root,password,create=False):
     root.mkdir(parents=True,exist_ok=True)
@@ -63,7 +63,7 @@ def message(order,user):
     m=EmailMessage()
     m['To']=address(order['email'])
     m['From']=address(user)
-    m['Subject']='RAINY EXPLAIN 6.0 · '+str(order['months'])+' сарын лиценз'
+    m['Subject']='RAINY EXPLAIN 6.0 · '+PLAN_LABEL[order['months']]+' лиценз'
     m.set_content(f"""Сайн байна уу?
 
 Таны төлбөр баталгаажлаа. Захиалга {order['ref']}.

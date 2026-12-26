@@ -116,6 +116,13 @@ class Controls(unittest.IsolatedAsyncioTestCase):
                 errors=[]
                 page.on("pageerror",lambda error:errors.append(str(error)))
                 await mount(ctx,page,session)
+                await page.click("#add")
+                await page.wait_for_selector("#scenes .card")
+                await page.click("#add")
+                await page.click("#add")
+                await expect(page.locator("#scenes .card")).to_have_count(3)
+                await page.locator("#scenes .card").first.click()
+                await expect(page.locator("#sceneTag")).to_have_text("Үзэгдэл 01")
                 await page.keyboard.press("F1")
                 await expect(page.locator("#bindings .row")).to_have_count(22)
                 await page.keyboard.press("Escape")

@@ -39,6 +39,11 @@ window.Rainy = (() => {
   }
   function paint(canvas,m,n) {
     const ctx=canvas.getContext('2d',{alpha:false});
+    if(!m.scenes.length){
+      ctx.fillStyle='#0b0e14';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      return -1;
+    }
     const i=at(m,n), s=m.scenes[i], f=Math.max(0,n-s.start);
     const fade=Math.min(m.fade,s.frames);
     if(i && f<fade) scene(ctx,m,i-1,1);

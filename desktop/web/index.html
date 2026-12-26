@@ -15,7 +15,7 @@
   <button id="pro" class="primary">Студи +</button>
   <button id="open" data-i="open">Нээх</button>
   <button id="save" data-i="save">Хадгалах</button>
-  <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80"><span id="dirty"></span></div>
+  <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80" placeholder="Шинэ төсөл"><span id="dirty"></span></div>
   <button id="keys">Товчлол <kbd>F1</kbd></button>
   <button id="export" class="primary" data-i="export">Экспорт</button>
 </header>
@@ -30,6 +30,14 @@
     </nav>
     <div class="pane" id="script">
       <div class="row"><strong>Үзэгдлүүд</strong><small id="count"></small><button id="paste" class="end" data-i="script">Текст оруулах</button></div>
+      <div id="emptyStart" class="emptyStart" hidden>
+        <strong>Шинэ төсөл</strong>
+        <small>Монгол санаагаа бичнэ үү, Загвар сонгоно уу, эсвэл эхний үзэгдлээ нэмнэ үү.</small>
+        <div class="row">
+          <button type="button" id="emptyPrompt" class="primary">Санаанаас эхлэх</button>
+          <button type="button" id="emptyTemplate">Загвар сонгох</button>
+        </div>
+      </div>
       <div id="scenes"></div>
       <button class="add" id="add" data-i="plus">Үзэгдэл нэмэх</button>
     </div>
@@ -92,7 +100,8 @@
     <div class="pane" id="ai" hidden>
       <details class="aiTools" id="license6"><summary>Лиценз ба сунгалт</summary>
         <p id="expires6"></p><input readonly id="device6" aria-label="Компьютерийн код">
-        <button id="wire6" class="primary">Wire.mn • Төлөх / сунгах</button>
+        <button id="wire6" class="primary">QPay-ээр төлөх / сунгах</button>
+        <small>Туршилт дууссан бол код оруулах эсвэл QPay-ээр төлнө. Төлбөр баталгаажмагц лиценз автоматаар идэвхжинэ.</small>
         <label>Нөөц сериал<textarea id="token6" rows="4" placeholder="RE6-…"></textarea></label>
         <button class="primary" id="renew6">Лиценз сунгах</button>
       </details>
@@ -114,7 +123,7 @@
   </section>
   <section id="monitor">
     <div class="row"><strong>Урьдчилж харах</strong><select class="end" id="size" aria-label="Харьцаа"></select><button id="full" data-i="full" title="Бүтэн дэлгэц"></button></div>
-    <div id="stage"><canvas id="video"></canvas></div>
+    <div id="stage"><canvas id="video"></canvas><div id="stageEmpty" class="stageEmpty" hidden><strong>Урьдчилж харах талбар хоосон</strong><small>Санаа бичих, загвар сонгох, эсвэл үзэгдэл нэмсний дараа энд харагдана.</small></div></div>
     <div id="transport" class="row"><time id="now"></time><time id="end"></time>
       <div class="playback"><button id="previous" data-i="prev" title="Өмнөх"></button><button id="play" data-i="play" title="Тоглуулах (Space)"></button><button id="next" data-i="next" title="Дараах"></button></div>
       <button class="end" id="cc" data-i="cc" title="Хадмал харуулах"></button>
@@ -172,7 +181,7 @@
     <div id="scroll"><div id="roll"><div id="ruler"></div><div id="clips"></div><div id="subs"></div><div id="speech"></div><div id="score"></div><div id="needle"></div></div></div>
   </div>
 </section>
-<footer class="row"><span id="status" role="status"></span><small id="details" class="end"></small></footer>
+<footer class="row"><span id="status" role="status"></span><small id="accessNote"></small><small id="details" class="end"></small></footer>
 <dialog id="importBox">
   <strong>Санаанаас видео</strong>
   <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500"></label>

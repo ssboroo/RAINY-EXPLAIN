@@ -29,6 +29,11 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                      patch.object(session,"export",return_value="export.mp4") as export:
                     await mount(context,page,session)
                     await page.wait_for_selector("#engines button",state="attached")
+                    await expect(page.locator("#title")).to_have_value("Шинэ төсөл")
+                    await expect(page.locator(".card")).to_have_count(0)
+                    await expect(page.locator("#emptyStart")).to_be_visible()
+                    self.assertEqual(await page.evaluate("doc.scenes.length"), 0)
+                    self.assertNotEqual(await page.input_value("#title"), "Санчир гараг")
                     for enabled in (True,False):
                         await page.click("#new")
                         self.assertTrue(await page.is_checked("#autoPlan"))

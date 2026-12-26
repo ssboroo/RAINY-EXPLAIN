@@ -15,7 +15,7 @@ for(const b of document.querySelectorAll('#clips button'))b.onclick=()=>{
 };
 for(const b of document.querySelectorAll('.plans button'))b.onclick=()=>{
  document.querySelectorAll('.plans button').forEach(x=>x.setAttribute('aria-pressed',x===b));
- const terms=b.dataset.term+' сарын эрх · '+b.querySelector('strong').textContent;
+ const terms=b.dataset.quote;
  el('quote').textContent=terms;
  el('contact').href='mailto:apple.ssboroo@gmail.com?subject='+encodeURIComponent('RAINY EXPLAIN 6.0 · '+terms)
 };

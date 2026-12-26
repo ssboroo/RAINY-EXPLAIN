@@ -63,6 +63,8 @@ class StudioUI(unittest.IsolatedAsyncioTestCase):
                 page=await ctx.new_page()
                 page.set_default_timeout(12000)
                 await mount(ctx,page,Session(tmp))
+                await page.click('#add')
+                await page.wait_for_selector('#scenes .card')
                 await page.click('#pro')
                 await page.click('#proBox nav button:text-is("3D")')
                 await page.click('#proBox article button')

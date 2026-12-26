@@ -12,7 +12,7 @@ Windows 10/11 x64 дээр монгол яриа, бичвэр, зургаар �
 
 ## 6.0 · Арилжааны хувилбар
 
-- Лиценз, Wire.mn төлбөр, Telegram зөвшөөрөл [commercial/README.md](commercial/README.md) болон [billing/README.md](billing/README.md)-д бий.
+- Лиценз, QPay төлбөр, Telegram мэдэгдэл [commercial/README.md](commercial/README.md) болон [billing/README.md](billing/README.md)-д бий.
 - Монгол яриа зөвхөн **Rainy · Хоолой 1–6** болон өөрийн бичлэгээр гарна. Бусад монгол TTS сонголт байхгүй.
 - Qwen3 4B Instruct нь монгол тайлбарыг уншиж өнгө, хөдөлгөөн, 3D эд анги, зургийн сэдвийг сонгоно.
 

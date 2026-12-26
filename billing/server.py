@@ -7,14 +7,17 @@ from fastapi import FastAPI,HTTPException,Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel,Field,StrictInt
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'commercial'))
-from serial6 import parse_pc,MONTHS,display,save
+from serial6 import parse_pc,MONTHS,PLAN_LABEL,display,save
 from issuer6 import issue,unlock
 logging.getLogger('httpx').setLevel(logging.WARNING)
 
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
 def check_url(url):
-    if not isinstance(url,str) or not re.fullmatch(r'https://pay\.wire\.mn/[A-Za-z0-9_./?&=%-]+',url):raise ValueError('checkout')
+    if not isinstance(url,str) or not re.fullmatch(r'https://pay\.wire\.mn/c/[A-Za-z0-9_-]+',url):raise ValueError('checkout')
     return url
+
+def wire_key():
+    return os.environ.get('WIRE_API_KEY') or os.environ.get('WIRE_MN_API_KEY') or ''
 
 class Provider:
     def __init__(self,key,bot):
@@ -35,7 +38,7 @@ class Provider:
 
 class Store:
     def __init__(self,root,key,provider,admin,prices,origin,secret=''):
-        if type(admin)!=int or admin<=0:raise ValueError('TELEGRAM_ADMIN_ID')
+        if type(admin)!=int or admin<0:raise ValueError('TELEGRAM_ADMIN_ID')
         if set(prices)!=set(MONTHS) or any(type(n)!=int or not 0<n<=10**9 for n in prices.values()):raise ValueError('prices')
         if not re.fullmatch(r'https://[a-z0-9.-]+(?::\d{1,5})?',origin):raise ValueError('PUBLIC_ORIGIN')
         self.root,self.key,self.api,self.admin,self.prices,self.origin,self.secret=root,key,provider,admin,prices,origin,secret
@@ -74,9 +77,9 @@ class Store:
             ref=order['id']
             pi=order['intent']
             if not pi:
-                intent=self.api.wire('payment_intents',dict(amount=order['amount'],currency='MNT',description=f'RAINY EXPLAIN 6.0 / {months} сар',metadata=dict(order_id=ref,product='rainy6')),ref+'-pi')
+                intent=self.api.wire('payment_intents',dict(amount=order['amount'],currency='MNT',description=f'RAINY EXPLAIN 6.0 / {PLAN_LABEL[months]}',metadata=dict(order_id=ref,product='rainy6')),ref+'-pi')
                 pi=intent['id']
-                if not re.fullmatch(r'pi_[a-zA-Z0-9_-]+',pi) or not self.matches(order,intent):raise ValueError('Unexpected payment intent')
+                if not re.fullmatch(r'pi_[A-Za-z0-9]+',pi) or not self.matches(order,intent):raise ValueError('Unexpected payment intent')
                 with self.db() as db:db.execute('UPDATE billing SET intent=? WHERE id=?',(pi,ref))
             data=self.api.wire('checkout/sessions',dict(payment_intent=pi,success_url=self.origin+'/complete',cancel_url=self.origin+'/cancel'),ref+'-checkout')
             if data['payment_intent']!=pi:raise ValueError('checkout mismatch')
@@ -92,7 +95,7 @@ class Store:
         with self.lock:
             o=self.find('id',ref)
             if not o or not o['intent'] or o['state'] in ('active','canceled'):return
-            if approve and o['state']!='paid':return
+            if approve and o['state'] not in ('paid','pending'):return
             with self.db() as db:db.execute('UPDATE billing SET checked=? WHERE id=?',(int(time.time()),ref))
             pi=self.api.wire('payment_intents/'+o['intent'])
             if not self.matches(o,pi):return
@@ -100,35 +103,36 @@ class Store:
                 with self.db() as db:db.execute("UPDATE billing SET state='canceled' WHERE id=?",(ref,))
                 return
             if pi.get('status')!='succeeded':return
-            if approve:
-                sale=issue(self.root,self.key,'WIRE-'+ref,None,o['device'],o['months'],True,wire=True)
-                with self.db() as db:db.execute("UPDATE billing SET state='active',serial=? WHERE id=?",(sale['serial'],ref))
-                return sale
-            with self.db() as db:db.execute("UPDATE billing SET state='paid' WHERE id=?",(ref,))
-            if not o['notified']:
-                text=f"✅ Wire.mn · {o['amount']:,} ₮ төлөгдлөө\nRAINY EXPLAIN 6.0  •  {o['months']} сар\n{o['device']}\n{o['intent']}"
-                self.api.telegram('sendMessage',chat_id=self.admin,text=text,reply_markup={'inline_keyboard':[[dict(text='Эрх олгох',callback_data='grant:'+ref)]]})
-                with self.db() as db:db.execute('UPDATE billing SET notified=1 WHERE id=?',(ref,))
+            sale=issue(self.root,self.key,'WIRE-'+ref,None,o['device'],o['months'],True,wire=True)
+            with self.db() as db:db.execute("UPDATE billing SET state='active',serial=? WHERE id=?",(sale['serial'],ref))
+            if self.admin and not o['notified']:
+                try:
+                    text=f"✅ QPay · {o['amount']:,} ₮ төлөгдлөө\nRAINY EXPLAIN 6.0  •  {PLAN_LABEL[o['months']]}\n{o['device']}\n{o['intent']}\nЛиценз автоматаар олгогдсон"
+                    self.api.telegram('sendMessage',chat_id=self.admin,text=text)
+                    with self.db() as db:db.execute('UPDATE billing SET notified=1 WHERE id=?',(ref,))
+                except Exception:
+                    logging.warning('Telegram notice failed for %s',ref)
+            return sale
     def callback(self,q):
         msg=q.get('message',{})
-        if q.get('from',{}).get('id')!=self.admin or msg.get('chat',{}).get('id')!=self.admin or msg['chat'].get('type')!='private':return
+        if not self.admin or q.get('from',{}).get('id')!=self.admin or msg.get('chat',{}).get('id')!=self.admin or msg['chat'].get('type')!='private':return
         m=re.fullmatch(r'grant:([0-9a-f]{32})',q.get('data',''))
         if not m:return
         ref=m[1]
-        try:self.api.telegram('answerCallbackQuery',callback_query_id=q['id'],text='Wire.mn-ээс дахин шалгаж байна')
+        try:self.api.telegram('answerCallbackQuery',callback_query_id=q['id'],text='QPay төлбөрийг дахин шалгаж байна')
         except Exception:pass
         self.refresh(ref,True)
         o=self.find('id',ref)
         if o and o['state']=='active':
             self.api.telegram('editMessageText',chat_id=self.admin,message_id=msg['message_id'],text=msg.get('text','')+'\n✓ Эрх олгосон')
-        else:self.api.telegram('sendMessage',chat_id=self.admin,text='Баталгаажсангүй. Wire.mn дээр шалгана уу.')
+        else:self.api.telegram('sendMessage',chat_id=self.admin,text='Баталгаажсангүй. QPay төлбөрийг шалгана уу.')
     def reconcile(self,stop):
         while not stop.is_set():
             self.pending.clear()
             now=int(time.time())
             with self.db() as db:
                 rows=db.execute("""SELECT id FROM billing WHERE intent IS NOT NULL AND
-                ((state='pending' AND created>? AND checked<?) OR (state='paid' AND notified=0 AND checked<?))
+                ((state='pending' AND created>? AND checked<?) OR (state='active' AND notified=0 AND checked<?))
                 ORDER BY checked LIMIT 40""",(now-172800,now-14,now-14)).fetchall()
             for o in rows:
                 if stop.is_set():return
@@ -170,15 +174,21 @@ def configured():
     pw=env['RAINY_KEY_PASSWORD']
     if len(pw)<20:raise ValueError('RAINY_KEY_PASSWORD')
     key=unlock(root,pw,not (root/'owner-private.pem').is_file())
-    provider=Provider(env['WIRE_MN_API_KEY'],env['TELEGRAM_BOT_TOKEN'])
-    return Store(root,key,provider,int(env['TELEGRAM_ADMIN_ID']),{m:int(env['PRICE_'+str(m)]) for m in MONTHS},env['PUBLIC_ORIGIN'].rstrip('/'),env.get('WIRE_MN_WEBHOOK_SECRET',''))
+    secret=wire_key()
+    if not secret:raise ValueError('WIRE_API_KEY')
+    origin=env['PUBLIC_ORIGIN'].rstrip('/')
+    provider=Provider(secret,env.get('TELEGRAM_BOT_TOKEN',''))
+    admin=int(env['TELEGRAM_ADMIN_ID']) if env.get('TELEGRAM_ADMIN_ID') else 0
+    return Store(root,key,provider,admin,{m:int(env['PRICE_'+str(m)]) for m in MONTHS},origin,env.get('WIRE_MN_WEBHOOK_SECRET',''))
 
 @asynccontextmanager
 async def life(app):
     global store
     store=configured()
     stop=threading.Event()
-    workers=[threading.Thread(target=f,args=(stop,),daemon=True) for f in (store.reconcile,store.telegram_loop)]
+    workers=[threading.Thread(target=store.reconcile,args=(stop,),daemon=True)]
+    if store.admin and getattr(store.api,'bot',None):
+        workers.append(threading.Thread(target=store.telegram_loop,args=(stop,),daemon=True))
     for worker in workers:worker.start()
     yield
     stop.set()
@@ -222,7 +232,7 @@ def start(order:Order):
 def status(q:Claim):
     o=store.find('claim',digest(q.claim))
     if not o:raise HTTPException(404)
-    if o['state']=='pending' and int(time.time())-o['created']>172800 and int(time.time())-o['checked']>120:
+    if o['state'] in ('pending','paid'):
         store.refresh(o['id'])
         o=store.find('claim',digest(q.claim))
     return dict(state=o['state'],serial=o['serial'] if o['state']=='active' else None)
@@ -233,7 +243,7 @@ async def hook(request:Request):
 
 @app.get('/complete',response_class=HTMLResponse)
 def complete():
-    return '<meta charset="utf-8"><title>RAINY EXPLAIN</title><h2>RAINY EXPLAIN 6.0</h2><p>Программдаа буцна уу. Wire.mn төлбөрийг баталгаажуулж, админ зөвшөөрсний дараа лиценз автоматаар идэвхжинэ.</p>'
+    return '<meta charset="utf-8"><title>RAINY EXPLAIN</title><h2>RAINY EXPLAIN 6.0</h2><p>Программдаа буцна уу. QPay төлбөр баталгаажмагц лиценз автоматаар идэвхжинэ.</p>'
 @app.get('/cancel',response_class=HTMLResponse)
 def cancel():
     return '<meta charset="utf-8"><p>RAINY EXPLAIN программдаа буцаж захиалгын төлөв шалгана уу.</p>'

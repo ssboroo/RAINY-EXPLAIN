@@ -119,6 +119,26 @@ small{line-height:1.5;overflow-wrap:anywhere}
 hr{width:100%;border:0;border-top:1px solid var(--line)}
 .add{border:1px dashed #4a5568;background:transparent;color:#d5dbe6}
 #scenes{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.emptyStart,.stageEmpty{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:18px 16px;
+  border:1px dashed #3d4a5d;
+  border-radius:12px;
+  background:#141922;
+}
+.emptyStart strong,.stageEmpty strong{color:var(--ink)}
+.stageEmpty{
+  position:absolute;
+  inset:18px;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  z-index:1;
+  pointer-events:none;
+  background:#0d1118cc;
+}
 #templates{gap:10px;overflow:hidden}
 #templateFilters{flex-wrap:wrap;gap:6px;flex:none}
 #templateGrid{flex:1;min-height:0}
