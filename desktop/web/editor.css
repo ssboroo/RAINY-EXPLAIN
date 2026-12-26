@@ -83,8 +83,9 @@ header button:not(.primary),nav button,#monitor button,#timeline button{backgrou
 header button:not(.primary):hover,nav button:hover,#monitor button:hover,#timeline button:hover{background:#232a36}
 header button:not(.primary){color:#d7deea}
 .accountBar{display:flex;align-items:center;gap:4px;margin-left:4px;position:relative;flex:none}
-.iconBtn{position:relative;width:36px;height:36px;padding:0}
-.iconBtn .dot{position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#6b7382;box-shadow:0 0 0 2px #12151c}
+.iconBtn{position:relative;width:36px;height:36px;padding:0;color:#f3f6fb}
+.iconBtn svg{width:18px;height:18px}
+.iconBtn .dot{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#6b7382;box-shadow:0 0 0 2px #12151c}
 .iconBtn .dot.trial{background:var(--warn)}
 .iconBtn .dot.license{background:var(--mint)}
 .iconBtn .dot.expired{background:var(--danger)}

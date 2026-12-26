@@ -24,14 +24,14 @@ const symbols={
   fit:'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',
   film:'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
   type:'M4 8V5h16v3M12 5v14M9 19h6',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7',
-  key:'M8 11a4 4 0 1 1 3.2 3.9L8 18H5v3H2v-4l6-6zM15 8h.01',
+  key:'M11.1 12a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0M7.4 12a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0M11.1 12H21.2M16.7 12v3.35M20.1 12v2.25',
   user:'M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zM4 20a8 8 0 0 1 16 0'
 };
 function icon(node,key) {
   node.querySelector('svg')?.remove();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');
-  svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="'+symbols[key]+'"/>';
+  svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="'+(key==='key'?'2':'1.8')+'" stroke-linecap="round" stroke-linejoin="round" d="'+symbols[key]+'"/>';
   node.prepend(svg);
 }
 document.querySelectorAll('[data-i]').forEach(b=>icon(b,b.dataset.i));
