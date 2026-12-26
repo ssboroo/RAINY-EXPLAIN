@@ -707,6 +707,7 @@ async def run_editor(test=False):
                         assert await page.locator("#engines button:enabled").count()==5+len(MODES)
                         assert await page.locator("#type option").count()==10+len(MODES)
                         await page.screenshot(path="samples/engines/editor.png")
+                        await page.click('[data-tab="script"]')
                         await page.click("#add")
                         await page.wait_for_selector("#scenes .card")
                         await page.keyboard.press("Control+Enter")
