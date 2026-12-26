@@ -1,0 +1,38 @@
+name: Rainy Explain · 133
+on:
+  push:
+    branches: [rainy-explain-mn-133]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: doorlessai/explainer-video
+          ref: 59c67820c7d50dedc981f2fb9fe688d1c129d707
+          path: engine
+          sparse-checkout: |
+            core/runtime
+            styles
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install playwright==1.55.0
+          npm install --ignore-scripts --no-save --prefix deps three@0.170.0
+          mv deps/node_modules engine/
+          mkdir -p stats
+          python -u tests/catalog.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Rainy-133-previews
+          path: stats/
