@@ -20,7 +20,6 @@ Qwen3 GGUF models (optional download, Apache-2.0) and llama.cpp — runtime/ai/Q
 FFmpeg 7.1 with libx264, GPL, via imageio-ffmpeg 0.6.0
 Python, Pillow, PyInstaller retain their respective licenses.
 
-Tabler Icons — MIT. See Tabler-LICENSE.txt.
 Motion Canvas Core and 2D — Motion-Canvas-LICENSE.txt and Motion-Canvas-2D-LICENSE.txt
 Cinetic Studio v3 motion.py — MIT, Cinetic-LICENSE.txt
 Three.js 0.180.0 — Three-LICENSE.txt

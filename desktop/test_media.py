@@ -27,13 +27,12 @@ class Media(unittest.TestCase):
     def test_settings_and_speech(self):
         doc=fresh("Кофе",["RAINY 20%."])
         doc.update(pitch=-2,pause=15,profile="warm")
-        doc["scenes"][0].update(symbol="gift",anchor=5,scale=17,opacity=60,speaker=0,readAs="Рэйни хорин хувь.")
+        doc["scenes"][0].update(anchor=5,scale=17,opacity=60,speaker=0,readAs="Рэйни хорин хувь.")
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"test.rainy"
             path.write_text(json.dumps(doc),encoding="utf8")
             self.assertEqual(read_project(path),normalize(doc))
-        with self.assertRaises(ValueError):
-            layer_settings(dict(asset="remote.mp4",symbol="gift"))
+        self.assertEqual(layer_settings(dict(asset="",symbol="gift"))["symbol"],"")
         with self.assertRaises(ValueError):
             layer_settings(dict(scale=400))
         self.assertIn("арван хоёрдугаар сарын",spoken("2026-12-23"))
@@ -129,9 +128,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
                 with patch.object(session,"dialog",side_effect=[str(movie),str(rec)]):
                     await page.keyboard.press("Control+i")
                     await expect(page.locator("#layerName")).to_have_text(movie.name,timeout=15000)
-                    await page.click("#chooseSymbol")
-                    await expect(page.locator("#symbols button")).to_have_count(25)
-                    await page.click("#symbols button:first-child")
+                    await expect(page.locator("#chooseSymbol")).to_have_count(0)
                     await page.click("#anchors button:nth-child(5)")
                     await page.click("#record")
                     await expect(page.locator("#files")).to_contain_text(rec.name)

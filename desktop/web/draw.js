@@ -24,9 +24,9 @@ window.Rainy = (() => {
     g.putImageData(pix,0,0); images.set(url,tile);
   }
   async function preload(m) {
-    const used = new Set([...Object.values(m.icons), ...m.scenes.map(s=>s.photo)]);
+    const used = new Set(m.scenes.map(s=>s.photo).filter(Boolean));
     for (const key of images.keys()) if (!used.has(key)) images.delete(key);
-    await Promise.all([...Object.values(m.icons).map(src=>load(src,true)), ...m.scenes.map(s=>load(s.photo))]);
+    await Promise.all(m.scenes.map(s=>load(s.photo)));
   }
   function measure(m) {
     let frames=0;
@@ -45,6 +45,10 @@ window.Rainy = (() => {
       return -1;
     }
     const i=at(m,n), s=m.scenes[i], f=Math.max(0,n-s.start);
+    if(window.Generative&&Generative.supports(s)){
+      try{return Generative.paint(canvas,m,n)}
+      catch(error){console.warn(error)}
+    }
     if(window.StoryScene&&StoryScene.supports(s.recipe))return StoryScene.paint(canvas,m,n);
     if(window.Scene3D&&Scene3D.supports(s.recipe)&&Scene3D.paint(canvas,m,n)!==false)return i;
     const fade=Math.min(m.fade,s.frames);
@@ -149,9 +153,8 @@ window.Rainy = (() => {
       g.restore();
     }
     g.save();g.translate(x,y+12*Math.sin(phase));g.scale(scale*(.91+.09*u),scale*(.91+.09*u));
-    const icon=(cx,cy,r)=>{
-      const im=images.get(m.icons[s.icon]);
-      if(im) g.drawImage(im,cx-r,cy-r,2*r,2*r);
+    const mark=(cx,cy,r)=>{
+      glow(cx,cy,r*1.6,a+'66');circle(cx,cy,r*.42,a);circle(cx,cy,r*.18,'#fff8ef');
     };
     const shotCam=rainyCamera(s.camera,t);
     if(shotCam){g.translate(-shotCam[1]*.78,-shotCam[2]*.78);g.scale(shotCam[3]/110,shotCam[3]/110)}
@@ -296,7 +299,7 @@ window.Rainy = (() => {
         for(let j=0;j<60;j++){g.rotate(tau/60);rect(0,-264,3,j%5?8:20,1,a+'ac')}
         if(percent)words(percent[0],0,0,326,98,1,'center','#ffffff',800);
         else if(s.metric)words(s.metric,0,0,360,72,1,'center','#ffffff',800);
-        else icon(0,0,94);
+        else mark(0,0,94);
       }
     } else if(s.effect==='route'||s.effect==='flow'){
       for(let j=-5;j<6;j++){
@@ -312,7 +315,7 @@ window.Rainy = (() => {
         }
         circle(...pt,32,'#242c42');circle(...pt,17,t*4>=j?a:'#646b92');
       });
-      icon(240,-241,47);
+      mark(240,-241,47);
     } else if(s.effect==='waves'){
       for(let j=-25;j<=25;j++) {
         const h=(10+142*(.5+.5*Math.sin(j*.3+phase*2))*Math.cos(j*.06))*(.4+.6*Math.abs(Math.sin(j*13)));
@@ -335,10 +338,10 @@ window.Rainy = (() => {
       }
       if(s.effect==='phone'){
         rect(-150,-268,300,536,48,a);rect(-144,-262,288,524,44,'#182136');
-        rect(-55,-249,110,21,12,'#070f23');icon(0,-50,75);
+        rect(-55,-249,110,21,12,'#070f23');mark(0,-50,75);
         for(let j=0;j<3;j++)rect(-98,87+j*34,(j===2?95:190)*u,13,7,j?a+'66':a);
       }else{
-        glow(0,0,278,a+'88');circle(0,0,152,a+'3b');icon(0,0,88);
+        glow(0,0,278,a+'88');circle(0,0,152,a+'3b');mark(0,0,88);
         for(let j=0;j<10;j++) {
           g.rotate(tau/10);circle(0,220+35*Math.sin(phase+j*4),j%3?6:15,a);
         }

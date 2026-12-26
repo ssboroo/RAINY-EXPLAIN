@@ -71,8 +71,8 @@ function updateMovie(){
   if(prepared && prepared.key!==audioKey()){
     prepared=null;audio.removeAttribute('src');audio.load();
   }
-  movie={size:doc.size,icons:cfg.icons,fade:doc.fade,captions:doc.captions,
-    scenes:doc.scenes.map((s,i)=>({...s,glyph:s.symbol?glyph(s.symbol,s.accent):null,photo:photos.get(s.picture),frames:prepared?.lengths[i]??estimate(s)}))};
+  movie={size:doc.size,fade:doc.fade,captions:doc.captions,
+    scenes:doc.scenes.map((s,i)=>({...s,photo:photos.get(s.picture),frames:prepared?.lengths[i]??estimate(s)}))};
   Rainy.measure(movie);
 }
 function inspector(){
@@ -333,22 +333,13 @@ function editText(id,target,field){
     if(id!=='heading'&&id!=='readAs'&&doc.scenes.length){
       const hints=await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)});
       if(ref!==doc)return;
-      doc.scenes.forEach((s,i)=>{if(hints[i])s.icon=hints[i].icon});
+      doc.scenes.forEach((s,i)=>{if(hints[i])Object.assign(s,{effect:hints[i].effect,accent:hints[i].accent,layout:hints[i].layout,mood:hints[i].mood,recipe:hints[i].recipe,engine:hints[i].engine,sceneCode:hints[i].sceneCode,codeSource:hints[i].codeSource,manimCode:hints[i].manimCode})});
     }
     if(ref===doc)requestAnimationFrame(()=>{if(ref===doc&&!playing)refresh()});
   };
 }
 // The preview uses a local muted proxy. The compositor reads the original media.
 let layers=new Map(),activeVideo;
-const names=['Сагс','Кофе','Машин','Ачааны машин','Пуужин','Гар утас','Гэр','Камер','Тусламж','Онгоц','Барилга','Дэлхий','Хүмүүс','Зоос','Чанга яригч','Байршил','Чийдэн','Хамгаалалт','Навч','Цүнх','Цаг','Өнгө','Процессор','Бэлэг','Хөгжим'];
-const symbolLabel=key=>names[Object.keys(cfg.icons).indexOf(key)]||key;
-function glyph(key,color){
-  const mask=Rainy.mask(cfg.icons[key]);
-  if(!mask)return;
-  const c=row('canvas');c.width=mask.width;c.height=mask.height;
-  const g=c.getContext('2d');g.drawImage(mask,0,0);g.globalCompositeOperation='source-in';
-  g.fillStyle=color;g.fillRect(0,0,c.width,c.height);return c;
-}
 async function media(path){
   const url=await work('Медиа бэлдэж байна…','image',path);
   if(url.startsWith('data:')){
@@ -364,7 +355,7 @@ async function media(path){
 }
 function paintLayer(canvas,s,live=false){
   for(const u of s.underlays||[])paintLayer(canvas,{...u,start:s.start,frames:s.frames,accent:s.accent},false);
-  const im=s.symbol?(s.glyph||glyph(s.symbol,s.accent)):layers.get(s.asset);
+  const im=layers.get(s.asset);
   const video=im instanceof HTMLVideoElement;
   if(live){
     if(activeVideo!==im)activeVideo?.pause();
@@ -390,8 +381,8 @@ function paintLayer(canvas,s,live=false){
   g.drawImage(im,x,y,iw*k,ih*k);g.restore();
 }
 function layerControls(s){
-  $('layerTools').hidden=!(s.asset||s.symbol);
-  $('layerName').textContent=s.symbol?symbolLabel(s.symbol):basename(s.asset)||'';
+  $('layerTools').hidden=!s.asset;
+  $('layerName').textContent=basename(s.asset)||'';
   $('detach').disabled=!s.picture;$('unrecord').disabled=!s.record;
   [...$('anchors').children].forEach((b,i)=>b.classList.toggle('on',i===(s.anchor??2)));
   for(const key of ['scale','opacity']){
@@ -418,16 +409,6 @@ function bindLayers(){
   on('asset',async()=>{
     pause();tab('media');const path=await api('asset');if(!path)return;
     layers.set(path,await media(path));mark();Object.assign(selected(),{asset:path,symbol:''});refresh(true);
-  });
-  on('chooseSymbol',()=>{
-    pause();$('symbols').replaceChildren();
-    for(const key of Object.keys(cfg.icons)){
-      const b=row('button');b.title=symbolLabel(key);b.setAttribute('aria-label',b.title);
-      b.append(glyph(key,selected().accent));
-      b.onclick=()=>{mark();Object.assign(selected(),{symbol:key,asset:''});$('symbolsBox').close();refresh(true)};
-      $('symbols').append(b);
-    }
-    $('symbolsBox').showModal();
   });
 }
 const audition=new Audio();
@@ -714,10 +695,10 @@ function bind(){
     if(id==='copy'&&!doc.scenes.length)return info('Эхлээд үзэгдэл нэмнэ үү.');
     mark();
     if(!doc.scenes.length){
-      doc.scenes.push({subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',icon:'bulb',accent:'#71e5d1'});
+      doc.scenes.push({subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',accent:'#71e5d1'});
       idx=0;
     }else{
-      doc.scenes.splice(idx+1,0,id==='copy'?{...selected()}:{subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',icon:'bulb',accent:'#71e5d1'});
+      doc.scenes.splice(idx+1,0,id==='copy'?{...selected()}:{subtitle:'Шинэ яриа',title:'Шинэ хэсэг',effect:'particles',accent:'#71e5d1'});
       idx++;
     }
     refresh();$('scenes').children[idx].scrollIntoView({block:'nearest'});
@@ -1045,7 +1026,7 @@ function bindPro(){
   }
   const list=(a)=>Object.fromEntries(a.map((v,i)=>[i,v]));
   const anchors=list(['Зүүн дээд','Дээд','Баруун дээд','Зүүн','Төв','Баруун','Зүүн доод','Доод','Баруун доод']);
-  const keys=['asset','symbol','scale','anchor','opacity','endAnchor','ease','trimMs'];
+  const keys=['asset','scale','anchor','opacity','endAnchor','ease','trimMs'];
   const layer=s=>Object.fromEntries(keys.map(k=>[k,s[k]]));
   function apply(data){
     for(const el of body.querySelectorAll('input'))if(!el.reportValidity())return;
@@ -1071,14 +1052,14 @@ function bindPro(){
     const values=()=>({anchor:+start.value,endAnchor:+end.value,ease:+ease.value,trimMs:+trim.value,scale:+scale.value,opacity:+opacity.value});
     button(body,'Хэрэглэх',()=>apply(values()),'primary');
     const back=s.underlays||[];
-    if((s.asset||s.symbol)&&back.length<4&&!/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))
+    if(s.asset&&back.length<4&&!/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))
       button(body,'Ард байрлуулж шинэ давхарга нээх',()=>apply({underlays:[...back,{...layer(s),...values()}],asset:'',symbol:'',endAnchor:-1,trimMs:0}));
-    body.append(row('small','','Арын зураг · '+back.length+'/4. Урд талд зураг, дүрс эсвэл видео нэмж болно.'));
+    body.append(row('small','','Арын зураг · '+back.length+'/4. Урд талд зураг эсвэл видео нэмж болно.'));
     back.forEach((u,i)=>{
       if(!/\.(mp4|mov|mkv|webm|gif)$/i.test(s.asset))
-        button(body,'Урд гаргах · '+(u.symbol||basename(u.asset)),()=>{
+        button(body,'Урд гаргах · '+basename(u.asset),()=>{
           const next=back.filter((_,j)=>j!==i);
-          if(s.asset||s.symbol)next.splice(i,0,layer(s));
+          if(s.asset)next.splice(i,0,layer(s));
           apply({...layer(u),underlays:next});
         });
       button(body,'Арилгах · '+(i+1),()=>apply({underlays:back.filter((_,j)=>j!==i)}));
@@ -1111,7 +1092,7 @@ function bindPro(){
     const layout=field('Давхаргын хөдөлгөөн',list(['Зүүнээс төв рүү','Доороос дээш','Баруунаас зүүн','Төвөөс баруун доош']),0);
     button(body,'Хэрэглэх',()=>{
       const [anchor,endAnchor,ease,scale]=[[3,4,1,30],[7,1,3,24],[5,3,0,32],[4,8,4,26]][+layout.value];
-      apply({effect:effect.value,accent:color.value,anchor,endAnchor,ease,scale,symbol:s.asset?'':s.symbol||s.icon});
+      apply({effect:effect.value,accent:color.value,anchor,endAnchor,ease,scale});
     },'primary');
     button(body,'Одоогийн хэв маягийг хадгалах',async()=>{
       await api('saveStyle',s);note.textContent='Энэ компьютерт хадгаллаа.';
@@ -1132,30 +1113,6 @@ function bindPro(){
     const cue=field('Эхлэлийн чимээ',list(['Чимээгүй','Нам','Өсөх','Буурах','Цохилт','Хонх','Дохио','Шилжилт','Салхи','Цуурай','Жингэнээ']),Math.ceil((s.cue||0)/50));
     const n=field('Хувилбар · 1–50',null,s.cue?(s.cue-1)%50+1:1,1,50);
     button(body,'Хэрэглэх',()=>apply({gain:+gain.value,rate:+rate.value,tone:+tone.value,cue:+cue.value?(+cue.value-1)*50+(+n.value):0}),'primary');
-  });
-  section('SVG сан',async s=>{
-    const q=field('Англи нэрээр хайх',null,0);q.type='search';q.value='';q.placeholder='car, cloud, school';
-    const color=field('Өнгө',null,0);color.type='color';color.value=s.accent;
-    const gallery=row('div','wide gallery'),foot=row('footer','wide');
-    body.append(gallery,foot);
-    let serial=0;
-    async function search(offset=0){
-      const id=++serial,paint=color.value;
-      const {items,count}=await api('searchIcons',{q:q.value,color:paint,offset});
-      if(serial!==id)return;
-      gallery.replaceChildren();foot.replaceChildren();
-      for(const [key,url] of items){
-        const b=button(gallery,'',async()=>{
-          const path=await api('useIcon',{id:key,color:paint});
-          box.close();layers.set(path,await media(path));mark();Object.assign(s,{asset:path,symbol:''});refresh(true);
-        });
-        b.title=key;const im=row('img');im.src=url;im.alt=key;b.append(im);
-      }
-      if(offset)button(foot,'Өмнөх',()=>search(offset-36));
-      foot.append(row('small','',(count?offset+1:0)+'–'+(offset+items.length)+' / '+count));
-      if(offset+36<count)button(foot,'Дараах',()=>search(offset+36));
-    }
-    q.oninput=color.onchange=()=>search();await search();
   });
   section('Сэргээх',async()=>{
     const items=await api('drafts');

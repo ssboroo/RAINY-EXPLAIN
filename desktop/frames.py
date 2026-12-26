@@ -1,8 +1,7 @@
 """Native CPU motion graphics. Preview and encoder use the same frame clock."""
-import re,io,base64,os,math
+import re,os,math
 from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
-from glyphs import MASKS
 from mongolian import fold, quantity_of, subjects as mn_subjects, understand, year_of
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080),'16:9  •  720p':(1280,720),'9:16  •  720p':(720,1280),'16:9  •  4K':(3840,2160),'9:16  •  4K':(2160,3840)}
@@ -26,7 +25,7 @@ def subjects(text):
     folded=fold(text)
     hits=[(m.start(),k) for k,rx in WORDS.items() if (m:=re.search(rx,folded.casefold()))]
     found=[k for pos,k in sorted(hits)]
-    extra=[k for k in mn_subjects(text) if k in MASKS and k not in found]
+    extra=[k for k in mn_subjects(text) if k not in found]
     return found+extra
 
 def plan(title,line,i,n):
@@ -53,9 +52,12 @@ def font(n):
         try:return ImageFont.truetype(path,n)
         except OSError:continue
     return ImageFont.load_default()
-@lru_cache(100)
-def icon(k,r):
-    return Image.open(io.BytesIO(base64.b64decode(MASKS[k]))).resize((r,r),Image.Resampling.LANCZOS)
+def mark(draw,x,y,r,col):
+    draw.ellipse((x-r/2,y-r/2,x+r/2,y+r/2),outline=col,width=max(3,int(r/18)))
+    draw.ellipse((x-r/5,y-r/5,x+r/5,y+r/5),fill=col)
+    for j in range(8):
+        a=j*math.pi/4
+        draw.line((x+math.cos(a)*r*.28,y+math.sin(a)*r*.28,x+math.cos(a)*r*.46,y+math.sin(a)*r*.46),col,max(2,int(r/28)))
 def layout(text,size,width,rows):
     for fs in range(size,9,-2):
         f=font(fs)
@@ -129,7 +131,7 @@ def compose(title,lines,i,style,size,picture=None):
         u=1-(1-min(1,t*2.3))**3
         bob=int(12*math.sin(t*6.28))
         def glyph(key,x,y,r,col=accent):
-            im.paste(col,(int(x-r/2),int(y-r/2),int(x-r/2)+r,int(y-r/2)+r),icon(key,r))
+            mark(d,x,y,r,col)
         def box(x,y,a,b,r,fill,outline=None):
             d.rounded_rectangle((x-a/2,y-b/2,x+a/2,y+b/2),r,fill,outline,3)
         if photo:

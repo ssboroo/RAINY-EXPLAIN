@@ -149,7 +149,7 @@ def _parse_json(text):
     return json.JSONDecoder().raw_decode(text[text.index("{"):])[0]
 
 
-def api_infer(prompt, schema, check, tokens=512, writing=False):
+def api_infer(prompt, schema, check, tokens=512, writing=False, coding=False):
     cfg=model_manager.api_config()
     if not cfg:
         raise ValueError("API холболт тохируулаагүй.")
@@ -157,6 +157,9 @@ def api_infer(prompt, schema, check, tokens=512, writing=False):
             "Understand Mongolian Cyrillic and common Latinized Mongolian.")
     if writing:
         system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
+    if coding:
+        system=("You write deterministic animation code. Return only one valid JSON object "
+                "with engine and code. Understand Mongolian prompts. No icons or clip-art.")
     parsed=urlsplit(cfg["base"])
     path=(parsed.path.rstrip("/") or "")+"/chat/completions"
     payload=json.dumps({
@@ -192,12 +195,14 @@ def api_infer(prompt, schema, check, tokens=512, writing=False):
         conn.close()
 
 
-def infer(prompt, schema, check, tokens=512,writing=False):
+def infer(prompt, schema, check, tokens=512,writing=False,coding=False):
     """CPU llama.cpp completion, or a configured OpenAI-compatible endpoint."""
     if local_ready():
         system=("Return only one valid JSON object. Match scene order. Do not invent text. "
                 "Understand Mongolian Cyrillic and common Latinized Mongolian.")
         if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
+        if coding:system=("You write deterministic animation code. Return only one valid JSON object "
+                          "with engine and code. Understand Mongolian prompts. No icons or clip-art.")
         text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
               +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
         last_error=None
@@ -224,5 +229,5 @@ def infer(prompt, schema, check, tokens=512,writing=False):
                     last_error=crashed or exc
             raise last_error
     if api_ready():
-        return api_infer(prompt, schema, check, tokens, writing)
+        return api_infer(prompt, schema, check, tokens, writing, coding)
     raise ValueError("Дотоод загвар олдсонгүй. Загвар татах эсвэл API холбоно уу.")

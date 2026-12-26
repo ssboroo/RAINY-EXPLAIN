@@ -6,13 +6,17 @@ from PySide6.QtWidgets import QApplication,QMessageBox
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineScript,QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from workspace import Session,creative
+from rainy_studio import Session
 
-ENTRY=QUrl.fromLocalFile(str(creative.WEB/'index.html'))
+ENTRY=QUrl.fromLocalFile(str(Path(__file__).with_name('web')/'index.html'))
+if not Path(ENTRY.toLocalFile()).is_file():
+    ENTRY=QUrl.fromLocalFile(str(Path(__file__).resolve().parent/'web'/'index.html'))
 
 class Page(QWebEnginePage):
     def acceptNavigationRequest(self,url,kind,main):
-        return main and url==ENTRY
+        if url==ENTRY:
+            return True
+        return url.scheme() in ('http','https') and url.host() in ('127.0.0.1','localhost')
 
 class Bridge(QObject):
     reply=Signal(str,str)
@@ -98,7 +102,7 @@ def launch(test=False):
         window.setPage(page)
         page.settings().setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture,False)
         page.settings().setAttribute(QWebEngineSettings.JavascriptCanOpenWindows,False)
-        page.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls,False)
+        page.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls,True)
         channel=QWebChannel(page)
         bridge=Bridge(session)
         channel.registerObject('host',bridge)
@@ -135,7 +139,7 @@ def launch(test=False):
                 if test:
                     def play():
                         window.grab().save('native-window.png')
-                        page.runJavaScript("if(!document.querySelector('#scenes .card'))document.getElementById('add').click();document.getElementById('oneWatch').click()")
+                        page.runJavaScript("document.getElementById('prompt').value='Фотосинтез гэж юу вэ';document.getElementById('preview').click()")
                     QTimer.singleShot(700,play)
             if test and ready and value.get('playing') and not played:
                 played=True
@@ -144,7 +148,7 @@ def launch(test=False):
                     app.quit()
                 QTimer.singleShot(1250,capture)
         timer=QTimer(window)
-        timer.timeout.connect(lambda:page.runJavaScript("""JSON.stringify({playing:document.querySelector("#watchVideo")?.currentTime>0.12,ready:!!document.querySelector('#engines button')&&!!document.querySelector('#add'),dirty:!!document.querySelector('#dirty')?.textContent})""",observed))
+        timer.timeout.connect(lambda:page.runJavaScript("""JSON.stringify({playing:!!document.querySelector('#previewFrame')?.src,ready:!!window.rainyReady&&document.querySelectorAll('#styleGrid .card').length>=100,dirty:false})""",observed))
         timer.start(450)
         def timeout():
             if not ready or (test and not played):app.exit(1)

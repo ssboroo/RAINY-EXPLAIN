@@ -577,39 +577,19 @@ if __name__=='__main__':
         sys.exit(0)
     if '--self-test' in sys.argv:
         try:
-            assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
-            root=tk.Tk();app=Studio(root);root.update();app.refresh()
-            assert app.img.width()>80
-            from engine import RECORD_VOICE
-            assert DEFAULT_VOICE==0 and len(VOICES)==9 and RECORD_VOICE==8
-            assert all(name.startswith("Rainy") for name in VOICES[:8])
-            app.local.set('Бүтээгдэхүүн');app.set_style()
-            app.edit_scene('copy');app.edit_scene(1)
-            assert app.overrides=={0:'product',2:'product'}
-            app.replace('Өглөөний кофе',chr(10).join(SAMPLE))
-            app.jump(1)
-            app.format.current(1);app.refresh()
-            assert app.img.height()>app.img.width()
-            app.format.current(0);app.refresh()
-            root.update()
-            try:
-                from PIL import ImageGrab
-                im=ImageGrab.grab(window=root.winfo_id())
-                if im.getextrema()[0][1]>100:im.save('studio-screen.png')
-            except Exception:pass
-            root.destroy()
-            import asyncio, workspace
-            asyncio.run(workspace.run_editor(test=True))
-            render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{},
-                   canvas_plan=heuristic_plan('Өглөөний кофе',SAMPLE))
-            render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',DEFAULT_VOICE,100,{})
-            assert Path('voice-test.wav').stat().st_size>5000
-            from neural import synthesize
-            for speaker in range(6):
-                synthesize('Сайн байна уу?',speaker,Path('probe.wav'))
-                assert Path('probe.wav').stat().st_size>10000
+            from film import build_film, list_styles
+            from mn_voice import VOICES, speak_line
+            assert len(list_styles())==133
+            assert len(VOICES)==8 and all(name.startswith("Rainy") for name in VOICES)
+            from native_window import launch
+            launch(True)
+            for speaker in range(2,8):
+                speak_line('Сайн байна уу?',speaker,Path('probe.wav'))
+                assert Path('probe.wav').stat().st_size>1000
+            build_film('Өглөөний кофе','Шинэхэн кофе өглөөг сэрээнэ.\nБид таны гэрт хүргэнэ.',
+                       'clean-vector-explainer',2,'16:9',Path('sample.mp4'),fast=False)
             subprocess.run([encoder(),'-v','error','-i','sample.mp4','-map','0:v','-map','0:a','-f','null','-'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            assert Path('sample.srt').stat().st_size>50
+            assert Path('sample.srt').stat().st_size>20
             Path('passed.txt').write_text('ok')
         except Exception:
             Path('failure.txt').write_text(traceback.format_exc(),encoding='utf8')

@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from glyphs import MASKS
 import local_runtime as runtime
 
 PICTURES=(".png",".jpg",".jpeg",".webp",".bmp",".svg")
@@ -73,12 +72,9 @@ def layer_settings(scene):
             raise ValueError("Давхаргын байрлал, хэмжээ эсвэл тодролыг шалгана уу.")
         result[field]=value
     asset=scene.get("asset","")
-    symbol=scene.get("symbol","")
-    if (not isinstance(asset,str) or not isinstance(symbol,str) or
-        (asset and (Path(asset).suffix.lower() not in LAYERS or symbol)) or
-        (symbol and symbol not in MASKS)):
+    if not isinstance(asset,str) or (asset and Path(asset).suffix.lower() not in LAYERS):
         raise ValueError("Давхаргын эх файлыг шалгана уу.")
-    return dict(result,asset=asset,symbol=symbol)
+    return dict(result,asset=asset,symbol="")
 
 
 def proxy(path,dest,check):
@@ -106,17 +102,11 @@ def composite(source,target,scenes,lengths,size,check):
         check()
         settings=layer_settings(scene)
         asset=settings["asset"]
-        symbol=settings["symbol"]
-        if asset or symbol:
+        if asset:
             k+=1
             p=root/f"layer{k}.png"
             is_clip=bool(asset and Path(asset).suffix.lower() in CLIPS)
-            if symbol:
-                with Image.open(io.BytesIO(base64.b64decode(MASKS[symbol]))) as mask:
-                    glyph=Image.new("RGBA",mask.size,main["accent"])
-                    glyph.putalpha(mask.convert("L"))
-                    glyph.save(p)
-            elif is_clip:
+            if is_clip:
                 clip=Path(asset).resolve()
                 p=root/f"layer{k}.mp4"
                 from engine import encoder

@@ -354,7 +354,6 @@ def apply(template_id):
             metric=understood["metric"],
             year=understood["year"],
             steps=understood["steps"],
-            icon=understood["icon"] if understood["icon"] != "chart" else "coin",
         )
     return deepcopy(doc)
 
