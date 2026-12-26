@@ -1,51 +1,208 @@
 <!doctype html>
 <html lang="mn">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a0e18">
-<title>RAINY EXPLAIN · Монгол хэлтэй видео студи</title>
-<meta name="description" content="Монгол текстээ хөдөлгөөнт видео болгоорой. Windows дээр офлайн ажиллах RAINY EXPLAIN студийн жишээ, лицензийн үнэ, ашиглах заавар.">
-<link rel="stylesheet" href="ui.css"><script defer src="ui.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#041526">
+  <title>RAINY EXPLAIN · Монгол хэлтэй видео студи</title>
+  <meta name="description" content="Монгол текстээ дуу хоолой, хадмалтай 2D, 3D видео болгоорой. Windows дээр офлайн ажиллах Rainy Explain студийн жишээ видео, боломжууд, лицензийн үнэ.">
+  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="site/flight.webp">
+  <link rel="preload" as="font" type="font/woff" href="site/manrope-700.woff" crossorigin>
+  <link rel="stylesheet" href="ui.css">
+  <script defer src="ui.js"></script>
 </head>
 <body>
-<header><nav><a href="#top" class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#66e9d1" d="M3 4h18a11 11 0 0 1 4 21l8 8H21L3 16z"/><path fill="#091521" d="M13 9v13l10-6.5z"/><path fill="#66e9d1" d="M3 21v12h12z"/></svg>RAINY <span>EXPLAIN</span></a><div class="navlinks"><a href="#demo">Жишээ видео</a><a href="#tools">Засварлагч</a><a href="#faq">Тусламж</a></div><a href="#plans" class="edge">Лицензийн үнэ</a></nav></header>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.7a1.7 1.7 0 0 1 2.6-1.5l12 7.3a1.75 1.75 0 0 1 0 3l-12 7.3A1.7 1.7 0 0 1 6 19.3Z" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.7 7h12.6a2 2 0 0 1 2 1.8l1 10a2 2 0 0 1-2 2.2H4.7a2 2 0 0 1-2-2.2l1-10a2 2 0 0 1 2-1.8Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7M10.5 7v7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+</svg>
+<a class="skip" href="#intro">Үндсэн хэсэг рүү очих</a>
+<header>
+  <nav class="wrap" aria-label="Үндсэн цэс">
+    <a class="brand" href="#top"><img src="site/mark.svg" width="38" height="38" alt="">RAINY <span>EXPLAIN</span></a>
+    <div id="links">
+      <a href="#demo">Жишээ видео</a>
+      <a href="#tools">Боломжууд</a>
+      <a href="#plans">Багц, үнэ</a>
+      <a href="#faq">Түгээмэл асуулт</a>
+    </div>
+    <div class="nav-actions">
+      <button class="contact glass" aria-label="Холбоо барих" data-contact><svg><use href="#i-mail"/></svg>Холбоо барих</button>
+      <button id="menu" class="circle" aria-label="Цэс" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
+    </div>
+  </nav>
+</header>
+
 <main id="top">
-<section class="hero">
-<div class="intro"><div class="windows"><svg width="17" height="17" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> Windows 10 / 11 &nbsp; · &nbsp; 64 бит</div>
-<h1>Монгол текстээс<br><em>хөдөлгөөнт <br>видео.</em></h1>
-<p>Ярих текстээ оруулаад дүрслэл, монгол дуу хоолой, хадмалтай видео бүтээ. Үзэгдэл бүрийг компьютер дээрээ засаж, MP4 хэлбэрээр хадгалаарай.</p>
-<div class="actions"><a class="cta" href="#plans">Үнэ харах</a><button id="watch"><span class="play"></span>Дуутай үзэх</button></div>
-</div>
-<div class="stage" id="demo">
-<div class="topbar"><div class="dots"><i></i><i></i><i></i></div><span id="file">Цаасан онгоц.mp4</span><span>720p</span></div>
-<div class="screen"><video id="player" preload="auto" src="plane.mp4" playsinline muted loop aria-label="Туршилтын видео"></video></div>
-<div class="toolbar"><button id="toggle" aria-label="Тоглуулах">▶</button><output id="time">0:00</output><input type="range" aria-label="Видео гүйлгэх" min="0" max="1000" value="0" id="seek"><button id="sound">Дуу нээх</button><button id="full" aria-label="Бүтэн дэлгэц"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></div>
-<div id="clips"><button aria-pressed="true" data-src="plane">Цаасан онгоц</button><button aria-pressed="false" data-src="seasons">Дөрвөн улирал</button><button aria-pressed="false" data-src="truck">Ачааны машин</button></div>
-<small>RAINY EXPLAIN 5.8-аар бүтээсэн жишээнүүд</small>
-</div>
-</section>
-<section id="tools" class="band">
-<div><span class="over">ЗАСВАРЛАГЧ</span><h2>Үзэгдэл бүрийг<br>өөрийнхөөрөө.</h2>
-<dl><dt>Монгол яриа</dt><dd>Хоолой сонгож, дуудлага, хурд, завсарлагаа тохируул. Өөрийн бичлэгээр дууны өнгийг ойртуулж болно.</dd>
-<dt>2D ба 3D дүрслэл</dt><dd>Векторын цэг, биетийн өнгө, хэмжээ, камерын хөдөлгөөнийг өөрчил.</dd>
-<dt>Офлайн засвар</dt><dd>Идэвхжүүлсний дараа видео үүсгэх, засах, хадгалахад интернэт шаардахгүй.</dd></dl></div>
-<figure><a href="editor.png" target="_blank" rel="noopener"><img src="editor.png" loading="lazy" alt="RAINY EXPLAIN 5.8 засварлагчийн бодит цонх"></a><figcaption>5.8 хувилбарын засварлагч · Зургийг дарж томруулна уу.</figcaption></figure>
-</section>
-<section class="band" id="plans"><div class="over">RAINY EXPLAIN 6.0 COMMERCIAL</div><h2>Нэг компьютерийн лиценз</h2>
-<p>Бүх хугацаанд ижил боломжтой. Автоматаар мөнгө суутгахгүй.</p>
-<div class="plans">
-<button data-term="1" aria-pressed="true"><b>1 сар</b><strong>29,999 ₮</strong><span>Сарын эрх</span></button>
-<button data-term="6" aria-pressed="false"><b>6 сар</b><strong>149,999 ₮</strong><span>Сард ойролцоогоор 25,000 ₮</span></button>
-<button data-term="12" aria-pressed="false"><b>12 сар</b><strong>269,999 ₮</strong><span>Сард ойролцоогоор 22,500 ₮</span></button>
-</div>
-<div class="order"><div><b id="quote">1 сарын эрх · 29,999 ₮</b><p>Урьдчилсан үнэ. Борлуулалт хараахан нээгдээгүй.</p></div><a class="cta" id="contact" href="mailto:apple.ssboroo@gmail.com">Эрхийн талаар асуух</a></div>
-</section>
-<section id="faq" class="band"><div><span class="over">ТУСЛАМЖ</span><h2>Түгээмэл асуулт</h2></div><div>
-<details open><summary>Эрхээ хэрхэн идэвхжүүлэх вэ?</summary><p>Борлуулалт нээгдэхэд 6.0 программаа ажиллуулж хугацаагаа сонгоод Wire.mn дээр төлнө. Админ төлбөрийг зөвшөөрөхөд эрх таны компьютерт автоматаар идэвхжинэ.</p></details>
-<details><summary>Компьютерээ сольж болох уу?</summary><p>Лиценз нэг Windows компьютерт холбогдоно. Компьютер солих, Windows дахин суулгахын өмнө дэмжлэгтэй холбогдоорой.</p></details>
-<details><summary>Хугацаа дуусахад миний видео устах уу?</summary><p>Хадгалсан MP4, төслийн файлууд таны компьютерт үлдэнэ. Шинэ видео гаргахын тулд эрхээ сунгана.</p></details>
-<details><summary>Ямар мэдээллийг төлбөрийн серверт илгээх вэ?</summary><p>Компьютерийн код, сонгосон хугацаа, дүн болон захиалгын дугаарыг ашиглана. Төлбөрийн мэдээллийг Wire.mn боловсруулна. Таны яриа, видео, зохиолыг лиценз шалгахдаа илгээхгүй.</p></details>
-</div></section>
+  <section class="hero" aria-labelledby="headline">
+    <div id="landscape" aria-hidden="true">
+      <img src="site/flight.webp" alt="" fetchpriority="high" class="shown">
+      <img src="site/autumn.webp" alt="" fetchpriority="low">
+      <img src="site/winter.webp" alt="" fetchpriority="low">
+      <canvas id="sky"></canvas>
+    </div>
+    <div class="wrap hero-body">
+      <div id="intro">
+        <div class="system">
+          <svg viewBox="0 0 17 17" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg>
+          Windows 10 / 11 <span>·</span> 64 бит
+        </div>
+        <h1 id="headline">Монгол текстээс<br><span>хөдөлгөөнт видео.</span></h1>
+        <p>Зохиолоо оруулаад монгол дуу хоолой, хадмалтай 2D, 3D видео бүтээ. Интернэтгүй&nbsp;ч ажиллана.</p>
+        <div class="actions">
+          <a class="btn primary" href="#plans"><svg><use href="#i-bag"/></svg>Багц сонгох</a>
+          <button class="btn glass" data-clip="seasons"><svg><use href="#i-play"/></svg>Жишээ үзэх</button>
+        </div>
+      </div>
+      <div class="hero-bottom">
+        <a class="scroll" href="#demo"><span></span>Доош гүйлгэх</a>
+        <div class="views" role="group" aria-label="Нүүр зургийн улирлыг сонгох">
+          <button class="view" aria-label="Зун" title="Зун" aria-pressed="true"><img src="site/flight.webp" alt=""></button>
+          <button class="view" aria-label="Намар" title="Намар" aria-pressed="false"><img src="site/autumn.webp" alt=""></button>
+          <button class="view" aria-label="Өвөл" title="Өвөл" aria-pressed="false"><img src="site/winter.webp" alt=""></button>
+          <button class="circle glass" id="motion" aria-label="Хөдөлгөөнийг зогсоох"><svg><use href="#i-pause"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="demo">
+    <h2>Жишээ видео</h2>
+    <p class="sub">Rainy Explain 5.8 дээр бүтээсэн гурван богино видеог дуутай үзээрэй.</p>
+    <div class="grid gallery">
+      <button data-clip="seasons">
+        <span class="poster"><img src="site/seasons.jpg" alt="" loading="lazy"><span class="play"><svg><use href="#i-play"/></svg></span><small>0:11</small></span>
+        <b>Дөрвөн улирал</b>
+      </button>
+      <button data-clip="plane">
+        <span class="poster"><img src="site/plane.jpg" alt="" loading="lazy"><span class="play"><svg><use href="#i-play"/></svg></span><small>0:03</small></span>
+        <b>Цаасан онгоц</b>
+      </button>
+      <button data-clip="truck">
+        <span class="poster"><img src="site/truck.jpg" alt="" loading="lazy"><span class="play"><svg><use href="#i-play"/></svg></span><small>0:09</small></span>
+        <b>Ачааны машин</b>
+      </button>
+    </div>
+  </section>
+
+  <section class="tools" id="tools">
+    <div class="wrap section split">
+      <div>
+        <h2>Үзэгдэл бүрийг <br>өөрийнхөөрөө зас.</h2>
+        <dl>
+          <dt>Монгол дуу хоолой</dt>
+          <dd>Хоолойгоо сонгоод дуудлага, ярианы хурд, үг хоорондын завсарлагаа тохируулаарай.</dd>
+          <dt>2D болон 3D дүрслэл</dt>
+          <dd>Дүрс бүрийн өнгө, хэмжээг өөрчилж, камерын хөдөлгөөнөө өөрөө удирдаарай.</dd>
+          <dt>4K хүртэлх нягтрал</dt>
+          <dd>Босоо, хэвтээ эсвэл дөрвөлжин видеогоо MP4 хэлбэрээр хадгалж, хадмалаа SRT файлаар аваарай.</dd>
+        </dl>
+      </div>
+      <button id="editor" aria-label="Rainy Explain 5.8 засварлагчийн зургийг томруулах">
+        <img src="editor.png" alt="Санчир гарагийн дүрс, дуу болон цагийн шугам бүхий засварлагч" loading="lazy" width="1028" height="749">
+        <span class="circle glass"><svg><use href="#i-zoom"/></svg></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="wrap section" id="plans">
+    <h2>Лицензийн багцаа сонгоорой</h2>
+    <p class="sub">Багц бүрт Rainy Explain 6.0-ийн бүх боломж багтана. Нэг лицензийг нэг Windows компьютерт ашиглана.</p>
+    <div class="grid plans">
+      <article data-months="1">
+        <h3>1 сар</h3>
+        <strong>39,000 ₮</strong>
+        <p>Сард 39,000 ₮</p>
+        <div>Нэг сарын эрх</div>
+        <button class="btn glass" aria-label="1 сарын багц сонгох">Багц сонгох</button>
+      </article>
+      <article data-months="6">
+        <h3>6 сар</h3>
+        <strong>195,000 ₮</strong>
+        <p>Сард 32,500 ₮</p>
+        <div>1 сарын хөнгөлөлт · 39,000 ₮</div>
+        <button class="btn glass" aria-label="6 сарын багц сонгох">Багц сонгох</button>
+      </article>
+      <article data-months="12" class="year">
+        <h3>1 жил</h3>
+        <strong>351,000 ₮</strong>
+        <p>Сард 29,250 ₮</p>
+        <div>3 сарын хөнгөлөлт · 117,000 ₮</div>
+        <button class="btn primary" aria-label="1 жилийн багц сонгох">Багц сонгох</button>
+      </article>
+    </div>
+    <p class="note">Одоогоор урьдчилсан хүсэлтийг имэйлээр авна. Сайт дээр төлбөр төлөхгүй.</p>
+  </section>
+  <section id="faq" class="wrap section split">
+    <div>
+      <h2>Түгээмэл асуулт</h2>
+      <button class="contact glass" aria-label="Холбоо барих" data-contact><svg><use href="#i-mail"/></svg>Холбоо барих</button>
+    </div>
+    <div class="questions">
+      <details>
+        <summary>Лицензээ хэрхэн авах вэ?</summary>
+        <p>Багцаа сонгоод бэлдсэн имэйлийг илгээвэл борлуулалт нээгдэхэд танд мэдээлнэ. Тэр үед Rainy Explain 6.0 программ дотроос хугацаагаа сонгож Wire.mn-ээр төлнө. Админ төлбөрийг баталгаажуулсны дараа лиценз автоматаар идэвхжинэ.</p>
+      </details>
+      <details>
+        <summary>Ямар компьютер дээр ажиллах вэ?</summary>
+        <p>Windows 10 эсвэл 11-ийн 64 битийн хувилбарт ажиллана. Компьютерээ солих эсвэл Windows-оо дахин суулгахын өмнө бидэнтэй холбогдоорой.</p>
+      </details>
+      <details>
+        <summary>Интернэтгүй үед ашиглаж болох уу?</summary>
+        <p>Төлбөр төлөх, эрхээ идэвхжүүлэх болон сунгахад интернэт хэрэгтэй. Идэвхжүүлсний дараа видео үүсгэх, засах, хадгалах ажлаа офлайн хийж болно.</p>
+      </details>
+      <details>
+        <summary>Хугацаа хэзээнээс эхлэх вэ?</summary>
+        <p>Лиценз идэвхжсэн өдрөөс хугацааг тооцно. Эрхээ эрт сунгавал үлдсэн хугацаан дээр нь нэмнэ. Автоматаар төлбөр суутгахгүй.</p>
+      </details>
+      <details>
+        <summary>Эрхийн хугацаа дуусвал миний видео устах уу?</summary>
+        <p>Хадгалсан MP4 болон төслийн файлууд таны компьютерт үлдэнэ. Дахин видео гаргахын тулд эрхээ сунгана.</p>
+      </details>
+    </div>
+  </section>
 </main>
-<footer><span>© 2026 Boroo Boldkhuu</span><a href="mailto:apple.ssboroo@gmail.com">apple.ssboroo@gmail.com</a></footer>
-</body></html>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="site/mark.svg" width="33" height="33" alt="">RAINY <span>EXPLAIN</span></a>
+    <small>© 2026 Boroo Boldkhuu</small>
+    <a id="email" href="mailto:apple.ssboroo@gmail.com">apple.ssboroo@gmail.com</a>
+  </div>
+</footer>
+
+<dialog id="cinema" aria-labelledby="film-title">
+  <div class="bar">
+    <h3 id="film-title">Жишээ видео</h3>
+    <button class="circle glass" data-close aria-label="Хаах"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <video id="player" controls playsinline preload="none"></video>
+  <p id="video-error" role="status" hidden>Видеог тоглуулж чадсангүй. <a download>MP4 файлыг татах</a></p>
+  <div id="choices" role="group" aria-label="Өөр видео сонгох"></div>
+</dialog>
+<dialog id="lightbox" aria-label="Rainy Explain 5.8 засварлагч">
+  <button class="circle glass" data-close aria-label="Хаах"><svg><use href="#i-close"/></svg></button>
+  <img alt="Rainy Explain 5.8 засварлагчийн цонх" data-src="editor.png">
+</dialog>
+<dialog id="order" aria-labelledby="order-title">
+  <div class="bar">
+    <h3 id="order-title">Холбоо барих</h3>
+    <button class="circle glass" data-close aria-label="Хаах"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div id="summary" hidden><span></span><b></b></div>
+  <p id="explain"></p>
+  <div class="address">
+    <span></span>
+    <button class="circle glass" id="copy" title="Хаяг хуулах" aria-label="Имэйл хаягийг хуулах"><svg><use href="#i-copy"/></svg></button>
+  </div>
+  <div role="status" id="notice"></div>
+  <a id="compose" class="btn primary"><svg><use href="#i-mail"/></svg>Имэйл бичих</a>
+  <a id="gmail" class="btn glass" target="_blank" rel="noopener noreferrer">Gmail дээр нээх</a>
+</dialog>
+</body>
+</html>
