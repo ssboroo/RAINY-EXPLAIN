@@ -1,14 +1,9 @@
 # RAINY EXPLAIN 6.0 Commercial
 
-<<<<<<< HEAD
-Windows 10/11 x64 дээр монгол яриа, бичвэр, зургаар хөдөлгөөнт тайлбар видео бүтээнэ. Нэг суулгацад **Qwen3 4B Instruct**, **Rainy** нэртэй зургаан Chimege Sonur хоолой, Chromium, Python, Node.js, FFmpeg болон таван хөдөлгүүр, 2D, 3D, хосолсон гурван горим багтана. CPU дээр ажиллана. Ollama, API түлхүүр, загварын нэмэлт таталт шаардахгүй.
-=======
-Windows x64 дээр бичвэр, зураг, дуугаар тайлбар видео бүтээх засварлагч. Дотоод Qwen загвар, монгол хоолой болон дүрслэлийн хөдөлгүүрүүдийг Windows багцад бэлтгэдэг. Онлайн дуу хоолой болон төлбөрийн үйлчилгээнд сүлжээ хэрэгтэй.
->>>>>>> origin/main
+Windows 10/11 x64 дээр монгол яриа, бичвэр, зургаар хөдөлгөөнт тайлбар видео бүтээнэ. Нэг суулгацад **Qwen3 4B Instruct**, **Rainy** хоолой, Chromium, Python, Node.js, FFmpeg болон таван хөдөлгүүр, 2D, 3D, хосолсон гурван горим багтана. CPU дээр ажиллана. Ollama, API түлхүүр, загварын нэмэлт таталт шаардахгүй. Онлайн байгалийн хоолойд сүлжээ хэрэгтэй.
 
-## Суулгах ба идэвхжүүлэх
+## Суулгах
 
-<<<<<<< HEAD
 1. GitHub-д нэвтэрч [RAINY EXPLAIN угсралтууд](https://github.com/ssboroo/RAINY-EXPLAIN/actions/workflows/studio.yml)-аас 6.0 хувилбарын амжилттай ажлыг нээнэ.
 2. **Artifacts** хэсгээс туршилтын `RAINY-Explain-6.0-Test-Win64` эсвэл борлуулалтын `RAINY-Explain-6.0-Commercial-Win64` багцыг татаж задална. Жишээ видеонууд тусдаа `Rainy-Studio-Preview` архивт бий.
 3. `Rainy-Explain-6.0-Commercial-Setup-x64.exe` файлыг ажиллуулна. Идэвхжүүлсний дараа EXE-ийн дэргэдэх `runtime`, `voice` хавтас хэрэгтэй.
@@ -16,23 +11,9 @@ Windows x64 дээр бичвэр, зураг, дуугаар тайлбар в�
 Загвар дангаараа 2 497 280 480 байт. Хөдөлгүүр, Rainy хоолой багтсан суулгац үүнээс том. Татсан файлын бүрэн бүтэн байдлыг шалгах бол PowerShell-д `Get-FileHash .\Rainy-Explain-6.0-Commercial-Setup-x64.exe` ажиллуулж гарсан SHA-256 утгыг `SHA256.txt`-тай тулгана.
 
 ## 6.0 · Арилжааны хувилбар
-=======
-1. [Windows угсралт](.github/workflows/studio.yml)-ын [амжилттай ажил](https://github.com/ssboroo/RAINY-EXPLAIN/actions/workflows/studio.yml)-аас **RAINY-Explain-6.0-Commercial-Win64** багцыг хайна. Зөвхөн seller горимд энэ багцыг нийтэлнэ. Туршилтын ажил эсвэл төлбөрийн тест амжилттай дууссан ч суулгац байхгүй байж болно.
-2. Архивыг задлаад PowerShell дээр `Get-FileHash .\Rainy-Explain-6.0-Commercial-Setup-x64.exe` ажиллуулж SHA-256 утгыг `SHA256.txt`-тай тулгана. Тохирвол суулгагчийг ажиллуулна.
-3. Төлбөрийн сервер тохируулсан хувилбарт **Wire.mn • Төлөх / шалгах** дээр дарж хугацаагаа сонгоно. Төлбөр батлагдаж, админ Telegram-аар эрх олгосны дараа программ тухайн төхөөрөмжийн лицензийг татна. Хүлээх цонхыг хаасан бол дахин шалгана.
-4. Идэвхжүүлсний дараа дотоод хөдөлгүүр болон хоолойгоо сонгож богино MP4 экспортлон шалгана.
-
-[Лицензийн заавар](commercial/README.md) · [Төлбөрийн сервер](billing/README.md) · [Гэрээний төсөл](commercial/EULA.mn.txt)
-
-## Эх кодоос дүрслэлийн сан бэлтгэх
-
-`desktop/motion` хавтсанд `npm ci --ignore-scripts`, `node catalog.mjs`, `node build.mjs` дарааллаар ажиллуулна. Эхний Node скрипт SVG сангийн `catalog.json` файлыг бэлтгэнэ. Ингэснээр засварлагчид хэрэгтэй `desktop/web/scene.js` ба `runtime.js` үүснэ. Motion Canvas ашиглахын тулд [Windows угсралтын](.github/workflows/studio.yml) “Bundle Motion Canvas for offline playback” алхмаар `motion.js` болон `motion-render.js` файлыг мөн үүсгэнэ.
-
-## 5.0-оос үргэлжилсэн боломжууд · Видеоны чанар
->>>>>>> origin/main
 
 - Лиценз, QPay төлбөр, Telegram мэдэгдэл [commercial/README.md](commercial/README.md) болон [billing/README.md](billing/README.md)-д бий.
-- Монгол яриа зөвхөн **Rainy · Хоолой 1–6** болон өөрийн бичлэгээр гарна. Бусад монгол TTS сонголт байхгүй.
+- Үндсэн хоолой нь **Rainy · Байгалийн Эмэгтэй (Neural)** ба **Rainy · Байгалийн Эрэгтэй (Neural)**. Интернэтгүй үед **Rainy · Хоолой 1–6** руу шилжинэ. Өөрийн бичлэг мөн бий.
 - Qwen3 4B Instruct нь монгол тайлбарыг уншиж өнгө, хөдөлгөөн, 3D эд анги, зургийн сэдвийг сонгоно.
 
 ## Видеоны чанар
@@ -48,7 +29,7 @@ Windows x64 дээр бичвэр, зураг, дуугаар тайлбар в�
 - «Давхарга» хэсэгт нэг үндсэн зураг эсвэл видео, ард нь дөрөв хүртэл зураг байрлуулна.
 - «SVG сан» дотор MDI болон Tabler дүрсээс хайна. «3D» хэсэгт биет загвар үүсгэнэ.
 - Илүү том, llama.cpp болон ChatML-тэй нийцэх GGUF загварыг өөрөө суулгасан бол `RAINY_QWEN_GGUF` орчны хувьсагчид файлын бүтэн замыг бичиж дахин нээнэ. Үндсэн суулгацад Qwen3 4B Instruct бий.
-- Эх кодоос ажиллуулахдаа `desktop/motion` дотор `npm ci`, `node catalog.mjs`, `node build.mjs` командыг дарааллаар ажиллуулна. Rainy хоолойг `python tools/fetch_sonur.py desktop/voice` командаар татна. Студид **Загвар** цэснээс бэлэн монгол загварыг сонгож, засаж, экспортлоно.
+- Эх кодоос ажиллуулахдаа `desktop/motion` дотор `npm ci --ignore-scripts`, `node catalog.mjs`, `node build.mjs` командыг дарааллаар ажиллуулна. Эхний Node скрипт SVG сангийн `catalog.json` файлыг бэлтгэж, `desktop/web/scene.js` ба `runtime.js` үүсгэнэ. Motion Canvas-д `motion.js` болон `motion-render.js` хэрэгтэй. Rainy хоолойг `python tools/fetch_sonur.py desktop/voice` командаар татна. Студид **Загвар** цэснээс бэлэн монгол загварыг сонгож, засаж, экспортлоно.
 
 ## Засварлагч
 
