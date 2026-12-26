@@ -2,7 +2,6 @@
 import random,math,re,io
 from PIL import Image,ImageDraw,ImageColor
 import local_runtime as rt
-import pro
 
 WORDS={'морь':'horse','мори':'horse','адуу':'horse','тэмээ':'camel','гэрийн':'home','машин':'car','автобус':'bus','галт тэрэг':'train','онгоц':'airplane','ачааны':'truck','хүргэлт':'truck','хонь':'sheep','үхэр':'cow','нохой':'dog','муур':'cat','шувуу':'bird','загас':'fish','кофе':'coffee','ном':'book','хүүх':'baby','утас':'cellphone','эмнэл':'hospital','зүрх':'heart','цэцэг':'flower','усан онгоц':'sail-boat','сургууль':'school','багш':'school','компьютер':'laptop','сансар':'rocket','пуужин':'rocket','дагуул':'satellite','цахилгаан':'lightning-bolt','санхүү':'bank','мөнгө':'cash','хөгжим':'music','унадаг дугуй':'bike','дугуй':'bike'}
 def subjects(text,check):
@@ -73,23 +72,16 @@ def draw(text,width,height,seed,path,check):
             d.ellipse((x,y,x+k,y+k),(255,255,255,168))
     check()
     names=subjects(text,check) if not natural or any(k in text for k in WORDS) else []
-    if names:
-        from media_assets import svg_bitmap
-        try:library=pro.catalog()
-        except OSError:library={}
-        icons=[]
-        for name in names:
-            key=next((k for k in ('mdi/'+name,'tabler/'+name,name) if k in library),None)
-            if not key:continue
-            svg=path.with_suffix('.svg')
-            svg.write_bytes(pro.icon(key,'#fff6df'))
-            try:icons.append(Image.open(io.BytesIO(svg_bitmap(svg))).convert('RGBA'))
-            except Exception:check()
-        for i,ic in enumerate(icons):
-            x,y=int(w*(.5+.28*(i-(len(icons)-1)/2))),int(h*(.43+.045*(i%2)))
-            k=int(min(u*.24,w*.19/len(icons)*2))
-            d.ellipse((x-k,y-k,x+k,y+k),(15,37,62,220))
-            d.arc((x-k,y-k,x+k,y+k),202,336,'#fbc978',max(2,k//30))
-            ic=ic.resize((int(k*1.26),)*2,Image.Resampling.LANCZOS)
-            im.paste(ic,(x-ic.width//2,y-ic.height//2),ic)
+    for i,name in enumerate(names):
+        x,y=int(w*(.5+.28*(i-(len(names)-1)/2))),int(h*(.43+.045*(i%2)))
+        k=int(min(u*.24,w*.19/max(1,len(names))*2))
+        d.ellipse((x-k,y-k,x+k,y+k),(15,37,62,220))
+        d.arc((x-k,y-k,x+k,y+k),202,336,'#fbc978',max(2,k//30))
+        sides=3+(sum(ord(ch) for ch in name)%5)
+        pts=[]
+        for j in range(sides):
+            ang=-math.pi/2+j*2*math.pi/sides
+            pts.append((x+math.cos(ang)*k*.46,y+math.sin(ang)*k*.46))
+        d.polygon(pts,fill='#fff6df')
+        d.ellipse((x-k*.16,y-k*.16,x+k*.16,y+k*.16),fill='#1c3d5a')
     im.resize((width,height),Image.Resampling.LANCZOS).save(path)

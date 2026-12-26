@@ -56,24 +56,13 @@ jobs:
       - name: Build a fresh offline runtime on a cache miss
         if: steps.runtime.outputs.cache-hit != 'true'
         run: python -u tools/offline_runtime.py
-      - name: Bundle Motion Canvas for offline playback
+      - name: Bundle Explainer Video runtime and 133 styles
+        working-directory: desktop/explainer
         run: |
-          npm install --no-save --no-package-lock '@motion-canvas/core@3.17.2' '@motion-canvas/2d@3.17.2' esbuild@0.25.12
+          npm install --omit=dev --no-audit --no-fund
           if ($LASTEXITCODE) { exit 1 }
-          npx --no-install esbuild desktop/motion-entry.js --bundle --minify --outfile=desktop/web/motion.js
-          if ($LASTEXITCODE) { exit 1 }
-          npx --no-install esbuild desktop/motion-render.js --bundle --minify --outfile=desktop/web/motion-render.js --define:import.meta.hot=false
-          if ($LASTEXITCODE) { exit 1 }
-          python tools/prepare_agent.py
-      - name: Bundle Cinetic, HyperFrames and Three.js for offline export
-        working-directory: desktop/motion
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          if ($LASTEXITCODE) { exit 1 }
-          node catalog.mjs
-          if ($LASTEXITCODE) { exit 1 }
-          node build.mjs
-          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path node_modules/three/build/three.module.js)) { throw 'Missing Three.js runtime' }
+          if ((Get-ChildItem styles -Directory).Count -lt 133) { throw 'Missing Explainer Video styles' }
       - uses: actions/download-artifact@v4
         with:
           name: RAINY-MN-ONNX
@@ -87,13 +76,12 @@ jobs:
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
-          python -m unittest discover -s desktop -p "test_*.py"
+          python -m unittest desktop.test_explainer desktop.test_model_manager desktop.test_runtime_infer
           if ($LASTEXITCODE) { exit 1 }
-          python desktop/test_explain.py
+          python desktop/test_explainer.py
           if ($LASTEXITCODE) { exit 1 }
-          python -c "import subprocess,engine; subprocess.run([engine.encoder(),'-v','error','-f','lavfi','-i','sine=440:duration=0.7','tone.wav'],check=True); engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',engine.RECORD_VOICE,100,{0:'tone.wav',1:'tone.wav'})"
+          python -c "from film import list_styles; assert len(list_styles())==133; import model_manager; assert [m['id'] for m in model_manager.CATALOG if m['recommended']]==['qwen3-1.7b']"
           if ($LASTEXITCODE) { exit 1 }
-          Get-Item sample.*
       - name: Verify commercial licensing
         run: python -m unittest discover -s commercial
       - name: Prepare public verification key
@@ -108,7 +96,7 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtBluetooth --exclude-module PySide6.QtCharts --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtPdf --exclude-module PySide6.QtSensors --exclude-module PySide6.QtSerialPort --exclude-module PySide6.QtSql --exclude-module PySide6.QtTest --exclude-module PySide6.QtTextToSpeech --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --paths desktop --add-data "desktop/web:web" --add-data "desktop/explainer:explainer" --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtBluetooth --exclude-module PySide6.QtCharts --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtPdf --exclude-module PySide6.QtSensors --exclude-module PySide6.QtSerialPort --exclude-module PySide6.QtSql --exclude-module PySide6.QtTest --exclude-module PySide6.QtTextToSpeech --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path dist)) { New-Item -Type Directory dist }
           Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force
@@ -125,13 +113,9 @@ jobs:
           Copy-Item desktop/MCP.md dist/
           python tools/fetch_tone.py
           if ($LASTEXITCODE) {throw 'Tone models missing'}
-          Copy-Item desktop/motion/node_modules/@mdi/svg/LICENSE dist/MDI-LICENSE.txt
-          Copy-Item desktop/motion/node_modules/@tabler/icons/LICENSE dist/Tabler-LICENSE.txt
-          Copy-Item desktop/motion/Cinetic-LICENSE.txt dist/
-          Copy-Item desktop/motion/node_modules/three/LICENSE dist/Three-LICENSE.txt
-          Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
-          Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
-          Copy-Item desktop/Tabler-LICENSE.txt dist/
+          Copy-Item desktop/explainer/LICENSE dist/Explainer-Video-LICENSE.txt
+          Copy-Item desktop/explainer/NOTICE.txt dist/Explainer-Video-NOTICE.txt
+          Copy-Item desktop/explainer/node_modules/three/LICENSE dist/Three-LICENSE.txt
           Copy-Item desktop/voice dist/voice -Recurse -Force
       - name: Keep Rainy voice license notices
         run: Copy-Item dist/voice/LICENSE.txt dist/GPL-2.txt

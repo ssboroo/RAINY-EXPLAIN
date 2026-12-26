@@ -11,8 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXE = 'RAINY-Video-Studio.exe'
 SETUP = 'Rainy-Explain-6.0-Commercial-Setup-x64.exe'
 NOTICES = ['GPL-2.txt','voice/NOTICE.txt','voice/LICENSE.txt','runtime/ai/Qwen-LICENSE.txt',
-           'runtime/code2video/LICENSE','Three-LICENSE.txt','MDI-LICENSE.txt','Tabler-LICENSE.txt',
-           'Motion-Canvas-LICENSE.txt','Motion-Canvas-2D-LICENSE.txt','Cinetic-LICENSE.txt',
+           'runtime/code2video/LICENSE','Three-LICENSE.txt','Explainer-Video-LICENSE.txt',
            'runtime/ai/llama-LICENSE.txt','runtime/js/Node-LICENSE.txt','runtime/Chromium-LICENSE.txt',
            'runtime/js/HyperFrames-LICENSE.txt']
 

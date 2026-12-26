@@ -1,0 +1,3 @@
+Vendored from https://github.com/doorlessai/explainer-video (MIT).
+RAINY EXPLAIN keeps this runtime, 133 styles, Foley, readcheck, and dual-aspect renderer.
+Docs demos and the public gallery site are omitted to keep the Windows installer compact.

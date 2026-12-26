@@ -1,0 +1,9 @@
+{
+  "name": "rainy-explainer-runtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "1.51.0",
+    "three": "0.170.0"
+  }
+}

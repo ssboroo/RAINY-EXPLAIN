@@ -38,15 +38,12 @@ export default makeScene2D(function* (view) {
 
 
 def composition(movie, give):
-    from glyphs import MASKS
-    from frames import subjects
     w,h = movie["size"]
     short = min(w,h)
     total = sum(s["frames"] for s in movie["scenes"])/30
     opening = ('<main data-sequence>' if give else
                f'<main data-composition-id="main" data-no-timeline data-start="0" data-duration="{total}" data-width="{w}" data-height="{h}">')
-    # Use only local assets. A luminance mask turns the packaged monochrome
-    # Tabler glyphs into transparent, accent-coloured illustrations.
+    # Procedural seals only. No icon or clip-art library is loaded.
     out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
            f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Noto Sans","Segoe UI",Arial,sans-serif;overflow:hidden;',
@@ -66,7 +63,7 @@ def composition(movie, give):
            'p{left:7%;width:86%;bottom:6%;font-size:.037em;line-height:1.26;color:#deebff;text-align:center;text-wrap:balance}',
            '.seal{width:.46em;height:.46em;top:47%;left:73%;transform:translate(-50%,-50%);',
            'border-radius:50%;background:linear-gradient(130deg,var(--tint),#061429);outline:.002em solid var(--ink);box-shadow:0 .04em .12em #0005,inset 0 .02em .08em var(--tint)}',
-           '.seal i{position:absolute;inset:23%;background:var(--ink);mask-size:contain;mask-mode:luminance}',
+           '.seal i{position:absolute;inset:23%;background:var(--ink);clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}',
            '.seal:after{content:"";position:absolute;inset:-9%;border-radius:50%;border:.008em solid transparent;',
            'border-top-color:var(--ink);border-right-color:var(--ink);animation:turn var(--duration) linear both}',
            '.seal:before{content:"";position:absolute;inset:-22%;border-radius:50%;border:.002em dashed var(--ink);opacity:.46;animation:turn var(--duration) linear reverse both}'
@@ -85,10 +82,6 @@ def composition(movie, give):
         attrs=('class="scene" data-camera="push 1.04"' if give else
                f'class="clip" data-start="{start/30}" data-track-index="0"')
         motion='data-enter="fade-up 0.45"' if give else ""
-        key=(subjects(s["subtitle"]) or subjects(movie["title"]) or ["bulb"])[0]
-        key={"coffee":"coffee","phone":"device-mobile","route":"map-pin","orbit":"world",
-             "action":"speakerphone","waves":"music"}.get(s["effect"],key)
-        image="data:image/png;base64,"+MASKS[key]
         title=s["title"] or s["subtitle"]
         size=min(.106, (1.95 if w>h*1.2 else 2.3)/max(1,len(title))**.85)
         import re
@@ -105,7 +98,7 @@ def composition(movie, give):
             steps=s.get("steps") or ["01","02","03"]
             art='<strong>'+html.escape(" → ".join(str(x)[:12] for x in steps[:3]))+'</strong>'
         else:
-            art=f'<i style="mask-image:url({image})"></i>'
+            art='<i></i>'
         caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
         accent=s["accent"]
         recipe=s.get("recipe") or ""

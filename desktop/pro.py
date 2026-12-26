@@ -1,6 +1,5 @@
 """Local recovery snapshots, procedural geometry and sound design."""
-import base64, json, math, os, tempfile, wave
-from functools import lru_cache
+import json, math, os, tempfile, wave
 from pathlib import Path
 
 
@@ -31,33 +30,6 @@ def backup(doc):
     atomic(home()/('draft-'+uuid.uuid4().hex+'.rainy'),json.dumps(doc,ensure_ascii=False).encode())
     for p in drafts()[10:]:
         p.unlink(missing_ok=True)
-
-
-@lru_cache(maxsize=1)
-def catalog():
-    return json.loads(Path(__file__).with_name('web').joinpath('catalog.json').read_text('utf8'))
-
-
-def icon(key,color):
-    import re
-    if not re.fullmatch('#[0-9a-fA-F]{6}',color):raise ValueError('Өнгөө шалгана уу.')
-    return catalog()[key].replace('#ffffff',color).encode()
-
-
-def library(action,args,session):
-    if action=='searchIcons':
-        q=args['q'].lower().strip()
-        keys=[k for k in catalog() if q in k]
-        keys.sort(key=lambda k:(k!=q,k.split("/",1)[1]!=q,len(k)))
-        start=max(0,int(args['offset']))
-        return dict(count=len(keys),items=[[k,'data:image/svg+xml;base64,'+base64.b64encode(icon(k,args['color'])).decode()] for k in keys[start:start+36]])
-    if action=='useIcon':
-        key,color=args['id'],args['color']
-        data=icon(key,color)
-        path=home()/(key.replace('/','-')+'-'+color[1:]+'.svg')
-        atomic(path,data)
-        session.permit(str(path),('.svg',))
-        return str(path)
 
 
 def settings(scene):

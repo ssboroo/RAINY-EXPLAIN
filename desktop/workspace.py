@@ -22,7 +22,6 @@ VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","give
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
 from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
-from glyphs import MASKS
 from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
@@ -84,7 +83,6 @@ def normalize(doc):
             from rainy_mcp import vectors
             scene['vectors']=vectors(scenes[i]['vectors'])
         if scenes[i].get("aiArt") is True:scene["aiArt"]=True
-        scene["icon"] = clean["scenes"][i]["icon"]
         scene.update(layer_settings(scenes[i]))
         scene.update(pro.settings(scenes[i]))
         extras=scenes[i].get('underlays',[])
@@ -92,7 +90,7 @@ def normalize(doc):
         scene['underlays']=[]
         for item in extras:
             layer=dict(layer_settings(item),**pro.settings(item))
-            if not (layer['asset'] or layer['symbol']):raise ValueError('Арын зураг сонгоно уу.')
+            if not layer['asset']:raise ValueError('Арын зураг сонгоно уу.')
             if layer['asset'] and Path(layer['asset']).suffix.lower() not in PICTURES:raise ValueError('Арын давхаргад зураг сонгоно уу.')
             scene['underlays'].append(layer)
         choice=scenes[i].get("model3d","auto")
@@ -351,7 +349,7 @@ class Session:
     def export(self,doc,path,kind):
         import licensing6
         licensing6.enforce()
-        layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
+        layers=any(s.get("underlays") or s.get("asset") for s in doc["scenes"])
         if layers and kind in VIDEO_MODES:
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
                 base=Path(tmp)/"base.mp4"
@@ -495,13 +493,11 @@ class Session:
             doc=read_project(p)
             self.allow_project(doc)
             return doc
-        if action in ('searchIcons','useIcon'):return pro.library(action,args,self)
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             from templates import catalog
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
-                        recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
-                        templates=catalog())
+                        recordVoice=RECORD_VOICE,sizes=FORMATS, templates=catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="modelState":

@@ -8,13 +8,13 @@ import threading
 import urllib.request
 
 CATALOG = (
-    dict(id="qwen3-0.6b", title="Хөнгөн / Хурдан", subtitle="Qwen3 0.6B · Q4_K_M",
+    dict(id="qwen3-0.6b", title="Хөнгөн нөөц", subtitle="Qwen3 0.6B · Q4_K_M · хурдан нөөц",
          size_label="~450 MB", bytes=396_705_472, recommended=False,
          filename="Qwen3-0.6B-Q4_K_M.gguf",
          url="https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
          sha256="ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
          license="Apache-2.0"),
-    dict(id="qwen3-1.7b", title="Тэнцвэртэй", subtitle="Qwen3 1.7B · Q4_K_M",
+    dict(id="qwen3-1.7b", title="Санал болгох", subtitle="Qwen3 1.7B · Q4_K_M · монгол найруулга",
          size_label="~1.1 GB", bytes=1_107_409_472, recommended=True,
          filename="Qwen3-1.7B-Q4_K_M.gguf",
          url="https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",

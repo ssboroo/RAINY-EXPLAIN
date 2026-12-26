@@ -11,9 +11,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PIL import Image
-from frames import NUM, subjects, plan as layout
-from glyphs import MASKS
+from frames import NUM, plan as layout
 from mongolian import understand
+from scene_code import attach_procedural, validate_scene, SceneCodeError
 import local_runtime as runtime
 
 WEB = Path(__file__).with_name("web")
@@ -56,6 +56,24 @@ def validate_plan(plan, expected):
         steps = item.get("steps")
         if isinstance(steps, list):
             scene["steps"] = [str(step)[:40] for step in steps[:4] if str(step).strip()]
+        engine = str(item.get("engine", ""))
+        code = item.get("sceneCode", "")
+        if engine in ("canvas", "three") and isinstance(code, str) and code.strip():
+            try:
+                validate_scene(engine, code)
+                scene["engine"] = engine
+                scene["sceneCode"] = code
+                if item.get("codeSource") in ("ai", "procedural"):
+                    scene["codeSource"] = item["codeSource"]
+            except SceneCodeError:
+                pass
+        manim = item.get("manimCode", "")
+        if isinstance(manim, str) and manim.strip():
+            try:
+                validate_scene("manim", manim)
+                scene["manimCode"] = manim
+            except SceneCodeError:
+                pass
         result.append(scene)
     return result
 
@@ -70,14 +88,13 @@ def heuristic_plan(idea, lines):
             title = " ".join(understood["text"].split()[:2]).strip(".,!?")
         if i and effect == "route" and "хүргэ" in understood["text"].casefold():
             title = "Хүргэлт"
-        icon = understood["icon"] if understood["icon"] in MASKS else (subjects(line) or subjects(idea) or ["bulb"])[0]
         scenes.append(dict(
-            title=title[:80], subtitle=line, effect=effect, icon=icon,
+            title=title[:80], subtitle=line, effect=effect,
             accent=COLORS[i % len(COLORS)], layout=understood["layout"], mood=understood["mood"],
             metric=understood["metric"], year=understood["year"], steps=understood["steps"],
             recipe=recipe_for(understood["layout"], effect, i, len(lines), line),
         ))
-    return scenes
+    return attach_procedural(idea, scenes)
 
 
 def recipe_for(layout, effect, index, total, text=""):
@@ -184,7 +201,13 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
                 scene["layout"] = result["layout"]
             if result.get("mood") in MOODS:
                 scene["mood"] = result["mood"]
-    return scenes
+    from ai_director import direct_scenes
+    try:
+        return direct_scenes(idea, scenes, check=check, render=False)
+    except InterruptedError:
+        raise
+    except Exception:
+        return attach_procedural(idea, scenes)
 
 
 def browser_path():
@@ -241,37 +264,34 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
         lengths = [max(60, round(len(line.split()) * 13 + 22)) for line in lines]
     if len(lengths) != len(scenes) or not all(type(n) is int and n > 0 for n in lengths):
         raise ValueError("Кадрын тоо буруу байна.")
-    icons = {}
     for i, scene in enumerate(scenes):
-        key = (subjects(lines[i]) or subjects(idea) or ["bulb"])[0]
-        icons[key] = "data:image/png;base64," + MASKS[key]
-        if not (pictures and pictures.get(i)):
-            with Image.open(io.BytesIO(base64.b64decode(MASKS[key]))) as mask:
-                glyph=Image.new('RGBA',mask.size,scene["accent"])
-                glyph.putalpha(mask.convert('L'))
-                data=io.BytesIO()
-                glyph.save(data,'PNG')
-                scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
-        scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
+        scene.update(frames=lengths[i], subtitle=lines[i])
         if not scene.get("recipe"):
             scene["recipe"]=recipe_for(scene.get("layout",""), scene.get("effect",""), i, len(scenes), lines[i])
         if plan:
             for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts',
-                          'layout','mood','metric','year','steps','template','recipe'):
+                          'layout','mood','metric','year','steps','template','recipe',
+                          'engine','sceneCode','codeSource','manimCode','seed'):
                 if extra in plan[i]:scene[extra]=plan[i][extra]
+        if not scene.get("sceneCode"):
+            filled=attach_procedural(idea,[scene])[0]
+            scene.update(engine=filled["engine"], sceneCode=filled["sceneCode"],
+                         codeSource=filled["codeSource"], seed=filled.get("seed"))
+            if filled.get("manimCode"):
+                scene["manimCode"]=filled["manimCode"]
         if pictures and pictures.get(i):
             scene["photo"] = picture_data(pictures[i])
             from media_assets import still
             with Image.open(io.BytesIO(still(pictures[i]))) as image:
                 scene["aspect"] = image.width/image.height
-    return dict(scenes=scenes, icons=icons, size=size, fade=transition, captions=captions)
+    return dict(scenes=scenes, size=size, fade=transition, captions=captions)
 
 
 def export_canvas_html(output, idea, lines, plan=None, **options):
     movie = timeline(idea, lines, plan, **options)
     template = Path(__file__).with_name("canvas_player.html").read_text(encoding="utf8")
     motion = WEB / "motion.js"
-    parts = [WEB / name for name in ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")]
+    parts = [WEB / name for name in ("vendor/three.min.js", "scene3d.js", "story_scene.js", "generative.js", "motion.js", "draw.js")]
     code = "\n".join(path.read_text(encoding="utf8") for path in parts if path.exists())
     data = json.dumps(movie, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
     rendered = template.replace("__DRAW__", code.replace("</script", "<\\/script")).replace("__RAINY_SCENES__", data)
@@ -295,7 +315,7 @@ def canvas_frames(movie, motion=False):
                 page.goto('https://rainy.invalid/')
             else:
                 page.set_content('<canvas></canvas>')
-            for name in (("motion-render.js",) if motion else ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")):
+            for name in (("motion-render.js",) if motion else ("vendor/three.min.js", "scene3d.js", "story_scene.js", "generative.js", "motion.js", "draw.js")):
                 if (WEB / name).is_file():
                     page.add_script_tag(path=WEB / name)
             player = "motionPlayer" if motion else "Rainy.player"
