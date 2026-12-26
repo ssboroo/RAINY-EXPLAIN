@@ -35,6 +35,9 @@ with sync_playwright() as p:
             ready()
             for tall in (False,True):
                 if tall:page.locator('#tall').click();ready()
+                if i in (14,56,57,58,119,124,132):
+                    for fraction in (.03,.24,.52,.73,.96):
+                        page.evaluate('t=>paint(length*t)',fraction)
                 page.evaluate('()=>paint(length*.29)')
                 out=page.evaluate("""()=>{const el=document.createElement('canvas');el.width=256;el.height=144;let c=el.getContext('2d');c.drawImage(screenCanvas,0,0,256,144);return el.toDataURL('image/webp',.83).split(',')[1]}""")
                 if not tall:Path('checks/%03d.webp'%i).write_bytes(base64.b64decode(out))

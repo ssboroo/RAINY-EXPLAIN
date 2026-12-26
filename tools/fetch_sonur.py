@@ -51,6 +51,25 @@ def fetch(dest):
     return dest
 
 
+def verified_copy(dest, cached):
+    expected = {
+        WANTED[0]: '3b4ed28350ac5ac2c90ef723a6b81563a3e123978174bc512c7675186eddf3ed',
+        WANTED[1]: 'bc67abb5a6b51372ac4e2885386ad58627822c088cda97e4f561ab3ef831576d',
+        'LICENSE.txt': '231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c'
+    }
+    cached = Path(cached)
+    for name, digest in expected.items():
+        f = cached / name
+        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
+            return False
+    copy_notice(dest)
+    for name in expected:
+        shutil.copyfile(cached / name, Path(dest) / name)
+    print("Verified Mongolian voice and license.")
+    return True
+
 if __name__ == "__main__":
     import sys
-    fetch(sys.argv[1] if len(sys.argv) > 1 else "desktop/voice")
+    dest = sys.argv[1] if len(sys.argv) > 1 else "desktop/voice"
+    if len(sys.argv) < 3 or not verified_copy(dest, sys.argv[2]):
+        fetch(dest)

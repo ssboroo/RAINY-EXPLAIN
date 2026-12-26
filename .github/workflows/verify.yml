@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -61,7 +62,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python tools/fetch_sonur.py voice
+      - name: Reuse the last verified voice or fetch from Sonur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [[ "$previous" =~ ^[0-9]+$ ]]; then
+            gh run download "$previous" --name Sonur --dir "$RUNNER_TEMP/sonur" || true
+          fi
+          python tools/fetch_sonur.py voice "$RUNNER_TEMP/sonur"
       - uses: actions/upload-artifact@v4
         with:
           name: Sonur

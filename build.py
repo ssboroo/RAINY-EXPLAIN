@@ -1,4 +1,5 @@
 """Package the 133 original deterministic scenes into a self-contained offline editor."""
+from app.vector import localize
 from pathlib import Path
 import json, base64, re, posixpath, math, gzip, collections
 from desktop.mongolian import LATIN_WORDS
@@ -91,7 +92,7 @@ for line in (A/'mn.txt').read_text(encoding='utf8').splitlines():
     assert '<head>' in scene and '<script type="module">' in scene
     scene=imports(scene,'/'+p.relative_to(E).as_posix())
     assert 'from "/core/' not in scene and 'from "three"' not in scene
-    scenes[sid]=scene
+    scenes[sid]=localize(i,scene)
     preview=Path('stats')/f'{i:03}.webp'
     rows.append(dict(i=i,id=sid,title=title,text=txt,tags=tags,cat=int(o['station'][:2]),duration=o['duration'],colors=o['palette'],image=previews.get(str(i)) or (b64(preview.read_bytes()) if preview.exists() else '')))
 assert len(scenes)==len(rows)==len(metadata)==133
