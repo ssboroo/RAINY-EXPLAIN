@@ -90,51 +90,6 @@ cinema.onclose = () => {
   player.load();
 };
 
-// Build a draft locally. No requests go to the licensing or payment service.
-const email = $('#email').textContent.trim();
-const order = $('#order');
-const notice = $('#notice');
-$('.address span').textContent = email;
-function compose(plan) {
-  let subject = 'Rainy Explain программын тухай';
-  let body = 'Сайн байна уу? Rainy Explain программын талаар тодруулах зүйл байна.\n\n';
-  $('#summary').hidden = !plan;
-  $('#order-title').textContent = plan ? 'Лицензийн хүсэлт' : 'Холбоо барих';
-  $('#explain').textContent = 'Программ, лиценз эсвэл суулгалтын талаар асуух зүйлээ бидэнд имэйлээр илгээгээрэй.';
-  if (plan) {
-    const period = $('h3', plan).textContent;
-    const total = $('strong', plan).textContent;
-    const term = plan.dataset.months === '12' ? '1 жилийн' : period + 'ын';
-    $('#summary span').textContent = period + ' · 1 компьютер';
-    $('#summary b').textContent = total;
-    subject = 'Rainy Explain 6.0 · ' + term + ' лицензийн хүсэлт';
-    body = 'Сайн байна уу? Rainy Explain 6.0 программын ' + term +
-      ' лицензийг нэг компьютерт авах хүсэлтэй байна.\n\nБагц — ' + period +
-      '\nНийт үнэ — ' + total + '\n\nБорлуулалт нээгдэхэд надад суулгах болон төлбөр төлөх заавар илгээнэ үү. Баярлалаа.';
-    $('#explain').textContent = 'Сонгосон багцын мэдээлэлтэй имэйлийг нээгээд илгээгээрэй. Борлуулалт нээгдэхэд лиценз авах зааврыг танд имэйлээр хүргэнэ.';
-  }
-  const encodedSubject = encodeURIComponent(subject);
-  const encodedBody = encodeURIComponent(body.replaceAll('\n', '\r\n'));
-  $('#compose').href = 'mailto:' + email + '?subject=' + encodedSubject + '&body=' + encodedBody;
-  $('#gmail').href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(email) +
-    '&su=' + encodedSubject + '&body=' + encodedBody;
-  notice.textContent = '';
-  order.showModal();
-}
-for (const button of all('[data-contact]')) button.onclick = () => compose();
-$('#copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(email);
-    notice.textContent = 'Имэйл хаягийг хууллаа.';
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents($('.address span'));
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
-    notice.textContent = 'Сонгосон хаягийг хуулна уу.';
-  }
-};
-
 // The seasonal backgrounds only change on request. Particles and falling water
 // run independently of the images, stopping when out of view or in a dialog.
 const scene = $('#landscape');
@@ -259,22 +214,6 @@ async function refreshAccount() {
     googleLogout.hidden = true;
   }
 }
-async function buyPlan(months) {
-  try {
-    if (!sessionToken()) {
-      location.href = LICENSE + '/auth/google?return_to=' + encodeURIComponent(location.origin + location.pathname + '#account');
-      return;
-    }
-    const plans = await licenseApi('/v6/plans');
-    const claim = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('');
-    const started = await licenseApi('/v6/start', {claim, device: ($('#accountDevice').value || '').trim(), months, amount: plans.prices[months]});
-    location.href = started.url;
-  } catch (error) {
-    accountStatus.textContent = error.message;
-    $('#account').scrollIntoView({block: 'center'});
-  }
-}
-for (const plan of all('[data-months]')) $('button', plan).onclick = () => buyPlan(+plan.dataset.months);
 if (googleLogin) {
   const params = new URLSearchParams(location.search);
   const handoff = params.get('handoff');
