@@ -67,9 +67,20 @@ window.Scene3D = (() => {
           new THREE.Vector3(0, 2.4, 0),
           new THREE.Vector3(Math.cos(i + 2) * 1.7, Math.sin(i) * 0.4, Math.sin(i + 2) * 1.7)
         );
-        scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.015, 6, false), new THREE.MeshBasicMaterial({color: accent})));
+        scene.add(new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 40, 0.045, 8, false),
+          new THREE.MeshBasicMaterial({color: 0xd7fbff})
+        ));
+        for (const point of [curve.v0, curve.v2]) {
+          const beacon = new THREE.Mesh(
+            new THREE.SphereGeometry(0.07, 16, 12),
+            new THREE.MeshStandardMaterial({color: accent, emissive: accent, emissiveIntensity: 1.4, roughness: 0.25})
+          );
+          beacon.position.copy(point).multiplyScalar(1.04);
+          scene.add(beacon);
+        }
       }
-      camera.position.set(Math.sin(t * 0.8) * 5.2, 1.3 + t * 0.4, Math.cos(t * 0.8) * 5.2);
+      camera.position.set(Math.sin(t * 0.8) * 6.3, 1.15 + t * 0.25, Math.cos(t * 0.8) * 6.3);
     } else if (recipe === '3d-science') {
       const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), new THREE.MeshStandardMaterial({color: 0xff8a62, emissive: 0x661808, roughness: 0.3}));
       scene.add(core);
@@ -144,7 +155,8 @@ window.Scene3D = (() => {
     ctx.fillStyle = '#f4f7ff';
     ctx.font = '700 ' + Math.round(Math.min(w, h) * 0.042) + 'px "Noto Sans","Segoe UI",Arial,sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(scene.title || scene.subtitle, w * 0.5, h * 0.12, w * 0.84);
+    const titleY = scene.recipe === '3d-globe' ? h * 0.07 : h * 0.12;
+    ctx.fillText(scene.title || scene.subtitle, w * 0.5, titleY, w * 0.84);
     if (movie.captions && scene.subtitle) {
       ctx.font = '500 ' + Math.round(Math.min(w, h) * 0.034) + 'px "Noto Sans","Segoe UI",Arial,sans-serif';
       ctx.fillText(scene.subtitle, w * 0.5, h * 0.88, w * 0.86);

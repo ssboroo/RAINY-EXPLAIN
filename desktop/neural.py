@@ -32,7 +32,7 @@ def _edge_wav(text, voice, dest):
     import edge_tts
 
     async def run(mp3):
-        await edge_tts.Communicate(text, voice).save(str(mp3))
+        await asyncio.wait_for(edge_tts.Communicate(text, voice).save(str(mp3)), timeout=12)
 
     with tempfile.TemporaryDirectory() as tmp:
         mp3 = Path(tmp) / "neural.mp3"

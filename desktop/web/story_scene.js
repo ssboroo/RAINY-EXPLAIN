@@ -3,14 +3,18 @@ window.StoryScene = (() => {
   const tau = Math.PI * 2;
   const clamp = t => Math.max(0, Math.min(1, t));
   function supports(recipe) { return recipe === 'story-parallax' || recipe === 'parallax-world'; }
+  function hasTerm(line, term) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(^|[^\\p{L}\\p{N}])' + escaped + '($|[^\\p{L}\\p{N}])', 'iu').test(line);
+  }
   function subjectOf(text) {
     const line = String(text || '');
-    if (/цаасан онгоц|онгоц|нис/.test(line)) return 'plane';
-    if (/пуужин|сансар|гараг|од/.test(line)) return 'rocket';
-    if (/бөмбөлөг|шувуу/.test(line)) return 'balloon';
-    if (/гэр|морь|монгол|тал/.test(line)) return 'ger';
-    if (/хот|улаанбаатар|барилга|гэрэл/.test(line)) return 'city';
-    if (/далай|нуур|долгион/.test(line)) return 'sea';
+    if (['цаасан онгоц', 'онгоц', 'нис', 'нислээ', 'нисэв', 'ниснэ'].some(term => hasTerm(line, term))) return 'plane';
+    if (['пуужин', 'сансар', 'гараг', 'од'].some(term => hasTerm(line, term))) return 'rocket';
+    if (['бөмбөлөг', 'шувуу'].some(term => hasTerm(line, term))) return 'balloon';
+    if (['гэр', 'морь', 'монгол', 'тал'].some(term => hasTerm(line, term))) return 'ger';
+    if (['хот', 'улаанбаатар', 'барилга', 'гэрэл'].some(term => hasTerm(line, term))) return 'city';
+    if (['далай', 'нуур', 'долгион'].some(term => hasTerm(line, term))) return 'sea';
     return 'plane';
   }
   function ridge(g, w, base, amp, seed, color) {

@@ -150,6 +150,7 @@ jobs:
           if ($LASTEXITCODE) {throw 'Activation gate failed'}
       - name: Verify eight installed render modes and bundled Qwen without external network
         if: steps.license.outputs.mode == 'test'
+        timeout-minutes: 20
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
           $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
@@ -174,14 +175,26 @@ jobs:
             Copy-Item native-window.png,native-preview.png samples/
           } finally {
             foreach ($rule in $rules) {Remove-NetFirewallRule -Name $rule.Name}
+            Get-Process -Name 'RAINY-Video-Studio' -ErrorAction SilentlyContinue | ForEach-Object {
+              cmd /c "taskkill /F /T /PID $($_.Id) >NUL 2>&1 & exit /b 0"
+            }
           }
       - name: Open installed editor and render MP4 with Mongolian audio
         if: steps.license.outputs.mode == 'test'
+        timeout-minutes: 20
         run: |
-          Remove-Item sample.mp4,sample.srt
-          $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
-          if (Test-Path failure.txt) { Get-Content failure.txt }
-          if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
+          Remove-Item sample.mp4,sample.srt -ErrorAction SilentlyContinue
+          $app=$null
+          try {
+            $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
+            if (Test-Path failure.txt) { Get-Content failure.txt }
+            if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
+          } finally {
+            if ($app -and -not $app.HasExited) { cmd /c "taskkill /F /T /PID $($app.Id) >NUL 2>&1 & exit /b 0" }
+            Get-Process -Name 'RAINY-Video-Studio' -ErrorAction SilentlyContinue | ForEach-Object {
+              cmd /c "taskkill /F /T /PID $($_.Id) >NUL 2>&1 & exit /b 0"
+            }
+          }
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
           New-Item -Type Directory -Force samples
           Copy-Item sample.mp4,sample.srt,sample.wav samples/

@@ -60,6 +60,9 @@ class Bridge(QObject):
 
 class Editor(QWebEngineView):
     def closeEvent(self,event):
+        if getattr(self,'testing',False):
+            event.accept()
+            return
         if self.session.busy:
             self.session.stop.set()
             event.ignore()
@@ -77,6 +80,7 @@ def launch(test=False):
         window=Editor()
         window.session=session
         window.dirty=False
+        window.testing=test
         window.setWindowTitle('RAINY EXPLAIN 6.0 Commercial')
         if sys.platform=='win32':
             from PySide6.QtWidgets import QFileIconProvider
