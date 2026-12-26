@@ -19,7 +19,7 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
-PRICES = {1:39000, 6:195000, 12:351000}
+PRICES = {1:39000, 6:199000, 12:349000}
 SENDER = 'business@rainy.studio'
 WIRE_URL = r'https://pay\.wire\.mn/[A-Za-z0-9_./?&=%-]+'
 ROOT = Path(os.environ.get('WEB_ORDER_DATA', '/data/rainy-web'))

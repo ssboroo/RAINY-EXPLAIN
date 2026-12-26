@@ -60,6 +60,9 @@ class Bridge(QObject):
 
 class Editor(QWebEngineView):
     def closeEvent(self,event):
+        if getattr(self,'testing',False):
+            event.accept()
+            return
         if self.session.busy:
             self.session.stop.set()
             event.ignore()
@@ -77,6 +80,7 @@ def launch(test=False):
         window=Editor()
         window.session=session
         window.dirty=False
+        window.testing=test
         window.setWindowTitle('RAINY EXPLAIN 6.0 Commercial')
         if sys.platform=='win32':
             from PySide6.QtWidgets import QFileIconProvider
@@ -131,7 +135,7 @@ def launch(test=False):
                 if test:
                     def play():
                         window.grab().save('native-window.png')
-                        page.runJavaScript("document.getElementById('oneWatch').click()")
+                        page.runJavaScript("if(!document.querySelector('#scenes .card'))document.getElementById('add').click();document.getElementById('oneWatch').click()")
                     QTimer.singleShot(700,play)
             if test and ready and value.get('playing') and not played:
                 played=True
@@ -140,7 +144,7 @@ def launch(test=False):
                     app.quit()
                 QTimer.singleShot(1250,capture)
         timer=QTimer(window)
-        timer.timeout.connect(lambda:page.runJavaScript("""JSON.stringify({playing:document.querySelector("#watchVideo")?.currentTime>0.12,ready:!!document.querySelector('#engines button')&&!!document.querySelector('#scenes .card'),dirty:!!document.querySelector('#dirty')?.textContent})""",observed))
+        timer.timeout.connect(lambda:page.runJavaScript("""JSON.stringify({playing:document.querySelector("#watchVideo")?.currentTime>0.12,ready:!!document.querySelector('#engines button')&&!!document.querySelector('#add'),dirty:!!document.querySelector('#dirty')?.textContent})""",observed))
         timer.start(450)
         def timeout():
             if not ready or (test and not played):app.exit(1)

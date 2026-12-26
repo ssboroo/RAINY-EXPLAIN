@@ -10,13 +10,13 @@ on:
       - 'commercial/EULA.mn.txt'
       - 'tools/prepare_agent.py'
       - 'tools/offline_runtime.py'
-      - 'tools/export_mn.py'
+      - 'tools/fetch_sonur.py'
+      - 'tools/fetch_tone.py'
       - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
-      - 'voice_pack.py'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
+    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'tools/fetch_tone.py', 'narration.py']
   workflow_dispatch:
     inputs:
       billing_origin:
@@ -31,29 +31,13 @@ permissions:
   contents: read
   actions: read
 jobs:
-  pack:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Reuse the trusted export while it exists. A clean build can recreate it.
-          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17460545141" --jq '.expired' | grep -qx false; then
-            echo 'run=50850943298' >> "$GITHUB_OUTPUT"
-          fi
   export:
-    needs: pack
-    if: needs.pack.outputs.run == ''
     uses: ./.github/workflows/voicepack.yml
   build:
-    needs: [pack, export]
-    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.export.result == 'success' || needs.pack.outputs.run != '') }}
+    needs: [export]
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
     runs-on: windows-latest
-    timeout-minutes: 55
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -90,31 +74,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           node build.mjs
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: RAINY-MN-ONNX
+          path: desktop/voice
+          github-token: ${{ github.token }}
       - name: Exercise all local engines before packaging
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
           $env:PYTHONUTF8 = "1"
           python -u desktop/verify_runtime.py
-      - uses: actions/checkout@v5
-        with:
-          repository: espeak-ng/espeak-ng
-          ref: fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba
-          path: speech-src
-          persist-credentials: false
-      - name: Build offline Mongolian synthesizer
-        run: |
-          cmake -S speech-src -B speechbuild -A x64 -DUSE_ASYNC=OFF -DBUILD_SHARED_LIBS=OFF -DUSE_MBROLA=OFF -DUSE_SPEECHPLAYER=OFF
-          cmake --build speechbuild --config Release --parallel 4
-          if ($LASTEXITCODE) { exit 1 }
-          New-Item -Type Directory desktop/speech
-          Copy-Item (Get-ChildItem speechbuild -Recurse -Filter espeak-ng.exe | Select-Object -First 1).FullName desktop/speech/
-          Copy-Item speechbuild/espeak-ng-data desktop/speech/ -Recurse
-          Copy-Item speech-src/COPYING desktop/speech/
-          Push-Location desktop/speech
-          ./espeak-ng.exe --path=. -v mn -w check.wav "Монгол хэл"
-          if ($LASTEXITCODE) { exit 1 }
-          Remove-Item check.wav
-          Pop-Location
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
@@ -122,7 +91,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python desktop/test_explain.py
           if ($LASTEXITCODE) { exit 1 }
-          python -c "import engine;engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',0,100,{})"
+          python -c "import subprocess,engine; subprocess.run([engine.encoder(),'-v','error','-f','lavfi','-i','sine=440:duration=0.7','tone.wav'],check=True); engine.render('sample.mp4','Өглөөний кофе',['Кофе захиалаарай.','Бид хүргэнэ.'],'auto',engine.RECORD_VOICE,100,{0:'tone.wav',1:'tone.wav'})"
           if ($LASTEXITCODE) { exit 1 }
           Get-Item sample.*
       - name: Verify commercial licensing
@@ -139,7 +108,7 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/speech:speech" --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-all edge_tts --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path dist)) { New-Item -Type Directory dist }
           Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force
@@ -158,13 +127,9 @@ jobs:
           Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
           Copy-Item desktop/Tabler-LICENSE.txt dist/
-          Copy-Item speech-src/COPYING dist/GPL-3.txt
-      - uses: actions/download-artifact@v4
-        with:
-          name: RAINY-MN-ONNX
-          path: dist/voice
-          run-id: ${{ needs.pack.outputs.run || github.run_id }}
-          github-token: ${{ github.token }}
+          Copy-Item desktop/voice dist/voice -Recurse -Force
+      - name: Keep Rainy voice license notices
+        run: Copy-Item dist/voice/LICENSE.txt dist/GPL-2.txt
       - name: Compile and install RAINY EXPLAIN
         run: |
           python desktop/test_tone_cpu.py
@@ -185,6 +150,7 @@ jobs:
           if ($LASTEXITCODE) {throw 'Activation gate failed'}
       - name: Verify eight installed render modes and bundled Qwen without external network
         if: steps.license.outputs.mode == 'test'
+        timeout-minutes: 20
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
           $app=Join-Path $homeDir 'RAINY-Video-Studio.exe'
@@ -209,14 +175,26 @@ jobs:
             Copy-Item native-window.png,native-preview.png samples/
           } finally {
             foreach ($rule in $rules) {Remove-NetFirewallRule -Name $rule.Name}
+            Get-Process -Name 'RAINY-Video-Studio' -ErrorAction SilentlyContinue | ForEach-Object {
+              cmd /c "taskkill /F /T /PID $($_.Id) >NUL 2>&1 & exit /b 0"
+            }
           }
       - name: Open installed editor and render MP4 with Mongolian audio
         if: steps.license.outputs.mode == 'test'
+        timeout-minutes: 20
         run: |
-          Remove-Item sample.mp4,sample.srt
-          $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
-          if (Test-Path failure.txt) { Get-Content failure.txt }
-          if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
+          Remove-Item sample.mp4,sample.srt -ErrorAction SilentlyContinue
+          $app=$null
+          try {
+            $app=Start-Process -FilePath "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe" -ArgumentList '--self-test' -Wait -PassThru
+            if (Test-Path failure.txt) { Get-Content failure.txt }
+            if ($app.ExitCode -or !(Test-Path passed.txt)) { throw 'Windows playback test failed' }
+          } finally {
+            if ($app -and -not $app.HasExited) { cmd /c "taskkill /F /T /PID $($app.Id) >NUL 2>&1 & exit /b 0" }
+            Get-Process -Name 'RAINY-Video-Studio' -ErrorAction SilentlyContinue | ForEach-Object {
+              cmd /c "taskkill /F /T /PID $($_.Id) >NUL 2>&1 & exit /b 0"
+            }
+          }
           Get-FileHash dist/RAINY-Video-Studio.exe | Format-List
           New-Item -Type Directory -Force samples
           Copy-Item sample.mp4,sample.srt,sample.wav samples/
@@ -230,6 +208,17 @@ jobs:
             release/*.exe
             release/SHA256.txt
           retention-days: 30
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.mode == 'test'
+        with:
+          name: RAINY-Explain-6.0-Test-Win64
+          compression-level: 0
+          path: |
+            release/*.exe
+            release/SHA256.txt
+          retention-days: 14
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

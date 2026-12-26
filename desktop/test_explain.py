@@ -25,7 +25,8 @@ def verify():
         photo=p/'photo.png'
         Image.new('RGB',(640,360),'teal').save(photo)
         out=p/'test.mp4'
-        render(out,title,SAMPLE,'auto',3,100,{i:str(wav) for i in range(len(SAMPLE))},pictures={0:str(photo)},music=str(wav))
+        from engine import RECORD_VOICE
+        render(out,title,SAMPLE,'auto',RECORD_VOICE,100,{i:str(wav) for i in range(len(SAMPLE))},pictures={0:str(photo)},music=str(wav))
         assert out.with_suffix('.srt').read_text(encoding='utf-8-sig').count('-->')==5
         assert out.with_suffix('.wav').stat().st_size>5000
         subprocess.run([encoder(),'-v','error','-i',str(out),'-map','0:a','-map','0:v','-f','null','-'],check=True)

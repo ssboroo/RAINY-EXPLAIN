@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
-from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
+from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,RECORD_VOICE
 from timeline_panel import TimelinePanel
 from creative_engine import export_canvas_html, local_plan, heuristic_plan
 
@@ -296,12 +296,12 @@ class Studio:
         content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
                         wrap='word',font=('Segoe UI',11))
         content.pack(fill='both',expand=True,padx=14,pady=12)
-        content.insert('1.0','Qwen2.5 Coder өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
+        content.insert('1.0','Qwen3 4B өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
                        'Загвар ажиллахгүй бол түлхүүр үгээр дүрслэл сонгоно.\n\n')
         def run_plan():
             try:
                 scenes=local_plan(title,lines)
-                source='Локал Qwen2.5 Coder'
+                source='Локал Qwen3 4B'
             except Exception:
                 scenes=heuristic_plan(title,lines)
                 source='Дүрмийн хөдөлгүүр (AI холбогдоогүй)'
@@ -341,7 +341,8 @@ class Studio:
 
     def refresh(self):
         self.pending=None
-        self.info.config(text={0:'Дотоод энгийн дуу',1:'Текстийг Microsoft руу илгээнэ.',2:'Текстийг Microsoft руу илгээнэ.',3:'Хэсэг бүрд бичлэг сонгоно.'}.get(self.voice.current(),'VITS   •   Интернэтгүй монгол дуу'))
+        from engine import RECORD_VOICE
+        self.info.config(text='Хэсэг бүрд бичлэг сонгоно.' if self.voice.current()==RECORD_VOICE else 'Rainy   •   Интернэтгүй монгол дуу')
         try:
             title,lines,style,*_=self.values()
             i=self.index=min(max(0,self.index),len(lines)-1)
@@ -367,7 +368,7 @@ class Studio:
         name=fd.askopenfilename(filetypes=[('Дуу','*.mp3 *.wav *.m4a *.ogg *.flac')])
         if name:
             self.records[self.index]=name
-            self.voice.current(3);self.refresh()
+            self.voice.current(RECORD_VOICE);self.refresh()
 
     def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12):
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None
@@ -410,12 +411,13 @@ class Studio:
                        insertbackground=ACCENT,font=('Segoe UI',12),padx=10,pady=10,relief='flat')
         script.grid(row=3,column=0,sticky='nsew',padx=20)
         voice=self.voice.current()
-        if voice==3:voice=DEFAULT_VOICE
+        from engine import RECORD_VOICE
+        if voice==RECORD_VOICE:voice=DEFAULT_VOICE
         opts=tk.Frame(box,bg=PANEL)
         opts.grid(row=4,column=0,sticky='ew',padx=20,pady=12)
         ratio=ttk.Combobox(opts,values=list(FORMATS),state='readonly',width=20)
         ratio.set(self.format.get());ratio.pack(side='right')
-        voices=ttk.Combobox(opts,values=[v for j,v in enumerate(VOICES) if j!=3],state='readonly',width=26)
+        voices=ttk.Combobox(opts,values=[v for j,v in enumerate(VOICES) if j!=RECORD_VOICE],state='readonly',width=26)
         voices.set(VOICES[voice]);voices.pack(side='left')
         bar=tk.Frame(box,bg=PANEL)
         bar.grid(row=5,column=0,sticky='ew',padx=20,pady=16)
@@ -498,10 +500,9 @@ class Studio:
         try:title,lines,style,voice,speed=self.values()
         except ValueError as e:msg.showwarning('Тайлбар',str(e));return
         i=self.index
-        if voice in [1,2] and not self.online_ok:
-            if not msg.askyesno('Онлайн дуу','Дуу үүсгэхээр тайлбарыг Microsoft руу илгээнэ. Энэ удаагийн ажиллагаанд зөвшөөрөх үү?'):return
         records=self.records.copy()
-        if voice==3:
+        from engine import RECORD_VOICE
+        if voice==RECORD_VOICE:
             for j in ([i] if listen else range(len(lines))):
                 if not Path(records.get(j,'')).is_file():
                     msg.showwarning('Бичлэг',f'{j+1}-р хэсгийн дууг сонгоно уу.');return
@@ -579,10 +580,9 @@ if __name__=='__main__':
             assert storyboard('Кофе','Шинэ амт. 20% хямдрал!')[1].splitlines()==['Шинэ амт.','20% хямдрал!']
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
-            from engine import CHIMEGE
-            assert DEFAULT_VOICE==70 and len(VOICES)==91
-            assert len(VOICES[4:82])==78 and set(CHIMEGE)==set(range(82,91))
-            assert all(VOICES[i].startswith("Чимэгэ") for i in CHIMEGE)
+            from engine import RECORD_VOICE
+            assert DEFAULT_VOICE==0 and len(VOICES)==9 and RECORD_VOICE==8
+            assert all(name.startswith("Rainy") for name in VOICES[:8])
             app.local.set('Бүтээгдэхүүн');app.set_style()
             app.edit_scene('copy');app.edit_scene(1)
             assert app.overrides=={0:'product',2:'product'}
@@ -602,10 +602,10 @@ if __name__=='__main__':
             asyncio.run(workspace.run_editor(test=True))
             render('sample.mp4','Өглөөний кофе',SAMPLE,'auto',DEFAULT_VOICE,100,{},
                    canvas_plan=heuristic_plan('Өглөөний кофе',SAMPLE))
-            render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',81,100,{})
+            render('voice-test.wav','Туршилт',['Өнөөдөр сайхан өдөр байна.'],'auto',DEFAULT_VOICE,100,{})
             assert Path('voice-test.wav').stat().st_size>5000
             from neural import synthesize
-            for speaker in range(78):
+            for speaker in range(6):
                 synthesize('Сайн байна уу?',speaker,Path('probe.wav'))
                 assert Path('probe.wav').stat().st_size>10000
             subprocess.run([encoder(),'-v','error','-i','sample.mp4','-map','0:v','-map','0:a','-f','null','-'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

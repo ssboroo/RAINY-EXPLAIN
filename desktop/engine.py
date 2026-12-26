@@ -1,11 +1,11 @@
 """Windows desktop renderer. One line per scene."""
-import contextlib, asyncio, os, shutil, subprocess as sp, tempfile, wave, sys
+import contextlib, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
-import chimege
-from neural import PACK, synthesize
-from narration import spoken, master
+from neural import NEURAL_LABELS, synthesize
+from narration import master
+from sonur import LABELS
 def stamp(t):
     ms=round(t*1000)
     return f'{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}'
@@ -13,14 +13,10 @@ def stamp(t):
 if sys.platform=='win32':
     os.environ.setdefault('FONT',str(Path(os.environ['WINDIR'])/'Fonts'/'arialbd.ttf'))
 
-VOICES=['Монгол · Дотоод','Есүй · Онлайн','Бат · Онлайн','Өөрийн бичлэг']
-if (PACK/'mn.onnx').is_file() and (PACK/'voice.json').is_file():
-    VOICES.extend(f'Монгол AI  ·  {i:02d}' for i in range(1,79))
-DEFAULT_VOICE=70 if len(VOICES)>70 else 0
-if DEFAULT_VOICE:VOICES[70]='Монгол AI 67 · Санал болгох'
-CHIMEGE={82+i:v for i,v in enumerate(chimege.VOICES)}
-if len(VOICES)==82:
-    VOICES.extend('Чимэгэ · '+('Эмэгтэй ' if v.startswith('F') else 'Эрэгтэй ')+v[-3]+' · Онлайн' for v in chimege.VOICES)
+VOICES=[*NEURAL_LABELS,*LABELS,'Өөрийн бичлэг']
+DEFAULT_VOICE=0
+RECORD_VOICE=len(VOICES)-1
+OFFLINE_VOICE=2
 from frames import STYLES
 @lru_cache
 def encoder():
@@ -31,34 +27,21 @@ def encoder():
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 
-def local_wav(line,file):
-    base=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))/'speech'
-    exe=base/'espeak-ng.exe'
-    if not exe.exists():raise RuntimeError('Дотоод дууны багц олдсонгүй.')
-    data=sp.check_output([str(exe),'--path=.', '-v','mn','-s','145','-g','3','--stdout','--stdin'],
-           cwd=base,input=spoken(line).encode('utf8'),timeout=60,stderr=sp.DEVNULL)
-    file.write_bytes(data)
-
 def audio(folder,i,line,voice,speed,record,profile='neutral',pitch=0):
     raw=folder/f'raw{i}.wav'
-    if voice==0:local_wav(line,raw)
-    elif voice in CHIMEGE:chimege.speak(line,CHIMEGE[voice],raw)
-    elif voice>=4:synthesize(line,voice-4,raw,profile)
-    elif voice in (1,2):
-        import edge_tts
-        raw=raw.with_suffix('.mp3')
-        name=['','mn-MN-YesuiNeural','mn-MN-BataaNeural'][voice]
-        try:asyncio.run(asyncio.wait_for(edge_tts.Communicate(spoken(line),name).save(str(raw)),65))
-        except Exception as exc:raise RuntimeError('Онлайн дууны үйлчилгээ холбогдсонгүй. Дотоод дууг сонгож дахин оролдоно уу.') from exc
-    else:
+    if voice==RECORD_VOICE:
         raw=Path(record)
         if not raw.is_file():raise ValueError(f'{i+1}-р хэсгийн бичлэгийг сонгоно уу.')
         raw=raw.resolve()
+    elif 0<=voice<RECORD_VOICE:
+        synthesize(line,voice,raw,profile)
+    else:
+        raise ValueError('Rainy хоолой сонгоно уу.')
     dest=folder/f'dub{i}.wav'
     try:
         master([raw],dest,speed,encoder(),pitch,profile)
     except (wave.Error,ValueError,sp.CalledProcessError) as exc:
-        if voice!=3:raise
+        if voice!=RECORD_VOICE:raise
         raise ValueError('Бичлэгийн формат, чанга сул болон уртыг шалгана уу. 65 секунд хүртэлх бичлэг сонгоорой.') from exc
     return dest
 
@@ -80,15 +63,19 @@ def assemble(folder,lines,voice,speed,records,progress,check,clip_provider=None,
     elapsed=0
     track=folder/'dub.wav'
     with wave.open(str(track),'wb') as mix:
-        mix.setparams((1,2,48000,0,'NONE',''))
+        channels=2
+        mix.setparams((channels,2,48000,0,'NONE',''))
         for i,line in enumerate(lines):
             check()
             part=clip_provider(i) if clip_provider else audio(folder,i,line,voice,speed,records.get(i,''))
             with wave.open(str(part),'rb') as w:
                 count=w.getnframes()
                 frames=(count+1599)//1600+pause
-                mix.writeframes(w.readframes(count))
-                mix.writeframes(bytes(2*(1600*frames-count)))
+                data=w.readframes(count)
+                if w.getnchannels()==1:
+                    data=b''.join(data[j:j+2]*channels for j in range(0,len(data),2))
+                mix.writeframes(data)
+                mix.writeframes(bytes(2*channels*(1600*frames-count)))
             start=elapsed
             elapsed+=frames
             durations.append(frames)

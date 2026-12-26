@@ -69,7 +69,7 @@ def combine(target,doc,prepared,check,progress):
         track=mix_audio(folder,lengths,doc['music'],doc['volume'])
         final=work/'final.mp4'
         rt.execute([encoder(),'-v','error','-f','concat','-safe','1','-i','list.txt','-i',str(track.resolve()),
-                    '-map','0:v:0','-map','1:a:0','-vf','fps=30,setpts=N/(30*TB)','-t',str(total/30),
+                    '-map','0:v:0','-map','1:a:0','-vf','fps=30,setpts=N/(30*TB)','-r','30','-t',str(total/30),
                     '-c:v','libx264','-crf','14','-pix_fmt','yuv420p','-preset','fast','-c:a','aac',
                     '-ar','48000','-b:a','256k','-movflags','+faststart',str(final)],work,check)
         check()

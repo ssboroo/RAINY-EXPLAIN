@@ -27,12 +27,23 @@ def stage():
     (ROOT/'dist/EULA.txt').write_text((ROOT/'commercial/EULA.mn.txt').read_text('utf8'),encoding='utf-8-sig')
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('mode='+('test' if (ROOT/'test-activation.tmp').exists() else 'seller'),file=out)
 
+def expire_trial():
+    import time
+    import trial6
+    from trust6 import PUBLIC
+    folder=lic.directory()
+    device=pc()
+    now=int(time.time())
+    current=trial6.read(folder,device,PUBLIC,now)
+    if current:
+        trial6.write(folder,dict(current,expires=now-1,seen=now),device,PUBLIC)
+
 def smoke(app):
     from trust6 import PUBLIC
     def probe(expected):
         rc=subprocess.run([app,'--license-check'],timeout=90).returncode
         if rc!=expected:raise RuntimeError(f'Activation check {rc} instead of {expected}')
-    probe(6)
+    probe(0)
     f=ROOT/'test-activation.tmp'
     if f.exists():
         token=f.read_text('ascii')
@@ -41,10 +52,15 @@ def smoke(app):
         data=lic.directory()/'license.json'
         original=data.read_bytes()
         data.write_text('{"token":"invalid","seen":0}')
+        expire_trial()
         probe(6)
         data.write_bytes(original)
-        print('Tested absent, valid and invalid license on installed app.')
-    else:print('Verified locked customer installation. Private key remains with seller.')
+        probe(0)
+        print('Tested trial, valid and invalid license on installed app.')
+    else:
+        expire_trial()
+        probe(6)
+        print('Verified trial then locked customer installation. Private key remains with seller.')
 if __name__=='__main__':
     if sys.argv[1]=='stage':stage()
     elif sys.argv[1]=='smoke':smoke(sys.argv[2])

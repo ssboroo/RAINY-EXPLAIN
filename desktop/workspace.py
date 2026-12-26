@@ -21,22 +21,22 @@ import pro
 VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
-from engine import CHIMEGE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
 AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
-DEMO = ["Нарны аймгийн зургаа дахь гараг бол Санчир.",
-        "Түүний цагираг мөс, чулуулгаас бүрддэг.",
-        "Гараг нарыг тойрохдоо бараг 30 жил зарцуулдаг.",
-        "Түүний дагуул Титан өтгөн агаар мандалтай.",
-        "Санчирыг дурангаар ажиглаарай."]
+def blank():
+    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
+                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
+                voiceSchema=3, scenes=[])
 
 
 def fresh(title, lines):
     return dict(title=title, size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
-                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10, scenes=creative.heuristic_plan(title, lines))
+                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
+                voiceSchema=3, scenes=creative.heuristic_plan(title, lines))
 
 
 def normalize(doc):
@@ -58,13 +58,18 @@ def normalize(doc):
         value = doc.get(key, clean[key])
         if type(value) is not int or value not in choices:
             raise ValueError("Төслийн тохиргоо буруу байна.")
-        clean[key] = DEFAULT_VOICE if key=="voice" and (value in (1,2) or value>=82) else value
+        clean[key] = RECORD_VOICE if key=="voice" and value==3 and doc.get("voiceSchema") not in (2, 3) else (
+            DEFAULT_VOICE if key=="voice" and value not in range(len(VOICES)) else value)
     clean["profile"]=doc.get("profile","neutral")
     if clean["profile"] not in VOICE_PROFILES:
         raise ValueError("Уншлагын горим буруу байна.")
     if tuple(doc["size"]) not in FORMATS.values():
         raise ValueError("Видеоны хэмжээ буруу байна.")
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
+    for key in ("template","recipe","mood"):
+        value=doc.get(key)
+        if isinstance(value,str) and value.strip():
+            clean[key]=value.strip()[:80]
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
         for field in ("visualPrompt","aiReading"):
@@ -98,9 +103,11 @@ def normalize(doc):
         if renderer not in ("",*orchestration.ENGINES):raise ValueError("Хөдөлгүүрээ шалгана уу.")
         if renderer:scene["renderer"]=renderer
         speaker=scenes[i].get("speaker",-1)
+        if speaker==3 and doc.get("voiceSchema") not in (2, 3):
+            speaker=RECORD_VOICE
         if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
-        scene["speaker"]=-1 if speaker in (1,2) or speaker>=82 else speaker
+        scene["speaker"]=-1 if speaker not in range(len(VOICES)) else speaker
         read_as=scenes[i].get("readAs","").strip()
         if read_as:
             if len(read_as.splitlines())!=1:raise ValueError("Дуудлагыг нэг мөрөнд оруулна уу.")
@@ -133,9 +140,31 @@ def read_project(path):
             for field in ("picture","record"):
                 scene[field] = data.get(field+"s",{}).get(str(i),"")
         data = doc
-    if data.get("voice",0) >= len(VOICES):
+    if data.get("voiceSchema")!=3:
+        voice=data.get("voice", DEFAULT_VOICE)
+        if data.get("voiceSchema")!=2:
+            voice=6 if voice==3 else voice
+            for scene in data.get("scenes") or []:
+                if scene.get("speaker")==3:
+                    scene["speaker"]=6
+        data["voice"]=_schema3_voice(voice)
+        data["voiceSchema"]=3
+        for scene in data.get("scenes") or []:
+            speaker=scene.get("speaker",-1)
+            scene["speaker"]=-1 if speaker==-1 else _schema3_voice(speaker)
+    elif data.get("voice",0) not in range(len(VOICES)):
         data["voice"] = DEFAULT_VOICE
     return normalize(data)
+
+
+def _schema3_voice(value):
+    if value==6:
+        return RECORD_VOICE
+    if isinstance(value,int) and 0<=value<=5:
+        return value+2
+    if isinstance(value,int) and value in range(len(VOICES)):
+        return value
+    return DEFAULT_VOICE
 
 
 def voice_for(doc,scene):
@@ -146,9 +175,9 @@ def voice_for(doc,scene):
 def clip_key(doc,scene):
     speaker=voice_for(doc,scene)
     value=scene.get("readAs") or scene["subtitle"]
-    if speaker==3 and scene.get("aiReading") and scene["aiReading"]!=value.strip():
+    if speaker==RECORD_VOICE and scene.get("aiReading") and scene["aiReading"]!=value.strip():
         raise ValueError("Яриа өөрчлөгдсөн байна. Дуу цэснээс өөрийн AI хоолойгоор дахин уншуулна уу.")
-    if speaker==3:
+    if speaker==RECORD_VOICE:
         p=Path(scene.get("record",""))
         if not p.is_file():
             raise ValueError("Өөрийн бичлэг сонгосон үзэгдэлд дуу оруулна уу.")
@@ -206,6 +235,8 @@ class Session:
         self.allowed.add(str(p.resolve()))
 
     def validate(self, doc):
+        if not isinstance(doc, dict) or not doc.get("scenes"):
+            raise ValueError("Эхлээд үзэгдэл нэмнэ үү.")
         doc = normalize(doc)
         for name in [doc["music"], *(u["asset"] for s in doc["scenes"] for u in s["underlays"]), *(s[k] for s in doc["scenes"] for k in ("picture","record","asset"))]:
             if name and (str(name).startswith(("//","\\")) or str(Path(name).resolve()) not in self.allowed):
@@ -418,6 +449,24 @@ class Session:
             subprocess.Popen([sys.executable,'--license'])
             return True
         if action=="license6":return licensing6.summary()
+        if action=="google6":
+            try:
+                from trust6 import ORIGIN
+            except ImportError:
+                ORIGIN=''
+            if not ORIGIN:raise ValueError('Google нэвтрэлт энэ хувилбарт тохируулаагүй.')
+            from google6 import sign_in
+            data=await asyncio.to_thread(sign_in,ORIGIN)
+            return licensing6.summary() | dict(email=data.get('email') or '',synced=bool(data.get('serial')))
+        if action=="sync6":
+            from trust6 import ORIGIN
+            from google6 import sync
+            data=sync(ORIGIN)
+            return licensing6.summary() | dict(email=data.get('email') or '',synced=bool(data.get('serial')))
+        if action=="logout6":
+            from google6 import sign_out
+            sign_out()
+            return licensing6.summary()
         if action=="renew6":
             from serial6 import display
             result=licensing6.check(args['serial'])
@@ -449,8 +498,10 @@ class Session:
         if action in ('searchIcons','useIcon'):return pro.library(action,args,self)
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
-            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
-                        chimege=bool(os.getenv("CHIMEGE_TOKEN")),sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
+            from templates import catalog
+            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
+                        recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
+                        templates=catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -460,6 +511,12 @@ class Session:
             return
         if action=="suggest":
             return creative.heuristic_plan(args["title"],args["lines"])
+        if action=="templates":
+            from templates import catalog
+            return catalog()
+        if action=="template":
+            from templates import apply
+            return normalize(apply(args if isinstance(args,str) else args.get("id","")))
         if action=="new" and args.get("auto") and not args["script"].strip():
             if self.busy:raise ValueError("Боловсруулж байна.")
             self.busy=True
@@ -576,7 +633,7 @@ async def mount(context, page, session):
         if not url.startswith(ORIGIN):
             return await req.abort()
         key = url[len(ORIGIN):] or "index.html"
-        if key in ("index.html","editor.js","editor.css","draw.js","motion.js"):
+        if key in ("index.html","editor.js","editor.css","draw.js","motion.js","scene3d.js","story_scene.js","vendor/three.min.js"):
             path = creative.WEB/key
             if key=="motion.js" and not path.exists():
                 return await req.fulfill(content_type="application/javascript",body="")
@@ -614,7 +671,7 @@ async def mount(context, page, session):
     await context.route("**/*",route)
     await page.expose_binding("studio",bridge)
     await page.goto(ORIGIN)
-    await page.wait_for_selector("#scenes .card",timeout=15000)
+    await page.wait_for_selector("#add",timeout=15000)
 
 
 async def run_editor(test=False):
@@ -650,6 +707,9 @@ async def run_editor(test=False):
                         assert await page.locator("#engines button:enabled").count()==5+len(MODES)
                         assert await page.locator("#type option").count()==10+len(MODES)
                         await page.screenshot(path="samples/engines/editor.png")
+                        await page.click('[data-tab="script"]')
+                        await page.click("#add")
+                        await page.wait_for_selector("#scenes .card")
                         await page.keyboard.press("Control+Enter")
                         await page.wait_for_selector("#sampleInfo",timeout=45000)
                         await page.screenshot(path="samples/engines/voice.png")
@@ -657,10 +717,13 @@ async def run_editor(test=False):
                         await page.wait_for_selector("#bindings .row")
                         await page.keyboard.press("Escape")
                         await page.click('[data-tab="script"]')
+                    if await page.locator(".card").count()==0:
+                        await page.click("#add")
+                        await page.wait_for_selector("#scenes .card")
                     await page.click("#copy")
-                    assert await page.locator(".card").count()==len(DEMO)+1
+                    assert await page.locator(".card").count()==2
                     await page.click("#undo")
-                    assert await page.locator(".card").count()==len(DEMO)
+                    assert await page.locator(".card").count()==1
                 elif not page.is_closed():
                     await page.wait_for_event("close",timeout=0)
             finally:

@@ -4,7 +4,7 @@ from pathlib import Path
 from email.message import EmailMessage
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from serial6 import PRODUCT,FORMAT,MONTHS,end_date,parse_pc,verify,display,save
+from serial6 import PRODUCT,FORMAT,PLAN_LABEL,end_date,parse_pc,verify,display,save
 ROOT=Path(os.getenv('LOCALAPPDATA',Path.home()))/'RainySeller6'
 def unlock(root,password,create=False):
     root.mkdir(parents=True,exist_ok=True)
@@ -37,7 +37,7 @@ def issue(root,key,ref,email,device,months,paid,now=None,wire=False):
     if paid is not True:raise ValueError('Эхлээд төлбөр орсныг шалгаж баталгаажуулна уу.')
     ref=ref.strip().upper()
     if not re.fullmatch(r'[A-Z0-9._-]{3,64}',ref):raise ValueError('Гүйлгээний дугаар 3–64 латин үсэг, тоо эсвэл . _ - агуулна.')
-    if wire:email='wire:'+device.strip().upper()
+    if wire:email=address(email.strip()) if email else 'wire:'+device.strip().upper()
     else:email=address(email.strip())
     device=device.strip().upper()
     ident=parse_pc(device)
@@ -50,7 +50,8 @@ def issue(root,key,ref,email,device,months,paid,now=None,wire=False):
             if old:
                 if (old['email'],old['pc'],old['months'])!=(email,device,months):raise ValueError('Энэ гүйлгээ өөр захиалгад ашиглагдсан байна.')
                 return dict(old)
-            last=db.execute('SELECT max(expires) FROM orders WHERE pc=? AND email=? COLLATE NOCASE',(device,email)).fetchone()[0]
+            if wire:last=db.execute('SELECT max(expires) FROM orders WHERE pc=?',(device,)).fetchone()[0]
+            else:last=db.execute('SELECT max(expires) FROM orders WHERE pc=? AND email=? COLLATE NOCASE',(device,email)).fetchone()[0]
             expires=end_date(max(now,last or 0),months)
             payload=struct.pack(FORMAT,ident,hashlib.sha256(ref.encode()).digest()[:12],now,expires,months)
             token='RE6-'+base64.urlsafe_b64encode(payload+key.sign(PRODUCT+payload)).decode().rstrip('=')
@@ -63,7 +64,7 @@ def message(order,user):
     m=EmailMessage()
     m['To']=address(order['email'])
     m['From']=address(user)
-    m['Subject']='RAINY EXPLAIN 6.0 · '+str(order['months'])+' сарын лиценз'
+    m['Subject']='RAINY EXPLAIN 6.0 · '+PLAN_LABEL[order['months']]+' лиценз'
     m.set_content(f"""Сайн байна уу?
 
 Таны төлбөр баталгаажлаа. Захиалга {order['ref']}.

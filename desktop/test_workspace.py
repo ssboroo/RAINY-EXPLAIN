@@ -94,7 +94,8 @@ class Planning(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             root=Path(root)
             doc=fresh("Кофе",LINES)
-            doc["voice"]=3
+            from engine import RECORD_VOICE
+            doc["voice"]=RECORD_VOICE
             for i,s in enumerate(doc["scenes"]):
                 s["record"]=str(root/f"in{i}.wav")
                 subprocess.run([encoder(),"-v","error","-f","lavfi","-i",

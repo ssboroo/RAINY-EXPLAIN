@@ -3,7 +3,7 @@ WORKDIR /app
 COPY billing/requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt && useradd -u 10500 -m rainy && mkdir /data && chown rainy /data
 COPY commercial/serial6.py commercial/issuer6.py /app/commercial/
-COPY billing/server.py /app/billing/
+COPY billing/server.py billing/google_auth.py /app/billing/
 USER rainy
 VOLUME ["/data"]
 EXPOSE 8080

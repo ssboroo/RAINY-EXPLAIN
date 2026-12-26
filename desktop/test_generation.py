@@ -41,10 +41,11 @@ class Generation(TestCase):
         self.assertEqual(len(result),2)
         self.assertNotEqual(result[0][1],str(self.ref))
         shot=self.doc['scenes'][0]
-        shot.update(speaker=3,record=result[0][1],aiReading=shot['subtitle'])
+        from engine import RECORD_VOICE
+        shot.update(speaker=RECORD_VOICE,record=result[0][1],aiReading=shot['subtitle'])
         doc=self.s.validate(self.doc)
         self.assertNotIn('Миний жишээ',json.dumps(doc,ensure_ascii=False))
-        self.assertEqual(clip_key(doc,doc['scenes'][0])[0],3)
+        self.assertEqual(clip_key(doc,doc['scenes'][0])[0],RECORD_VOICE)
         shot['subtitle']='Шинэ текст.'
         with self.assertRaises(ValueError):clip_key(self.doc,shot)
 

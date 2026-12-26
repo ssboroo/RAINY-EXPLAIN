@@ -4,14 +4,15 @@ from pathlib import Path
 from array import array
 from PIL import Image
 import pro, local_runtime as rt, ai_worker
-from engine import encoder,DEFAULT_VOICE
+from engine import encoder,DEFAULT_VOICE,RECORD_VOICE
 from neural import synthesize
 
 
 PACKS=('voice','art')
 TONE=rt.ROOT.parent/'tone'
 def ready(pack):
-    return pack=='art' or (pack=='voice' and DEFAULT_VOICE>3 and all((TONE/p).is_file() for p in ('converter.onnx','ref_encoder.onnx')))
+    from sonur import ready
+    return pack=='art' or (pack=='voice' and ready(0) and all((TONE/p).is_file() for p in ('converter.onnx','ref_encoder.onnx')))
 
 def invoke(session,pack,tmp,job):
     if pack=='voice':
@@ -20,7 +21,7 @@ def invoke(session,pack,tmp,job):
             session.check()
             raw=tmp/'raw.wav'
             # Never use an online voice or the reference recording as the script.
-            synthesize(line,job['speakers'][i]-4,raw,job['profile'])
+            synthesize(line,job['speakers'][i],raw,job['profile'])
             src=tmp/f'source{i}.wav'
             rt.execute([encoder(),'-nostdin','-v','error','-i',str(raw),'-ac','1','-ar','22050','-c:a','pcm_s16le',src.name],tmp,session.check)
             sources.append((src,tmp/f'{i}.wav'))
@@ -76,8 +77,8 @@ def generate(session,doc,args,pack):
             speakers=[]
             for i in ids:
                 candidate=scenes[i].get('speaker',-1)
-                if not 4<=candidate<=81:candidate=doc.get('voice',DEFAULT_VOICE)
-                speakers.append(candidate if 4<=candidate<=81 else DEFAULT_VOICE)
+                if candidate not in range(RECORD_VOICE):candidate=doc.get('voice',DEFAULT_VOICE)
+                speakers.append(candidate if candidate in range(RECORD_VOICE) else DEFAULT_VOICE)
             job=dict(lines=[(scenes[i].get('readAs') or scenes[i]['subtitle']) for i in ids],
                      speakers=speakers,profile=doc.get('profile','clear'))
             ext='.wav'

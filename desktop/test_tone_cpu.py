@@ -3,14 +3,14 @@ if __name__=='__main__':
     from pathlib import Path
     import sys,tempfile,subprocess
     sys.path.insert(0,str(Path.cwd()))
-    import neural,ai_worker
+    import neural,ai_worker,sonur
     from engine import encoder
     from generation import verify_wav
-    neural.PACK=Path('dist/voice')
+    sonur.PACK=Path('dist/voice')
     with tempfile.TemporaryDirectory() as root:
         p=Path(root)
         for i,text in enumerate(['Тал нутагт хавар ирж, ногоо ургаж эхэллээ.','Өнөөдөр бид уулын орой дээр нар мандахыг харлаа.']):
-            neural.synthesize(text,[4,66][i],p/'raw.wav','clear')
+            neural.synthesize(text,[0,3][i],p/'raw.wav','clear')
             subprocess.run([encoder(),'-y','-v','error','-i',str(p/'raw.wav'),'-ar','22050','-ac','1',str(p/f'{i}.wav')],check=True)
         ai_worker.convert(Path('dist/tone'),p/'0.wav',[(p/'1.wav',p/'out.wav')],lambda:None,print)
         verify_wav(p/'out.wav')

@@ -187,3 +187,46 @@ const dialogs = new MutationObserver(syncMotion);
 for (const dialog of all('dialog')) dialogs.observe(dialog, {attributes:true, attributeFilter:['open']});
 measure();
 syncMotion();
+
+const LICENSE = 'https://license.rainy.studio';
+const accountStatus = $('#accountStatus');
+const googleLogin = $('#googleLogin');
+const googleLogout = $('#googleLogout');
+function sessionToken() { return sessionStorage.getItem('rainy_session') || ''; }
+function setSession(token) { if (token) sessionStorage.setItem('rainy_session', token); else sessionStorage.removeItem('rainy_session'); }
+async function licenseApi(path, payload) {
+  const headers = {'Content-Type': 'application/json'};
+  const token = sessionToken();
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const response = await fetch(LICENSE + path, {method: payload ? 'POST' : 'GET', headers, body: payload ? JSON.stringify(payload) : undefined});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || 'Холбогдож чадсангүй');
+  return data;
+}
+async function refreshAccount() {
+  if (!accountStatus) return;
+  try {
+    const data = await licenseApi('/v6/account');
+    accountStatus.textContent = data.email + (data.until ? ' · ' + data.plan + ' · ' + data.until : ' · Идэвхтэй лиценз алга');
+    googleLogout.hidden = false;
+  } catch (error) {
+    accountStatus.textContent = 'Нэвтрээгүй. Эхний 1 хоногийн туршилт нэвтрэх шаардлагагүй.';
+    googleLogout.hidden = true;
+  }
+}
+if (googleLogin) {
+  const params = new URLSearchParams(location.search);
+  const handoff = params.get('handoff');
+  googleLogin.onclick = () => { location.href = LICENSE + '/auth/google?return_to=' + encodeURIComponent(location.origin + location.pathname); };
+  googleLogout.onclick = async () => { try { await licenseApi('/auth/logout', {}); } catch (error) {} setSession(''); refreshAccount(); };
+  (async () => {
+    if (handoff) {
+      try {
+        const data = await licenseApi('/auth/handoff', {code: handoff});
+        setSession(data.token);
+        history.replaceState({}, '', location.pathname + location.hash);
+      } catch (error) { accountStatus.textContent = error.message; }
+    }
+    refreshAccount();
+  })();
+}

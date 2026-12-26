@@ -33,6 +33,7 @@
       <a href="#demo">Жишээ видео</a>
       <a href="#tools">Боломжууд</a>
       <a href="#plans">Багц, үнэ</a>
+      <a href="#account">Бүртгэл</a>
       <a href="#faq">Түгээмэл асуулт</a>
     </div>
     <div class="nav-actions">
@@ -124,24 +125,36 @@
         <strong>39,000 ₮</strong>
         <p>Сард 39,000 ₮</p>
         <div>Нэг сарын эрх</div>
-        <button class="btn glass" aria-label="1 сарын багц сонгох">Багц сонгох</button>
+        <button class="btn glass" aria-label="1 сарын багц сонгох">QPay-ээр төлөх</button>
       </article>
       <article data-months="6">
         <h3>6 сар</h3>
-        <strong>195,000 ₮</strong>
-        <p>Сард 32,500 ₮</p>
-        <div>1 сарын хөнгөлөлт · 39,000 ₮</div>
-        <button class="btn glass" aria-label="6 сарын багц сонгох">Багц сонгох</button>
+        <strong>199,000 ₮</strong>
+        <p>180 хоног</p>
+        <div>Ойролцоогоор 15% хямд</div>
+        <button class="btn glass" aria-label="6 сарын багц сонгох">QPay-ээр төлөх</button>
       </article>
       <article data-months="12" class="year">
         <h3>1 жил</h3>
-        <strong>351,000 ₮</strong>
-        <p>Сард 29,250 ₮</p>
-        <div>3 сарын хөнгөлөлт · 117,000 ₮</div>
-        <button class="btn primary" aria-label="1 жилийн багц сонгох">Багц сонгох</button>
+        <strong>349,000 ₮</strong>
+        <p>365 хоног</p>
+        <div>Ойролцоогоор 25% хямд</div>
+        <button class="btn primary" aria-label="1 жилийн багц сонгох">QPay-ээр төлөх</button>
       </article>
     </div>
-    <p class="note" id="availability">Программын лицензийн цонхноос эрхээ идэвхжүүлнэ.</p>
+    <p class="note" id="availability">Эхний 1 хоног үнэгүй. Дараа нь Google-ээр нэвтэрч QPay-ээр төлнө.</p>
+  </section>
+  <section class="wrap section" id="account">
+    <h2>Gmail хаягаар лиценз</h2>
+    <p class="sub">Google-ээр нэвтэрч QPay-ээр төлнө. Төлбөр баталгаажмагц лиценз таны Gmail хаяг дээр бүртгэгдэнэ.</p>
+    <div class="accountBox">
+      <p id="accountStatus">Нэвтрээгүй. Эхний 1 хоногийн туршилт нэвтрэх шаардлагагүй.</p>
+      <div class="accountActions">
+        <button class="btn primary" id="googleLogin" type="button">Google-ээр нэвтрэх</button>
+        <button class="btn glass" id="googleLogout" type="button" hidden>Гарах</button>
+      </div>
+      <label class="deviceField">Компьютерийн код<input id="accountDevice" maxlength="50" placeholder="PC6-…"></label>
+    </div>
   </section>
   <section id="faq" class="wrap section split">
     <div>
@@ -151,7 +164,7 @@
     <div class="questions">
       <details>
         <summary>Лицензээ хэрхэн авах вэ?</summary>
-        <p>Программ дотор «Wire.mn • Төлөх / шалгах» дээр дарж төлнө. Админ батлахад эрх автоматаар идэвхжинэ. Сайтаар авах бол багцаа сонгоод имэйл, PC6 кодоо оруулж Wire.mn-ээр төлнө. Баталгаажсаны дараа ирсэн RE6 түлхүүр эсвэл .rainylic файлыг программд оруулж идэвхжүүлээрэй.</p>
+        <p>Анх ажиллуулахад 1 хоног үнэгүй туршина. Дараа нь Google-ээр нэвтэрч QPay-ээр төлнө. Лиценз Gmail хаяг дээр бүртгэгдэж, программд дахин нэвтрэхэд автоматаар идэвхжинэ.</p>
       </details>
       <details>
         <summary>PC6 кодоо хаанаас авах вэ?</summary>
@@ -226,7 +239,7 @@
   <div id="inapp-panel">
     <ol>
       <li>Rainy Explain 6.0-ийн лицензийн цонхыг нээнэ.</li>
-      <li>«Wire.mn • Төлөх / шалгах» дээр дараад <b id="period"></b> багцаа сонгоно.</li>
+      <li>«QPay-ээр төлөх / сунгах» дээр дараад <b id="period"></b> багцаа сонгоно.</li>
       <li>Дүнгээ шалгаж төлнө. Админ батлахад тухайн компьютерт лиценз идэвхжинэ.</li>
     </ol>
   </div>
@@ -238,10 +251,10 @@
       <input id="device" type="text" placeholder="PC6-…" maxlength="50" autocomplete="off" spellcheck="false" required aria-describedby="pc-info">
       <small id="pc-info">Программын лицензийн цонхноос «PC6 код хуулах» дээр дарна уу.</small>
       <p>Төлбөрийг админ батлахад RE6 түлхүүр болон .rainylic файл дээрх имэйлд очно.</p>
-      <button type="submit" id="pay" class="btn primary" disabled>Wire.mn-ээр төлөх</button>
+      <button type="submit" id="pay" class="btn primary" disabled>QPay-ээр төлөх</button>
     </form>
     <div role="status" id="checkout-message"></div>
-    <a class="btn primary" id="reopen" target="_blank" rel="noopener noreferrer" hidden>Wire.mn нээх</a>
+    <a class="btn primary" id="reopen" target="_blank" rel="noopener noreferrer" hidden>QPay нээх</a>
     <button id="check" class="btn glass" hidden>Төлөв шалгах</button>
     <button id="finish" hidden>Захиалгыг хаах</button>
   </div>

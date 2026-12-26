@@ -16,8 +16,10 @@ SCHEMA = {"type":"object","properties":{
 
 def choose_code(prompt,max_tokens):
     details=prompt.partition("- Title:")[2][:540]
-    decision=infer("Illustrate this lesson in Manim. Select a visual and entrance. "
-                   "Use orbit for astronomy, bars for numbers, chain for steps. "
+    decision=infer("Монгол хичээлийг Manim-аар дүрсэл. Visual болон entrance сонго. "
+                   "Illustrate this Mongolian lesson in Manim. Select a visual and entrance. "
+                   "Use orbit for astronomy or atoms, bars for numbers and KPI, chain for steps and timelines. "
+                   "Do not treat historical years as chart values. "
                    f"Visuals {MOTIFS}. Entrances {ENTRANCES}. "
                    'Output JSON {"visual":"chain","entrance":"draw"}.\n'+details,
                    SCHEMA,lambda:None)

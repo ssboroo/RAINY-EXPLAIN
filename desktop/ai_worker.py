@@ -1,4 +1,4 @@
-"""Compact OpenVoice V2 inference over a local VITS track. No network or remote code."""
+"""Compact OpenVoice V2 inference over a local Rainy track. No network or remote code."""
 import wave
 from pathlib import Path
 from functools import lru_cache

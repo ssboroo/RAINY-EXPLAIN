@@ -1,16 +1,16 @@
 """Offline signed entitlements. No signing material in client deployments."""
-import base64,calendar,datetime as dt,hashlib,os,re,struct,tempfile,time
+import base64,datetime as dt,hashlib,os,re,struct,tempfile,time
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 PRODUCT=b'RAINY EXPLAIN Commercial/v6/'
 FORMAT='>16s12sQQB'
 MONTHS=(1,6,12)
+PLAN_DAYS={1:30,6:180,12:365}
+PLAN_LABEL={1:'1 сар',6:'6 сар',12:'1 жил'}
 def end_date(start,months):
-    if months not in MONTHS:raise ValueError('1, 6 эсвэл 12 сар сонгоно уу.')
-    d=dt.datetime.fromtimestamp(start,dt.timezone(dt.timedelta(hours=8)))
-    y,m=divmod(d.year*12+d.month-1+months,12)
-    return int(d.replace(year=y,month=m+1,day=min(d.day,calendar.monthrange(y,m+1)[1])).timestamp())
+    if months not in MONTHS:raise ValueError('1 сар, 6 сар эсвэл 1 жилийн хугацаа сонгоно уу.')
+    return int(start)+PLAN_DAYS[months]*86400
 
 def display(ts):
     return dt.datetime.fromtimestamp(ts,dt.timezone(dt.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')+' УБ'

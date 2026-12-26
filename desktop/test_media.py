@@ -87,7 +87,8 @@ class Media(unittest.TestCase):
             session.permit(rec,AUDIO)
             doc=fresh("Яриа",["Тест 1."])
             doc.update(profile="clear",pitch=1,pause=15)
-            doc["scenes"][0].update(speaker=3,record=str(rec))
+            from engine import RECORD_VOICE
+            doc["scenes"][0].update(speaker=RECORD_VOICE,record=str(rec))
             doc=session.validate(doc)
             session.preview_voice(doc,0)
             with wave.open(str(session.sample)) as w:
@@ -115,6 +116,13 @@ class Controls(unittest.IsolatedAsyncioTestCase):
                 errors=[]
                 page.on("pageerror",lambda error:errors.append(str(error)))
                 await mount(ctx,page,session)
+                await page.click("#add")
+                await page.wait_for_selector("#scenes .card")
+                await page.click("#add")
+                await page.click("#add")
+                await expect(page.locator("#scenes .card")).to_have_count(3)
+                await page.locator("#scenes .card").first.click()
+                await expect(page.locator("#sceneTag")).to_have_text("Үзэгдэл 01")
                 await page.keyboard.press("F1")
                 await expect(page.locator("#bindings .row")).to_have_count(22)
                 await page.keyboard.press("Escape")

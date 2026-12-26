@@ -16,7 +16,7 @@ class Website(unittest.TestCase):
         self.client=TestClient(c.app)
         self.addCleanup(self.client.close)
         self.req=dict(email='hello@example.org',device='PC6-'+'A'*26+'-AAAAAA',
-                      claim='a'*64,months=6,amount=195000)
+                      claim='a'*64,months=6,amount=199000)
         self.api=self.enterContext(patch.object(c,'upstream'))
         self.api.return_value={'url':'https://pay.wire.mn/c/example'}
     def order(self,**changes):
@@ -63,7 +63,7 @@ class Website(unittest.TestCase):
             self.assertIn('@boroobro',mail.get_body().get_content())
             self.assertEqual(next(mail.iter_attachments()).get_filename(),'Rainy-Explain.rainylic')
     def test_same_prices_only(self):
-        for amount,expected in [(351000,True),(269999,False)]:
-            self.api.return_value={'prices':{'1':39000,'6':195000,'12':amount}}
+        for amount,expected in [(349000,True),(269999,False)]:
+            self.api.return_value={'prices':{'1':39000,'6':199000,'12':amount}}
             self.assertEqual(self.client.get('/api/checkout/plans').json()['available'],expected)
 

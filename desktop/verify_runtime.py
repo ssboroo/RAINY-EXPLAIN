@@ -23,7 +23,7 @@ def verify(output):
         raise RuntimeError(str(status))
     with rt.GGUF.open("rb") as model:
         digest=hashlib.file_digest(model,"sha256").hexdigest()
-    if digest!="20693aeb02c63304e263a72453b6ab89e1c700a87c6948cac523ac1e6f7cade0":
+    if digest!="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9":
         raise RuntimeError("Unexpected Qwen model")
     lines=["Өглөөний кофе.", "Хямдрал 20%."]
     plan=creative.local_plan("Кофе",lines)
@@ -34,11 +34,15 @@ def verify(output):
         work=Path(tmp)
         session=Session(work)
         if rt.FROZEN:
-            if doc["voice"]<4:
-                raise RuntimeError("Missing installed Mongolian VITS voice")
+            from engine import OFFLINE_VOICE
+            from sonur import ready
+            pack = doc["voice"] - OFFLINE_VOICE if OFFLINE_VOICE <= doc["voice"] < OFFLINE_VOICE + 6 else 0
+            if not ready(pack):
+                raise RuntimeError("Missing installed Rainy Mongolian voice")
         else:
             # Preflight runs before the voice pack is added to the installer.
-            doc["voice"]=3
+            from engine import RECORD_VOICE
+            doc["voice"]=RECORD_VOICE
             for i,s in enumerate(doc["scenes"]):
                 name=work/f"tone{i}.wav"
                 subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
@@ -56,7 +60,8 @@ def verify(output):
         doc["size"]=[640,360]
         sample=session.preview_voice(doc,0)
         with wave.open(str(session.sample),"rb") as wave_in:
-            preview=wave_in.readframes(wave_in.getnframes())
+            preview_frames=wave_in.getnframes()
+            preview=wave_in.readframes(preview_frames)
         report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
         for kind in (*KINDS,"auto-film"):
@@ -72,7 +77,7 @@ def verify(output):
                 with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
                     assert audio.getframerate()==48000 and audio.getnframes()%1600==0
                     total=audio.getnframes()//1600
-                    assert any(preview) and audio.readframes(len(preview)//2)==preview, "Preview mismatch"
+                    assert any(preview) and audio.readframes(preview_frames)==preview, "Preview mismatch"
                 assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
                 assert abs(float(streams[1]["duration"])-total/30)<.06,streams
                 captions=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")
@@ -115,7 +120,7 @@ def verify(output):
             subprocess.run([str(rt.ROOT/'ffmpeg.exe'),'-y','-nostdin','-v','error','-i',str(output/'Rainy-Truck.wav'),'-af','apad','-t','5','-ac','1','-ar','22050',str(reference)],check=True)
             session.reference=str(reference)
             voice_test=normalize(fresh('Дотоод уншлага',['Энэ бол өөр өгүүлбэрийн туршилт.']))
-            voice_test['scenes'][0]['speaker']=8
+            voice_test['scenes'][0]['speaker']=1
             converted=generation.generate(session,voice_test,dict(consent=True,reference=str(reference)),'voice')
             via=Path(converted[0][1])
             generation.verify_wav(via)

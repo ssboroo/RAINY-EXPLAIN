@@ -1,7 +1,8 @@
 import asyncio, json, tempfile, unittest, wave
 from pathlib import Path
 from unittest.mock import patch
-import autodirect, chimege
+import autodirect
+from engine import RECORD_VOICE
 from workspace import Session,fresh,normalize,read_project,clip_key
 
 PARTS=[['box','blue',x,0,0,1,1,1] for x in [-1,0,1]]
@@ -45,7 +46,7 @@ class Auto(unittest.TestCase):
                 w.setparams((1,2,16000,0,'NONE',''))
                 w.writeframes(b''.join(struct.pack('<h',int(9000*math.sin(i*.12))) for i in range(16000)))
             doc=fresh('Бичлэг',['Миний хоолой'])
-            doc['scenes'][0].update(speaker=3,record=str(path))
+            doc['scenes'][0].update(speaker=RECORD_VOICE,record=str(path))
             project=root/'voice.rainy'
             project.write_text(json.dumps(doc),encoding='utf8')
             session=Session(tmp)
@@ -54,16 +55,13 @@ class Auto(unittest.TestCase):
             self.assertGreater(session.preview_voice(session.validate(doc),0)['seconds'],.7)
             self.assertTrue(session.prepare(doc,True)['lengths'][0]>20)
 
-    def test_online(self):
-        with tempfile.TemporaryDirectory() as tmp,patch.dict('os.environ',CHIMEGE_TOKEN='fixture'),patch('http.client.HTTPSConnection') as connect:
-            response=connect.return_value.getresponse.return_value
-            response.status=200
-            response.read.return_value=b'RIFF0000WAVE'
-            dest=Path(tmp)/'v.wav'
-            chimege.speak('Мэнд','FEMALE3v2',dest)
-            self.assertEqual(connect.return_value.request.call_args.args[2],'Мэнд'.encode())
-            response.status=403
-            with self.assertRaises(RuntimeError):chimege.speak('Тест','MALE4v2',dest)
+    def test_rainy_voice_labels(self):
+        from engine import VOICES, DEFAULT_VOICE
+        self.assertEqual(DEFAULT_VOICE,0)
+        self.assertEqual(len(VOICES),9)
+        self.assertTrue(all(name.startswith('Rainy') for name in VOICES[:8]))
+        self.assertEqual(VOICES[RECORD_VOICE],'Өөрийн бичлэг')
+        self.assertFalse(any(token in ' '.join(VOICES) for token in ('Есүй','Бат','VITS','Чимэгэ','MMS','Дотоод')))
 
     def test_adaptive_mux(self):
         from engine import encoder

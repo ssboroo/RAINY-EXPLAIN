@@ -14,7 +14,7 @@ import zipfile
 
 ROOT = Path("runtime").resolve()
 SOURCE = Path(__file__).resolve().parent.parent
-QWEN = "https://registry.ollama.ai/v2/library/qwen2.5-coder/"
+QWEN = "https://registry.ollama.ai/v2/library/qwen3/"
 LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13608/llama-b13608-bin-win-cpu-x64.zip"
 LLAMA_SHA = "0ebd2c0d37b17218c520282cb0365f98d64b43ced0feee1c2ed56839f347a244"
 AGENT = "637509294e936b231d220bb555cf74eeedcb9dfd"
@@ -45,7 +45,7 @@ def run(args, cwd=None, env=None):
 def qwen(tmp):
     ai=ROOT/"ai"
     ai.mkdir()
-    manifest=fetch(QWEN+"manifests/0.5b",ai/"manifest.json","4ff64a7f502a08b7616edb8ca0a79eb1853fc363d842b7df4b46915d11a3fb09")
+    manifest=fetch(QWEN+"manifests/4b-instruct",ai/"manifest.json","0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0")
     layers=json.loads(manifest.read_bytes())["layers"]
     model=next(x for x in layers if x["mediaType"].endswith(".model"))
     license_layer=next(x for x in layers if x["mediaType"].endswith(".license"))
@@ -54,8 +54,8 @@ def qwen(tmp):
         dest=fetch(QWEN+"blobs/"+sha,ai/filename,sha.removeprefix("sha256:"))
         if dest.stat().st_size!=layer["size"]:
             raise ValueError("Unexpected model layer size")
-    if model["size"] != 397_808_000:
-        raise ValueError("Expected Qwen2.5 Coder 0.5B Q4_K_M")
+    if model["size"] != 2_497_280_480:
+        raise ValueError("Expected Qwen3 4B Instruct Q4_K_M")
     with zipfile.ZipFile(fetch(LLAMA,tmp/"llama.zip",LLAMA_SHA)) as archive:
         archive.extractall(tmp/"llama")
     exe=next((tmp/"llama").rglob("llama-completion.exe"))

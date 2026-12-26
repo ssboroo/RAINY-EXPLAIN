@@ -85,7 +85,7 @@
     el('summary').querySelector('span').textContent = selected.name + ' · 1 компьютер';
     el('summary').querySelector('b').textContent = selected.label;
     el('period').textContent = selected.months === 12 ? '1 жилийн' : selected.name + 'ын';
-    el('pay').textContent = 'Wire.mn-ээр төлөх · ' + selected.label;
+    el('pay').textContent = 'QPay-ээр төлөх · ' + selected.label;
   }
   function method(web) {
     clearTimeout(checkTimer);
@@ -154,7 +154,7 @@
       availability();
       if (order.open) {
         form.hidden = true;
-        message.textContent = 'Wire.mn дээр төлсний дараа энэ цонхонд буцаж төлөвөө шалгана уу.';
+        message.textContent = 'QPay дээр төлсний дараа энэ цонхонд буцаж төлөвөө шалгана уу.';
         el('reopen').href = current.url;
         el('reopen').hidden = false;
         el('check').hidden = false;
@@ -187,7 +187,7 @@
       const result = await api('status',{claim:data.claim});
       if (n !== generation || current !== data) return;
       const states = {
-        pending:'Wire.mn төлбөр хүлээж байна. Төлсөн бол дахин төлөх шаардлагагүй.',
+        pending:'QPay төлбөр хүлээж байна. Төлсөн бол дахин төлөх шаардлагагүй.',
         paid:'Төлбөр баталгаажлаа. Админ зөвшөөрсний дараа түлхүүрийг илгээнэ.',
         sending:'Лиценз бэлэн боллоо. Имэйлээр илгээж байна.',
         sent:'Лицензийн түлхүүрийг имэйлээр илгээлээ. Ирсэн имэйл болон спам хавтсаа шалгаарай.',

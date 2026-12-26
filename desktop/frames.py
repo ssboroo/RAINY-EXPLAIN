@@ -3,6 +3,7 @@ import re,io,base64,os,math
 from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont,ImageOps
 from glyphs import MASKS
+from mongolian import fold, quantity_of, subjects as mn_subjects, understand, year_of
 
 FORMATS={'16:9  •  1080p':(1920,1080),'9:16  •  Босоо':(1080,1920),'1:1  •  Дөрвөлжин':(1080,1080),'16:9  •  720p':(1280,720),'9:16  •  720p':(720,1280),'16:9  •  4K':(3840,2160),'9:16  •  4K':(2160,3840)}
 STYLES={'Автомат':'auto','Нээлт':'intro','Бүтээгдэхүүн':'product','Гар утас':'phone','Тоо баримт':'metric',
@@ -22,23 +23,36 @@ WORDS={
  'rocket':'нээлт|эхэл|өсөлт|шинэ','bulb':'санаа|шийдэл|боломж'}
 NUM=re.compile(r'(?<!\w)\d+(?:[.,]\d+)*(?:\s?(?:%|₮|мянга|сая|тэрбум|минут|цаг|хоног|жил|дахин))?')
 def subjects(text):
-    hits=[(m.start(),k) for k,rx in WORDS.items() if (m:=re.search(rx,text.casefold()))]
-    return [k for pos,k in sorted(hits)]
+    folded=fold(text)
+    hits=[(m.start(),k) for k,rx in WORDS.items() if (m:=re.search(rx,folded.casefold()))]
+    found=[k for pos,k in sorted(hits)]
+    extra=[k for k in mn_subjects(text) if k in MASKS and k not in found]
+    return found+extra
 
 def plan(title,line,i,n):
-    s=line.casefold()
-    if re.search('холбогдоорой|бүртгүүл|захиалаарай|татаж аваарай|зочлоорой|нэгдээрэй|яг одоо',s):return 'action'
-    if NUM.search(s):return 'metric'
-    if re.search('эхлээд|дараа нь|алхам|дараал|→',s):return 'flow'
-    if re.search('байршил|хаяг|хүргэ|аял|зам',s):return 'route'
-    if re.search('апп|утас|дэлгэц|цахим',s):return 'phone'
-    if i==0:return 'intro'
+    understood=understand(title,line,i,n)
+    layout=understood['layout']
+    if layout=='action':return 'action'
+    if layout=='metric':return 'metric'
+    if layout in ('process','timeline'):return 'flow'
+    if layout=='route':return 'route'
+    if layout=='phone':return 'phone'
+    if layout=='intro' or i==0:return 'intro'
+    if layout=='compare':return 'type'
     if subjects(line):return 'product'
     return 'type' if i%2 else 'product'
 
 @lru_cache(180)
 def font(n):
-    return ImageFont.truetype(os.environ.get('FONT','DejaVuSans-Bold.ttf'),n)
+    candidates=[os.environ.get('FONT'),
+                '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',
+                'C:/Windows/Fonts/segoeuib.ttf',
+                'DejaVuSans-Bold.ttf']
+    for path in candidates:
+        if not path:continue
+        try:return ImageFont.truetype(path,n)
+        except OSError:continue
+    return ImageFont.load_default()
 @lru_cache(100)
 def icon(k,r):
     return Image.open(io.BytesIO(base64.b64decode(MASKS[k]))).resize((r,r),Image.Resampling.LANCZOS)
@@ -74,8 +88,16 @@ def compose(title,lines,i,style,size,picture=None):
     mode=plan(title,line,i,len(lines)) if style=='auto' else style
     keys=list(dict.fromkeys(subjects(line)+subjects(title)+['bulb','rocket','users']))
     if mode=='intro' and subjects(title):keys=subjects(title)+keys
-    number=NUM.search(line)
+    understood=understand(title,line,i,len(lines))
+    number=None
+    quantity=quantity_of(line)
+    if quantity:
+        number=re.search(re.escape(quantity.split()[0])+r'(?:\s?(?:%|хувь|₮|сая|мянга|тэрбум))?', fold(line))
+    elif not year_of(line):
+        number=NUM.search(fold(line))
     headline=' '.join(line.split()[:5]).strip('.,!?')
+    if understood['layout']=='timeline' and understood['year']:
+        headline=understood['year']
     p=(i//2)%3
     dark,mid,accent=PALETTES[p]
     ink='#f7f6ef'

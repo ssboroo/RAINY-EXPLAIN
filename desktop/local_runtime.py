@@ -17,6 +17,7 @@ SHELL = ROOT/"shell/chrome-headless-shell.exe"
 PYTHON = ROOT/"python/python.exe"
 NODE = ROOT/"js/node.exe"
 GGUF = ROOT/"ai/qwen.gguf"
+MODEL_BYTES = 2_497_280_480
 LLAMA = ROOT/"ai/llama-completion.exe"
 C2V = ROOT/"code2video/local_agent.py"
 TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
@@ -33,7 +34,7 @@ def selected_model():
 
 
 def installed_model():
-    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == 397_808_000))
+    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == MODEL_BYTES))
 
 
 def command(kind):
@@ -52,7 +53,7 @@ def command(kind):
 
 def environment():
     env=dict(os.environ)
-    for name in ("CHIMEGE_TOKEN","PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
+    for name in ("PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
         env.pop(name,None)
     env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",HYPERFRAMES_NO_AUTO_INSTALL="1",
                GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")
@@ -107,22 +108,38 @@ def execute(cmd, cwd, check, timeout=1800, logname="render.log", output=None):
         raise RuntimeError(f"{Path(cmd[0]).stem} ({proc.returncode}) {tail}")
 
 
+def _decision(path):
+    result=path.read_text(encoding="utf8",errors="replace")
+    if "{" not in result:
+        raise ValueError("Qwen хариу буцаасангүй.")
+    return json.JSONDecoder().raw_decode(result[result.index("{"):])[0]
+
 def infer(prompt, schema, check, tokens=512,writing=False):
     """CPU-only llama.cpp completion with schema-constrained output and no server."""
-    system="Return only one valid JSON object. Match scene order. Do not invent text."
-    if writing:system="Compose original Mongolian narration. Return only one valid JSON object."
+    system=("Return only one valid JSON object. Match scene order. Do not invent text. "
+            "Understand Mongolian Cyrillic and common Latinized Mongolian.")
+    if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
     text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
           +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
+    last_error=None
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)
         (work/"prompt.txt").write_text(text,encoding="utf8")
         (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
-        with (work/"decision.json").open("wb") as out:
-            execute([str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
-                     "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
-                     "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
-                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=160 if selected_model()==GGUF else 600,output=out)
-        result=(work/"decision.json").read_text(encoding="utf8",errors="replace")
-        if "{" not in result:
-            raise ValueError("Qwen хариу буцаасангүй.")
-        return json.JSONDecoder().raw_decode(result[result.index("{"):])[0]
+        command=[str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
+                 "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
+                 "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
+                 "--simple-io","--temp","0","--seed","42"]
+        timeout=360 if selected_model()==GGUF else 600
+        for attempt in range(2):
+            crashed=None
+            with (work/"decision.json").open("wb") as out:
+                try:
+                    execute(command,work,check,timeout=timeout,logname=f"llama-{attempt}.log",output=out)
+                except RuntimeError as exc:
+                    crashed=exc
+            try:
+                return _decision(work/"decision.json")
+            except (ValueError,json.JSONDecodeError) as exc:
+                last_error=crashed or exc
+        raise last_error

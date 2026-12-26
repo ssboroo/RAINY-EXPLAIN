@@ -16,8 +16,9 @@ class Orders(unittest.TestCase):
         return issue(self.root,self.key,ref,'buyer@example.org',self.pc,months,paid,self.now)
     def test_term(self):
         o=self.create()
-        self.assertEqual(o['expires']-self.now,29*86400)
+        self.assertEqual(o['expires']-self.now,30*86400)
         self.assertEqual(end_date(o['expires'],12)-o['expires'],365*86400)
+        self.assertEqual(end_date(self.now,6)-self.now,180*86400)
         verify(o['serial'],self.pub,self.pc,o['expires']-1)
         with self.assertRaises(ValueError):verify(o['serial'],self.pub,self.pc,o['expires'])
     def test_replay(self):

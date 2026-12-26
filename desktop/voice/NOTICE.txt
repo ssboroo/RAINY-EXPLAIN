@@ -1,0 +1,10 @@
+Rainy Mongolian voices are the public Chimege Sonur C15 ONNX library.
+
+Source: https://sonur.chimege.com/files/c15_tts_library.zip
+Project: Chimege Sonur, Chimege Systems LLC / BolorSoft LLC
+License: GNU GPL v2, see LICENSE.txt in this folder.
+
+RAINY EXPLAIN brands the six public voices as:
+Rainy · Хоолой 1–3 · Эмэгтэй and Rainy · Хоолой 4–6 · Эрэгтэй.
+
+The models run offline with ONNX Runtime. No Chimege cloud token is used.

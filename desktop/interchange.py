@@ -49,8 +49,17 @@ def composition(movie, give):
     # Tabler glyphs into transparent, accent-coloured illustrations.
     out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
-           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden;',
+           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Noto Sans","Segoe UI",Arial,sans-serif;overflow:hidden;',
            'background:radial-gradient(ellipse at 72% 42%,var(--tint),transparent 56%),linear-gradient(135deg,#080f21,#15273e);color:white}',
+           'section.kinetic,section.editorial{background:#f3ead7;color:#1b2433}',
+           'section.split{background:#10243f;color:#f7f1e4}',
+           'section.liquid{background:linear-gradient(180deg,#08343a,#04161c)}',
+           'section.bars,section.orbit{background:#050814}',
+           'section.bento{background:#0b1220}',
+           'section.timeline{background:#10160f}',
+           'section.kinetic h1,section.editorial h1,section.liquid h1,section.bars h1,section.orbit h1,section.bento h1,section.timeline h1{left:8%;width:84%;top:16%;text-align:center;transform:none}',
+           'section.kinetic .seal,section.liquid .seal,section.bars .seal,section.orbit .seal{left:50%;top:52%}',
+           'section.bento .seal{left:50%;top:58%;width:.7em;height:.42em;border-radius:.04em}',
            'h1,p,small,.seal{position:absolute;margin:0;overflow-wrap:anywhere}',
            'h1{line-height:1.12;text-wrap:balance;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
            'small{top:8%;left:7%;font-weight:bold;font-size:.031em;letter-spacing:.12em;color:var(--ink)}',
@@ -84,9 +93,29 @@ def composition(movie, give):
         size=min(.106, (1.95 if w>h*1.2 else 2.3)/max(1,len(title))**.85)
         import re
         value=re.search(r'[0-9]+(?:[.,][0-9]+)?\s*%',s['subtitle'])
-        art=(f'<strong>{value.group()}</strong>' if value else f'<i style="mask-image:url({image})"></i>')
+        year=s.get("year") or ""
+        layout=s.get("layout") or ""
+        if year and layout=="timeline":
+            art=f'<strong>{html.escape(year)}</strong>'
+        elif value:
+            art=f'<strong>{html.escape(value.group())}</strong>'
+        elif layout=="compare":
+            art='<strong>Өмнө · Дараа</strong>'
+        elif layout=="process":
+            steps=s.get("steps") or ["01","02","03"]
+            art='<strong>'+html.escape(" → ".join(str(x)[:12] for x in steps[:3]))+'</strong>'
+        else:
+            art=f'<i style="mask-image:url({image})"></i>'
         caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
         accent=s["accent"]
+        recipe=s.get("recipe") or ""
+        kind={"kinetic-type":"kinetic","editorial-story":"editorial","hook-core-payoff":"kinetic",
+              "editorial-split":"split","before-after":"split","liquid-fill":"liquid","bars-3d":"bars",
+              "3d-orbit":"orbit","3d-showcase":"orbit","3d-card-stack":"orbit","focus-week":"orbit",
+              "bento-grid":"bento","saas-showcase":"bento","motion-timeline":"timeline","three-step":"timeline"}.get(recipe,"")
+        if kind:
+            attrs = attrs.replace('class="clip"', f'class="clip {kind}"').replace('class="scene"', f'class="scene {kind}"')
+            attrs += f' data-recipe="{html.escape(recipe)}"'
         out.append(f'<section id="s{i}" {attrs} data-duration="{duration}" '
                    f'style="--ink:{accent};--tint:{accent}29;--duration:{duration}s">'
                    f'<small>{i+1:02d} / {len(movie["scenes"]):02d}</small>'
@@ -100,7 +129,10 @@ def composition(movie, give):
 
 def projects(doc, lengths):
     scenes = [dict(title=s["title"],subtitle=s["subtitle"],accent=s["accent"],
-                   effect=s["effect"],frames=n) for s,n in zip(doc["scenes"],lengths)]
+                   effect=s["effect"],frames=n,layout=s.get("layout",""),
+                   metric=s.get("metric",""),year=s.get("year",""),
+                   steps=s.get("steps",[]),recipe=s.get("recipe",""),
+                   template=s.get("template","")) for s,n in zip(doc["scenes"],lengths)]
     movie = dict(title=doc["title"],size=doc["size"],captions=doc["captions"],fps=30,scenes=scenes)
     storyboard = dict(topic=doc["title"],sections=[
         dict(id=f"section_{i+1}", title=s["title"], lecture_lines=[s["subtitle"]],animations=[s["effect"]])
@@ -182,7 +214,7 @@ def external_render(kind, target, doc, prepared, check, progress):
         seconds=sum(lengths)/30
         w,h=doc["size"]
         runtime.execute([encoder(),"-v","error","-i",str(clip),"-i",str(audio),"-map","0:v:0","-map","1:a:0",
-                        "-vf",f"fps=30,scale={w}:{h}:flags=lanczos,tpad=stop_mode=clone:stop_duration={seconds}","-t",str(seconds),
+                        "-vf",f"fps=30,scale={w}:{h}:flags=lanczos,tpad=stop_mode=clone:stop_duration={seconds}","-r","30","-t",str(seconds),
                         "-c:v","libx264","-crf","14","-preset","fast","-pix_fmt","yuv420p","-c:a","aac","-b:a","256k","-ar","48000","-movflags","+faststart",
                         str(root/"final.mp4")],root,check,timeout=900,logname="mux.log")
         files=[]

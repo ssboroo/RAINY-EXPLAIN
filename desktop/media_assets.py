@@ -117,8 +117,13 @@ def composite(source,target,scenes,lengths,size,check):
                     glyph.putalpha(mask.convert("L"))
                     glyph.save(p)
             elif is_clip:
-                p=Path(asset).resolve()
-                cmd+=["-stream_loop","-1","-ss",str(scene.get("trimMs",0)/1000)]
+                clip=Path(asset).resolve()
+                p=root/f"layer{k}.mp4"
+                from engine import encoder
+                runtime.execute([encoder(),"-v","error","-nostdin","-y","-stream_loop","-1",
+                                 "-ss",str(scene.get("trimMs",0)/1000),"-i",str(clip),
+                                 "-an","-vf","fps=30","-frames:v",str(n),"-c:v","libx264",
+                                 "-pix_fmt","yuv420p",str(p)],root,check,timeout=120,logname=f"layer{k}.log")
             else:
                 p.write_bytes(still(asset))
             if not is_clip:
@@ -140,11 +145,15 @@ def composite(source,target,scenes,lengths,size,check):
                     if axis=='x':x+=f"+(W-w-{2*margin})*({delta}/2)*{t}"
                     else:y+=f"+(H-h-{2*margin})*({delta}/2)*{t}"
             opacity=settings["opacity"]/100
-            clock="fps=30" if is_clip else "loop=loop=-1:size=1:start=0"
+            clock="" if is_clip else f"loop=loop=-1:size=1:start=0,trim=end_frame={n},"
+            stamp=f"PTS-STARTPTS+{first}/30/TB" if is_clip else f"N+{first}"
+            visible=(f"gte(t,{first}/30)*lt(t,{first+n}/30)" if is_clip
+                     else f"between(n,{first},{first+n-1})")
+            repeat=":eof_action=repeat" if is_clip else ""
             filters.append(f"[{k}:v]scale={bw}:{bh}:force_original_aspect_ratio=decrease:flags=lanczos,"
                            f"setsar=1,format=rgba,colorchannelmixer=aa={opacity},"
-                           f"{clock},trim=end_frame={n},settb=1/30,setpts=N+{first}[img{k}]")
-            filters.append(f"[{base}][img{k}]overlay=x={x}:y={y}:enable='between(n,{first},{first+n-1})'[v{k}]")
+                           f"{clock}settb=1/30,setpts={stamp}[img{k}]")
+            filters.append(f"[{base}][img{k}]overlay=x={x}:y={y}:enable='{visible}'{repeat}[v{k}]")
             base=f"v{k}"
       first+=n
     graph=root/"layers.txt"

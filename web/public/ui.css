@@ -2,6 +2,7 @@
 @font-face{font-family:Manrope;src:url("site/manrope-700.woff") format("woff");font-weight:700;font-display:swap}
 :root {color-scheme:dark;--bg:#041322;--mint:#65f1d6;--white:#f7fbff;--soft:#bdcddd;--border:rgba(199,224,239,.15);--head:88px}
 * {box-sizing:border-box}
+[hidden] {display:none!important}
 body,h1,h2,h3,p,dl,dd {margin:0}
 html {scrollbar-gutter:stable;scroll-behavior:smooth;scroll-padding-top:var(--head)}
 body {font:400 16px/1.6 Manrope,Arial,sans-serif;background:var(--bg);color:var(--white);-webkit-font-smoothing:antialiased}
@@ -270,6 +271,10 @@ dialog::backdrop {background:#000a18cb;backdrop-filter:blur(9px)}
   .plans strong {font-size:26px}
   .plans article div {font-size:14px}
 }
+.accountBox {margin-top:28px;padding:28px;border:1px solid var(--border);border-radius:22px;background:#0b2034;display:grid;gap:18px}
+.accountActions {display:flex;flex-wrap:wrap;gap:12px}
+.deviceField {display:grid;gap:8px;color:var(--soft)}
+.deviceField input {min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--border);background:#071827;color:var(--white);font:inherit}
 @media (prefers-reduced-motion:reduce) {
   html {scroll-behavior:auto}
   *,*::before,*::after {transition:none!important;animation:none!important}
