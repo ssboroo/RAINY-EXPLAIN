@@ -437,15 +437,23 @@ class Session:
             return True
         if action=="license6":return licensing6.summary()
         if action=="google6":
-            import subprocess,sys
-            if not getattr(sys,'frozen',False):raise ValueError('Windows суулгац шаардлагатай.')
-            subprocess.Popen([sys.executable,'--license'])
-            return True
+            try:
+                from trust6 import ORIGIN
+            except ImportError:
+                ORIGIN=''
+            if not ORIGIN:raise ValueError('Google нэвтрэлт энэ хувилбарт тохируулаагүй.')
+            from google6 import sign_in
+            data=await asyncio.to_thread(sign_in,ORIGIN)
+            return licensing6.summary() | dict(email=data.get('email') or '',synced=bool(data.get('serial')))
         if action=="sync6":
             from trust6 import ORIGIN
             from google6 import sync
             data=sync(ORIGIN)
             return licensing6.summary() | dict(email=data.get('email') or '',synced=bool(data.get('serial')))
+        if action=="logout6":
+            from google6 import sign_out
+            sign_out()
+            return licensing6.summary()
         if action=="renew6":
             from serial6 import display
             result=licensing6.check(args['serial'])

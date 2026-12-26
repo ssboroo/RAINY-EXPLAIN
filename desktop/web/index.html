@@ -18,6 +18,19 @@
   <div class="name"><input id="title" aria-label="Төслийн гарчиг" maxlength="80" placeholder="Шинэ төсөл"><span id="dirty"></span></div>
   <button id="keys">Товчлол <kbd>F1</kbd></button>
   <button id="export" class="primary" data-i="export">Экспорт</button>
+  <div class="accountBar" id="accountBar">
+    <button id="licenseBuy" class="iconBtn" type="button" title="Лиценз авах" aria-label="Лиценз авах" data-i="key">
+      <span id="licenseDot" class="dot" aria-hidden="true"></span>
+    </button>
+    <button id="accountBtn" type="button" title="Нэвтрэх" aria-label="Нэвтрэх" aria-expanded="false" aria-controls="accountPop" data-i="user">Нэвтрэх</button>
+    <div id="accountPop" class="accountPop" hidden>
+      <p id="accountEmail">Google-ээр нэвтрээгүй</p>
+      <small id="accountPlan"></small>
+      <button id="accountGoogle" class="primary" type="button">Google-ээр нэвтрэх</button>
+      <button id="accountSync" type="button" hidden>Лиценз шинэчлэх</button>
+      <button id="accountOut" type="button" hidden>Гарах</button>
+    </div>
+  </div>
 </header>
 <main>
   <section id="source">
@@ -232,6 +245,18 @@
   <small>Эд анги бүрийн байрлал, өргөн, өндөр, гүн, эргэлтийг тохируулна. Y нь дээш чиглэнэ.</small>
   <div id="partList"></div>
   <div class="row"><button data-close>Буцах</button><button class="end" id="commitParts">Хэрэглэх</button><button class="primary" id="watchParts">Хэрэглээд үзэх</button></div>
+</dialog>
+<dialog id="licenseBox">
+  <strong>Лиценз авах</strong>
+  <p id="licenseStatus"></p>
+  <p id="licenseGmail"></p>
+  <div class="plans" id="licensePlans">
+    <button type="button" data-plan="1"><b>1 сар</b><span>30 хоног</span><em>39,000 ₮</em></button>
+    <button type="button" data-plan="6"><b>6 сар</b><span>180 хоног</span><em>199,000 ₮</em></button>
+    <button type="button" data-plan="12"><b>1 жил</b><span>365 хоног</span><em>349,000 ₮</em></button>
+  </div>
+  <small>Эхний 1 хоног нэвтрэхгүйгээр үнэгүй. Дараа нь Google-ээр нэвтэрч QPay-ээр төлнө. Лиценз Gmail хаяг дээр бүртгэгдэж, дахин нэвтрэхэд автоматаар идэвхжинэ.</small>
+  <div class="row"><button data-close>Буцах</button><button id="licenseGoogle" type="button">Google-ээр нэвтрэх</button><button class="end primary" id="licensePay" type="button">QPay-ээр төлөх</button></div>
 </dialog>
 <dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><small>Үйлдэл дуустал энэ цонх нээлттэй үлдэнэ. Шаардлагатай бол цуцалж болно.</small><button id="cancel">Цуцлах</button></dialog>
 <dialog id="vectorBox58">

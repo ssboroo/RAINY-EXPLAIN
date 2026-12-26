@@ -96,6 +96,10 @@ def sync(origin):
     return data
 
 
+def sign_out():
+    account_path().unlink(missing_ok=True)
+
+
 def summary():
     account = load_account()
     return dict(email=account.get("email") or "", plan=account.get("plan") or "", until=account.get("until") or "")

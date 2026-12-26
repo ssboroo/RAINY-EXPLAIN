@@ -49,10 +49,10 @@ def access(serial=None,now=None,folder=None,public=None,device=None):
         except Exception:device='Development'
     root=directory() if folder is None else folder
     if serial:
-        info=check(serial,now=now,folder=root,public=public or None,device=None if device=='Development' else device)
+        info=check(serial,now=now,folder=root,public=public,device=device)
         return dict(kind='license',until=display(info['expires']),**info)
     try:
-        info=check(now=now,folder=root,public=public or None,device=None if device=='Development' else device)
+        info=check(now=now,folder=root,public=public,device=device)
         return dict(kind='license',until=display(info['expires']),**info)
     except (ValueError,OSError):
         trial=ensure(root,device,public or b'',now)
@@ -67,7 +67,7 @@ def summary():
     from serial6 import pc
     try:
         data=access()
-    except (ValueError,OSError) as exc:
+    except (ValueError,OSError,ImportError) as exc:
         device='Development'
         try:device=pc()
         except Exception:pass
@@ -78,7 +78,7 @@ def summary():
         except Exception:pass
         return dict(device=device,until='1 хоног үнэгүй · үлдсэн '+data['until'],kind='trial',remaining=data['until'],email=_email())
     if not getattr(sys,'frozen',False) and data.get('kind')!='license':
-        return dict(device='Development',until='Хөгжүүлэлт',kind='dev')
+        return dict(device='Development',until='Хөгжүүлэлт',kind='dev',email=_email())
     device=data.get('device')
     try:device=pc()
     except Exception:device=device or 'Development'

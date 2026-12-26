@@ -23,7 +23,9 @@ const symbols={
   wave:'M3 10v4M7 7v10M12 3v18M17 7v10M21 10v4',
   fit:'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',
   film:'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
-  type:'M4 8V5h16v3M12 5v14M9 19h6',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7'
+  type:'M4 8V5h16v3M12 5v14M9 19h6',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7',
+  key:'M8 11a4 4 0 1 1 3.2 3.9L8 18H5v3H2v-4l6-6zM15 8h.01',
+  user:'M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zM4 20a8 8 0 0 1 16 0'
 };
 function icon(node,key) {
   node.querySelector('svg')?.remove();
@@ -591,18 +593,84 @@ function bindGeneration(){
   editText('visualPrompt',selected,'visualPrompt');
 }
 
+function paintAccount(data){
+  const email=data&&data.email||'';
+  const until=data&&data.until||'';
+  const kind=data&&data.kind||'';
+  if($('accessNote'))$('accessNote').textContent=until;
+  if($('licenseDot'))$('licenseDot').className='dot'+(kind?' '+kind:'');
+  if($('licenseBuy'))$('licenseBuy').title=until?('Лиценз авах · '+until):'Лиценз авах';
+  if($('accountBtn')){
+    $('accountBtn').textContent=email?(email.length>22?email.slice(0,20)+'…':email):'Нэвтрэх';
+    $('accountBtn').title=email||'Нэвтрэх';
+    $('accountBtn').setAttribute('aria-label',email||'Нэвтрэх');
+    $('accountBtn').classList.toggle('on',!!email);
+    icon($('accountBtn'),'user');
+  }
+  if($('accountEmail'))$('accountEmail').textContent=email?('Gmail · '+email):'Google-ээр нэвтрээгүй';
+  if($('accountPlan'))$('accountPlan').textContent=until;
+  if($('accountGoogle'))$('accountGoogle').hidden=!!email;
+  if($('accountSync'))$('accountSync').hidden=!email;
+  if($('accountOut'))$('accountOut').hidden=!email;
+  if($('licenseStatus'))$('licenseStatus').textContent=until;
+  if($('licenseGmail'))$('licenseGmail').textContent=email?('Gmail · '+email):'Google-ээр нэвтрээгүй';
+  if($('expires6')&&until)$('expires6').textContent=until;
+  if($('gmail6'))$('gmail6').textContent=email?('Gmail · '+email):'Google-ээр нэвтрээгүй';
+  if($('device6')&&data&&data.device)$('device6').value=data.device;
+}
+async function refreshAccount(){
+  try{paintAccount(await api('license6'))}
+  catch(error){paintAccount({until:error.message,kind:'expired'})}
+}
+function closeAccount(){
+  if($('accountPop'))$('accountPop').hidden=true;
+  if($('accountBtn'))$('accountBtn').setAttribute('aria-expanded','false');
+}
+async function openLicense(){
+  closeAccount();
+  await refreshAccount();
+  $('licenseBox').showModal();
+}
+async function googleSignIn(){
+  closeAccount();
+  info('Google нэвтрэлт хүлээж байна…');
+  paintAccount(await api('google6'));
+  info('Google нэвтрэлт амжилттай.');
+}
 function bind(){
   bindGeneration();bindMesh58();
   $('license6').ontoggle=async()=>{
     if(!$('license6').open)return;
-    const data=await api('license6');
-    $('expires6').textContent=data.until;
-    $('device6').value=data.device;
-    if($('gmail6'))$('gmail6').textContent=data.email?('Gmail · '+data.email):'Google-ээр нэвтрээгүй';
-    if($('accessNote'))$('accessNote').textContent=data.until;
+    await refreshAccount();
   };
   $('device6').onclick=()=>$('device6').select();
-  on('google6',()=>api('google6'));
+  on('licenseBuy',openLicense);
+  on('accountBtn',async()=>{
+    const open=$('accountPop').hidden;
+    await refreshAccount();
+    $('accountPop').hidden=!open;
+    $('accountBtn').setAttribute('aria-expanded',open?'true':'false');
+  });
+  on('accountGoogle',googleSignIn);
+  on('licenseGoogle',googleSignIn);
+  on('accountSync',async()=>{
+    paintAccount(await api('sync6'));
+    info('Лиценз шинэчлэгдлээ.');
+  });
+  on('accountOut',async()=>{
+    paintAccount(await api('logout6'));
+    closeAccount();
+    info('Гарлаа.');
+  });
+  on('licensePay',()=>api('wire6'));
+  document.querySelectorAll('#licensePlans [data-plan]').forEach(button=>button.onclick=()=>{
+    document.querySelectorAll('#licensePlans [data-plan]').forEach(item=>item.classList.toggle('on',item===button));
+  });
+  document.addEventListener('click',event=>{
+    if(!$('accountBar')||$('accountBar').contains(event.target))return;
+    closeAccount();
+  });
+  on('google6',googleSignIn);
   on('wire6',()=>api('wire6'));
   on('renew6',async()=>{
     const until=await api('renew6',{serial:$('token6').value.trim()});
@@ -747,10 +815,7 @@ function bind(){
 }
 async function main(){
   cfg=await api('init');
-  try{
-    const access=await api('license6');
-    if($('accessNote'))$('accessNote').textContent=access.until||'';
-  }catch(error){if($('accessNote'))$('accessNote').textContent=error.message}
+  await refreshAccount();
   cfg.voices.forEach((v,i)=>{
     $('voice').add(new Option(v,i));
     $('speaker').add(new Option(v,i));

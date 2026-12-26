@@ -82,6 +82,33 @@ button.on,button.on:hover{color:var(--mint)}
 header button:not(.primary),nav button,#monitor button,#timeline button{background:transparent}
 header button:not(.primary):hover,nav button:hover,#monitor button:hover,#timeline button:hover{background:#232a36}
 header button:not(.primary){color:#d7deea}
+.accountBar{display:flex;align-items:center;gap:4px;margin-left:4px;position:relative;flex:none}
+.iconBtn{position:relative;width:36px;height:36px;padding:0}
+.iconBtn .dot{position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#6b7382;box-shadow:0 0 0 2px #12151c}
+.iconBtn .dot.trial{background:var(--warn)}
+.iconBtn .dot.license{background:var(--mint)}
+.iconBtn .dot.expired{background:var(--danger)}
+#accountBtn{max-width:168px;overflow:hidden;text-overflow:ellipsis}
+#accountBtn.on{color:var(--mint)}
+.accountPop{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:8;
+  width:min(280px,70vw);padding:12px;gap:8px;
+  display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#1a2030,#141922);
+  border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--shadow);
+}
+.accountPop[hidden]{display:none!important}
+.accountPop p,.accountPop small{margin:0;overflow-wrap:anywhere}
+.accountPop small{color:var(--muted)}
+#licenseBox{width:min(520px,95vw)}
+#licenseStatus{margin:0;color:var(--mint);font-weight:650}
+#licenseGmail{margin:0;color:var(--muted)}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plans button{flex-direction:column;align-items:flex-start;gap:2px;padding:12px;background:#171d27;border-color:var(--line);white-space:normal}
+.plans button.on,.plans button.on:hover{border-color:var(--mint);background:#1b2a2c;color:var(--ink)}
+.plans b{font-size:13px}
+.plans span{color:var(--muted);font-size:11px;font-weight:500}
+.plans em{font-style:normal;color:var(--mint);font-weight:750}
 .end{margin-left:auto}
 .grow{flex:1;min-width:0}
 main{display:grid;grid-template-columns:clamp(292px,26vw,400px) minmax(0,1fr) clamp(248px,21vw,332px);gap:8px;min-height:0}
@@ -357,7 +384,8 @@ progress{width:100%;height:8px;accent-color:var(--mint);border:0;border-radius:9
 #bindings{grid-template-columns:1fr 1fr;column-gap:26px}
 #bindings .row{padding:5px 0;border-bottom:1px solid var(--line)}
 kbd{display:inline-block;font:600 12px ui-monospace,monospace;color:#93efdc;border:1px solid #43505a;border-radius:4px;padding:3px 6px;background:#22262d}
-@media(max-width:1150px){header{padding:0 8px}.logo{margin-right:2px}.name{max-width:22%}#keys{font-size:0;gap:0}}
+@media(max-width:1280px){#accountBtn{max-width:120px}}
+@media(max-width:1150px){header{padding:0 8px}.logo{margin-right:2px}.name{max-width:18%}#keys{font-size:0;gap:0}#accountBtn{font-size:0;gap:0;width:36px;padding:0}#accountBtn svg{margin:0}}
 #watchBox,#objectBox{width:min(890px,94vw);max-height:92vh}
 #watchVideo{width:100%;max-height:64vh;background:#070b13;border-radius:10px}
 #partList{display:grid;gap:10px;overflow:auto;min-height:70px}
