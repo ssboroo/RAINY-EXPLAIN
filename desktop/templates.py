@@ -5,6 +5,7 @@ MIT/BSD GitHub motion templates. Visual recipes are adapted into RAINY's
 own Canvas, HyperFrames, Motion Canvas and Manim engines.
 """
 from copy import deepcopy
+import re
 
 COLORS = ["#ffad65", "#71e5d1", "#bea5ff", "#83baff", "#f897a8"]
 
@@ -41,6 +42,7 @@ def _tpl(**kwargs):
 CATALOG = (
     _tpl(id="tech-saas", name="Технологи · SaaS бүтээгдэхүүн", category="Технологи",
          format="16:9  •  1080p", size=[1920, 1080], fade=12, mood="bright",
+         recipe="bento-grid",
          blurb="Бүтээгдэхүүний асуудал, шийдэл, урсгал, уриалгыг цэвэр SaaS өнгөөр харуулна.",
          title="Ажлын урсгалаа нэг дор",
          lines=["Багууд өдөр бүр тархай мэдээлэлд цаг алддаг.",
@@ -53,6 +55,7 @@ CATALOG = (
          layouts=["intro", "phone", "process", "metric", "action"]),
     _tpl(id="business-kpi", name="Бизнес · Санхүү ба KPI", category="Бизнес",
          format="16:9  •  1080p", size=[1920, 1080], fade=6, mood="serious",
+         recipe="bento-grid",
          blurb="Орлого, ашиг, өсөлтийг тод KPI самбар, богино тайлбартайгаар үзүүлнэ.",
          title="Улирлын гүйцэтгэл",
          lines=["Энэ улиралд борлуулалт 1.8 сая төгрөгт хүрлээ.",
@@ -65,6 +68,7 @@ CATALOG = (
          layouts=["metric", "metric", "compare", "metric", "process"]),
     _tpl(id="history-timeline", name="Түүх · Он цагийн хэлхээс", category="Түүх",
          format="16:9  •  1080p", size=[1920, 1080], fade=12, mood="serious",
+         recipe="motion-timeline",
          blurb="Он, үйл явдал, үр дагаврыг хэлхээсээр өгүүлэх баримтат өнгө.",
          title="Их Монгол Улсын эхэн үе",
          lines=["1206 онд Их Монгол Улс байгуулагдсан.",
@@ -76,6 +80,7 @@ CATALOG = (
          layouts=["timeline", "story", "process", "story"]),
     _tpl(id="science-process", name="Шинжлэх ухаан · Үйл явц", category="Шинжлэх ухаан",
          format="16:9  •  1080p", size=[1920, 1080], fade=12, mood="calm",
+         recipe="motion-timeline",
          blurb="Шалтгаан, алхам, үр дүнг диаграм, долгион, молекулын хэмнэлээр тайлбарлана.",
          title="Фотосинтез хэрхэн явагддаг вэ",
          lines=["Ургамал нарны гэрлийг навчныхаа эсэд шингээнэ.",
@@ -87,6 +92,7 @@ CATALOG = (
          layouts=["diagram", "process", "process", "process"]),
     _tpl(id="education-lesson", name="Боловсрол · Ангийн хичээл", category="Боловсрол",
          format="16:9  •  1080p", size=[1920, 1080], fade=6, mood="bright",
+         recipe="kinetic-type",
          blurb="Тодорхойлолт, жишээ, дасгал, дүгнэлттэй хичээлийн бүтэц.",
          title="Бутархай гэж юу вэ",
          lines=["Бутархай бол бүхэл зүйлийн нэг хэсгийг илэрхийлнэ.",
@@ -98,6 +104,7 @@ CATALOG = (
          layouts=["intro", "diagram", "process", "action"]),
     _tpl(id="comparison", name="Харьцуулалт · Өмнө ба дараа", category="Харьцуулалт",
          format="16:9  •  1080p", size=[1920, 1080], fade=6, mood="bright",
+         recipe="editorial-split",
          blurb="Хуучин ба шинэ байдлыг хоёр баганаар зэрэгцүүлэн харуулна.",
          title="Гараар vs автомат тайлан",
          lines=["Өмнө нь тайланг гараар нэгтгэхэд бүтэн өдөр ордог байсан.",
@@ -109,7 +116,7 @@ CATALOG = (
          layouts=["compare", "compare", "metric", "story"]),
     _tpl(id="story-editorial", name="Өгүүлэмж · Баримтат өнгө", category="Өгүүлэмж",
          format="16:9  •  1080p", size=[1920, 1080], fade=24, mood="warm",
-         source="editorial", recipe="editorial-story",
+         source="editorial", recipe="kinetic-type",
          blurb="Удаан шилжилт, өргөн кадр, хүний өнцөгтэй редакцын өгүүлэмж.",
          title="Тал нутгийн нэг өглөө",
          lines=["Үүрээр малчин өрхийн гэрээс утаа суунаглана.",
@@ -176,7 +183,7 @@ CATALOG = (
          layouts=["process", "process", "action"]),
     _tpl(id="blindtech-atom", name="Блайндтек · Гэрэлт атом", category="Шинжлэх ухаан",
          format="16:9  •  1080p", size=[1920, 1080], fade=12, mood="calm",
-         source="blindtech", recipe="glow-atom",
+         source="blindtech", recipe="3d-orbit",
          blurb="Цөм, электрон давхарга, валентын электроныг гэрэлт тойрог замаар үзүүлнэ.",
          title="Натрийн атом",
          lines=["Натрийн цөмд 11 протон бий.",
@@ -198,7 +205,7 @@ CATALOG = (
          layouts=["metric", "metric", "metric"]),
     _tpl(id="blindtech-isometric", name="Блайндтек · Изометр тайлбар", category="Технологи",
          format="16:9  •  1080p", size=[1920, 1080], fade=12, mood="bright",
-         source="blindtech", recipe="isometric",
+         source="blindtech", recipe="3d-showcase",
          blurb="Сүлжээ, төхөөрөмж, өгөгдлийн урсгалыг изометр бүтэцтэйгээр тайлбарлана.",
          title="Интернэт утсанд хэрхэн хүрдэг вэ",
          lines=["Өгөгдөл эхлээд үүлэн серверээс гарна.",
@@ -231,7 +238,7 @@ CATALOG = (
          layouts=["phone", "metric", "story"]),
     _tpl(id="manim-explainer", name="Маним · Хичээлийн слайд", category="Боловсрол",
          format="16:9  •  1080p", size=[1920, 1080], fade=6, mood="calm",
-         source="manim-talk", recipe="manim-explainer",
+         source="manim-talk", recipe="3d-orbit",
          blurb="Хар хөх дэвсгэр, нэг тод өнгө, алхамт самбартай хичээлийн слайд.",
          title="Шугаман функц гэж юу вэ",
          lines=["Шугаман функц тогтмол хурдаар өөрчлөгдөнө.",
@@ -270,8 +277,7 @@ def apply(template_id):
     for i, scene in enumerate(doc["scenes"]):
         understood = understand(item["title"], item["lines"][i], i, len(item["lines"]))
         scene.update(
-            title=(understood["metric"] or understood["year"] or understood["title"])
-            if item["layouts"][i] not in ("metric", "timeline") else understood["title"],
+            title=_heading(item, i, understood),
             subtitle=item["lines"][i],
             effect=item["effects"][i],
             accent=item["accents"][i] if i < len(item["accents"]) else COLORS[i % len(COLORS)],
@@ -285,3 +291,28 @@ def apply(template_id):
             icon=understood["icon"] if understood["icon"] != "chart" else "coin",
         )
     return deepcopy(doc)
+
+
+def _heading(item, index, understood):
+    title = str(understood.get("title") or "").strip()
+    metric = str(understood.get("metric") or "").strip()
+    year = str(understood.get("year") or "").strip()
+    layout = item["layouts"][index]
+    numeric = bool(re.fullmatch(r"[\d\s.,%]+", title or ""))
+    if layout not in ("metric", "timeline") and not numeric and title not in {metric, year}:
+        return (metric or year or title)[:80]
+    line = item["lines"][index]
+    label = line
+    if metric:
+        label = re.sub(re.escape(metric) + r"\S*", " ", label)
+    if year:
+        label = re.sub(re.escape(year) + r"\s*он(?:д|ы)?", " ", label)
+    label = re.sub(r"\d+(?:[.,]\d+)?\s*%?\S*", " ", label)
+    words = [word.strip(".,!?:;-") for word in label.split()
+             if any("\u0400" <= ch <= "\u04ff" for ch in word) and not word.startswith("-")]
+    heading = " ".join(words[:5]).strip(" .,!?:;")
+    if heading:
+        heading = heading[0].upper() + heading[1:]
+    if year and heading:
+        heading = year + " · " + heading
+    return (heading or item["title"])[:80]

@@ -75,8 +75,27 @@ def heuristic_plan(idea, lines):
             title=title[:80], subtitle=line, effect=effect, icon=icon,
             accent=COLORS[i % len(COLORS)], layout=understood["layout"], mood=understood["mood"],
             metric=understood["metric"], year=understood["year"], steps=understood["steps"],
+            recipe=recipe_for(understood["layout"], effect, i, len(lines)),
         ))
     return scenes
+
+
+def recipe_for(layout, effect, index, total):
+    if layout == "metric":
+        return "liquid-fill" if index % 2 == 0 else "bento-grid"
+    if layout in ("timeline", "process"):
+        return "motion-timeline"
+    if layout == "diagram" or effect == "orbit":
+        return "3d-orbit"
+    if layout in ("intro", "action") or index == 0:
+        return "kinetic-type"
+    if layout in ("phone", "product"):
+        return "3d-card-stack"
+    if layout == "compare":
+        return "editorial-split"
+    if layout == "story":
+        return "editorial-story"
+    return ("bento-grid", "3d-showcase", "motion-timeline")[index % 3]
 
 
 def ollama(path, payload=None, timeout=3, port=11434):
@@ -213,6 +232,8 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
                 glyph.save(data,'PNG')
                 scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
+        if not scene.get("recipe"):
+            scene["recipe"]=recipe_for(scene.get("layout",""), scene.get("effect",""), i, len(scenes))
         if plan:
             for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts',
                           'layout','mood','metric','year','steps','template','recipe'):

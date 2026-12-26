@@ -51,6 +51,15 @@ def composition(movie, give):
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
            f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Noto Sans","Segoe UI",Arial,sans-serif;overflow:hidden;',
            'background:radial-gradient(ellipse at 72% 42%,var(--tint),transparent 56%),linear-gradient(135deg,#080f21,#15273e);color:white}',
+           'section.kinetic,section.editorial{background:#f3ead7;color:#1b2433}',
+           'section.split{background:#10243f;color:#f7f1e4}',
+           'section.liquid{background:linear-gradient(180deg,#08343a,#04161c)}',
+           'section.bars,section.orbit{background:#050814}',
+           'section.bento{background:#0b1220}',
+           'section.timeline{background:#10160f}',
+           'section.kinetic h1,section.editorial h1,section.liquid h1,section.bars h1,section.orbit h1,section.bento h1,section.timeline h1{left:8%;width:84%;top:16%;text-align:center;transform:none}',
+           'section.kinetic .seal,section.liquid .seal,section.bars .seal,section.orbit .seal{left:50%;top:52%}',
+           'section.bento .seal{left:50%;top:58%;width:.7em;height:.42em;border-radius:.04em}',
            'h1,p,small,.seal{position:absolute;margin:0;overflow-wrap:anywhere}',
            'h1{line-height:1.12;text-wrap:balance;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
            'small{top:8%;left:7%;font-weight:bold;font-size:.031em;letter-spacing:.12em;color:var(--ink)}',
@@ -99,6 +108,14 @@ def composition(movie, give):
             art=f'<i style="mask-image:url({image})"></i>'
         caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
         accent=s["accent"]
+        recipe=s.get("recipe") or ""
+        kind={"kinetic-type":"kinetic","editorial-story":"editorial","hook-core-payoff":"kinetic",
+              "editorial-split":"split","before-after":"split","liquid-fill":"liquid","bars-3d":"bars",
+              "3d-orbit":"orbit","3d-showcase":"orbit","3d-card-stack":"orbit","focus-week":"orbit",
+              "bento-grid":"bento","saas-showcase":"bento","motion-timeline":"timeline","three-step":"timeline"}.get(recipe,"")
+        if kind:
+            attrs = attrs.replace('class="clip"', f'class="clip {kind}"').replace('class="scene"', f'class="scene {kind}"')
+            attrs += f' data-recipe="{html.escape(recipe)}"'
         out.append(f'<section id="s{i}" {attrs} data-duration="{duration}" '
                    f'style="--ink:{accent};--tint:{accent}29;--duration:{duration}s">'
                    f'<small>{i+1:02d} / {len(movie["scenes"]):02d}</small>'
