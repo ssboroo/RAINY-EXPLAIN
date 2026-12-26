@@ -4,7 +4,7 @@ import wave
 from pathlib import Path
 
 from engine import VOICES, DEFAULT_VOICE, RECORD_VOICE
-from sonur import LABELS, ready, text_to_sequence, synthesize
+from sonur import LABELS, pack_dir, ready, text_to_sequence, synthesize
 
 
 class RainyVoices(unittest.TestCase):
@@ -20,6 +20,13 @@ class RainyVoices(unittest.TestCase):
         sequence = text_to_sequence("Сайн байна уу")
         self.assertGreater(len(sequence), 4)
         self.assertEqual(sequence[-1], text_to_sequence("уу.")[-1])
+
+    def test_pack_dir_finds_staged_models(self):
+        if not ready(0):
+            self.skipTest("Rainy voice pack is not staged")
+        folder = pack_dir()
+        self.assertTrue((folder / "female1.onnx").is_file())
+        self.assertTrue((folder / "female1_vocoderv3.onnx").is_file() or (folder / "female1_vocoder.onnx").is_file())
 
     def test_offline_synthesis(self):
         if not ready(0):

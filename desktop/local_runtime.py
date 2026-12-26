@@ -110,8 +110,9 @@ def execute(cmd, cwd, check, timeout=1800, logname="render.log", output=None):
 
 def infer(prompt, schema, check, tokens=512,writing=False):
     """CPU-only llama.cpp completion with schema-constrained output and no server."""
-    system="Return only one valid JSON object. Match scene order. Do not invent text."
-    if writing:system="Compose original Mongolian narration. Return only one valid JSON object."
+    system=("Return only one valid JSON object. Match scene order. Do not invent text. "
+            "Understand Mongolian Cyrillic and common Latinized Mongolian.")
+    if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
     text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
           +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
     with tempfile.TemporaryDirectory() as tmp:

@@ -51,18 +51,18 @@ class Rainy(Scene):
             mode,entrance=s.get("instruction",(visual.get(s.get("effect"),0),i%3))
             color=s["accent"]
             art=lesson(mode,color).move_to(RIGHT*(config.frame_width*.24)+UP*.28 if wide else UP*1.32)
-            title=Text(textwrap.fill(s["title"] or s["subtitle"],width=18),font_size=52,color="#f4f7ff")
+            title=Text(textwrap.fill(s["title"] or s["subtitle"],width=18),font_size=52,color="#f4f7ff",font="Noto Sans")
             if title.height>config.frame_height*.31:title.scale_to_fit_height(config.frame_height*.31)
             if title.width>config.frame_width*(.43 if wide else .87):
                 title.scale_to_fit_width(config.frame_width*(.43 if wide else .87))
             title.move_to(-RIGHT*(config.frame_width*.23)+UP*.28 if wide else -UP*1.27)
-            count=Text(f"{i+1:02d}   /   {len(movie['scenes']):02d}",font_size=20,color=color)
+            count=Text(f"{i+1:02d}   /   {len(movie['scenes']):02d}",font_size=20,color=color,font="Noto Sans")
             count.move_to(UP*(config.frame_height*.424)-RIGHT*(config.frame_width*.37))
             rule=Line([-config.frame_width*.43,-config.frame_height*.475,0],
                       [config.frame_width*.43,-config.frame_height*.475,0],stroke_width=2,color=color)
             self.add(count,title,rule)
             if movie.get("captions",True):
-                sub=Text(textwrap.fill(s["subtitle"],width=62 if wide else 34),font_size=28,color="#d5e3f8")
+                sub=Text(textwrap.fill(s["subtitle"],width=62 if wide else 34),font_size=28,color="#d5e3f8",font="Noto Sans")
                 if sub.height>config.frame_height*.17:sub.scale_to_fit_height(config.frame_height*.17)
                 if sub.width>config.frame_width*.88:
                     sub.scale_to_fit_width(config.frame_width*.88)

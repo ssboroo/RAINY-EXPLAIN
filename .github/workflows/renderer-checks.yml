@@ -5,6 +5,10 @@ on:
     paths:
       - 'desktop/interchange.py'
       - 'desktop/creative_engine.py'
+      - 'desktop/templates.py'
+      - 'desktop/lesson.py'
+      - 'desktop/mongolian.py'
+      - 'desktop/motion-render.js'
       - '.github/workflows/renderer-checks.yml'
       - 'tools/check_adapters.py'
 permissions:

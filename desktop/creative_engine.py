@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 from frames import NUM, subjects, plan as layout
 from glyphs import MASKS
+from mongolian import understand
 import local_runtime as runtime
 
 WEB = Path(__file__).with_name("web")
@@ -23,6 +24,8 @@ EFFECTS = {
     "waves": "Долгион", "particles": "Гэрэл", "action": "Уриалга",
 }
 COLORS = ["#ffad65", "#71e5d1", "#bea5ff", "#83baff", "#f897a8"]
+LAYOUTS = ("intro", "metric", "timeline", "compare", "process", "story", "diagram", "action", "phone", "route", "orbit", "product", "waves")
+MOODS = ("calm", "bright", "serious", "warm", "urgent")
 
 
 def validate_plan(plan, expected):
@@ -35,36 +38,44 @@ def validate_plan(plan, expected):
             raise ValueError("Үзэгдэл буруу байна.")
         accent = str(item.get("accent", ""))
         effect = str(item.get("effect", ""))
-        result.append(dict(
+        scene = dict(
             title=str(item.get("title", ""))[:110], subtitle=str(item.get("subtitle", ""))[:240],
             effect=effect if effect in EFFECTS else "particles",
             accent=accent if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) else "#72f0d2",
-        ))
+        )
+        layout_name = str(item.get("layout", ""))
+        if layout_name in LAYOUTS:
+            scene["layout"] = layout_name
+        mood = str(item.get("mood", ""))
+        if mood in MOODS:
+            scene["mood"] = mood
+        for key in ("metric", "year", "template", "recipe"):
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                scene[key] = value.strip()[:80]
+        steps = item.get("steps")
+        if isinstance(steps, list):
+            scene["steps"] = [str(step)[:40] for step in steps[:4] if str(step).strip()]
+        result.append(scene)
     return result
 
 
 def heuristic_plan(idea, lines):
     scenes = []
     for i, line in enumerate(lines):
-        mode = layout(idea, line, i, len(lines))
-        effect = {"metric": "chart", "type": "waves", "intro": "particles"}.get(mode, mode)
-        if mode not in ("metric", "action", "flow", "route", "phone"):
-            if re.search(r"сансар|одон орон|нарны аймаг|гар[аи]г|orbit|space|planet", line, re.I):
-                effect = "orbit"
-            elif re.search("кофе|coffee|латте|капучино", line, re.I):
-                effect = "coffee"
-            elif re.search("ocean|music|хөгжим|дууны|далай", line, re.I):
-                effect = "waves"
-            elif subjects(line):
-                effect = "product"
-        title = idea if i == 0 else " ".join(line.split()[:4]).strip(".,!?")
-        if effect == "chart" and NUM.search(line):
-            title = NUM.search(line).group()
+        understood = understand(idea, line, i, len(lines))
+        effect = understood["effect"]
+        title = understood["title"]
         if i and effect == "phone":
-            title = " ".join(line.split()[:2]).strip(".,!?")
-        if i and effect == "route" and "хүргэ" in line.casefold():
+            title = " ".join(understood["text"].split()[:2]).strip(".,!?")
+        if i and effect == "route" and "хүргэ" in understood["text"].casefold():
             title = "Хүргэлт"
-        scenes.append(dict(title=title[:80], subtitle=line, effect=effect, icon=(subjects(line) or subjects(idea) or ["bulb"])[0], accent=COLORS[i % len(COLORS)]))
+        icon = understood["icon"] if understood["icon"] in MASKS else (subjects(line) or subjects(idea) or ["bulb"])[0]
+        scenes.append(dict(
+            title=title[:80], subtitle=line, effect=effect, icon=icon,
+            accent=COLORS[i % len(COLORS)], layout=understood["layout"], mood=understood["mood"],
+            metric=understood["metric"], year=understood["year"], steps=understood["steps"],
+        ))
     return scenes
 
 
@@ -94,18 +105,29 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
         group = scenes[start:start+6]
         item = {"type": "object", "additionalProperties": False,
                 "properties": {"effect": {"type": "string", "enum": list(EFFECTS)},
-                               "accent": {"type": "string", "enum": COLORS}},
+                               "accent": {"type": "string", "enum": COLORS},
+                               "layout": {"type": "string", "enum": list(LAYOUTS)},
+                               "mood": {"type": "string", "enum": list(MOODS)}},
                 "required": ["effect", "accent"]}
         schema = {"type": "object", "properties": {"scenes": {
             "type": "array", "minItems": len(group), "maxItems": len(group), "items": item}},
             "required": ["scenes"], "additionalProperties": False}
-        prompt = ("Монгол тайлбар бүрт тохирох дүрслэл, өнгө сонго. "
-                  "Choose a fitting visual effect and color per Mongolian caption, in order. "
-                  "Use chart for numbers and percentages. Keep scene order. Return JSON only.\n" +
-                  json.dumps({"topic": idea, "hints": group}, ensure_ascii=False))
+        prompt = (
+            "Монгол кирилл болон латин үсгээр бичсэн тайлбарыг ойлго. "
+            "Жил (1206 он) ба тоо хэмжээг (20%, 3 сая) ялга. "
+            "Харьцуулалт, алхам, он цаг, зүйрлэлийг тань. "
+            "Choose a fitting visual effect, layout, mood and color per Mongolian caption, in order. "
+            "Use chart only for quantities and percentages, never for historical years. "
+            "Keep scene order. Return JSON only.\n"
+            "Жишээ: {\"effect\":\"chart\",\"accent\":\"#ffad65\",\"layout\":\"metric\",\"mood\":\"serious\"} тоон өсөлтөд. "
+            "{\"effect\":\"flow\",\"accent\":\"#83baff\",\"layout\":\"timeline\",\"mood\":\"serious\"} 1206 он гэх мэт түүхэнд. "
+            "{\"effect\":\"coffee\",\"accent\":\"#ffad65\",\"layout\":\"product\",\"mood\":\"warm\"} кофены өгүүлбэрт.\n" +
+            json.dumps({"topic": idea, "hints": group}, ensure_ascii=False)
+        )
         if runtime.installed_model():
-            prompt += "\nUse the format "+json.dumps({"scenes":[{"effect":"coffee","accent":COLORS[0]}]})
+            prompt += "\nUse the format "+json.dumps({"scenes":[{"effect":"coffee","accent":COLORS[0],"layout":"product","mood":"warm"}]})
             prompt += "\nAllowed effects: "+",".join(EFFECTS)+". Colors: "+",".join(COLORS)
+            prompt += ". Layouts: "+",".join(LAYOUTS)+". Moods: "+",".join(MOODS)
             decisions = runtime.infer(prompt, schema, check)["scenes"]
         elif runtime.FROZEN:
             raise ValueError("Qwen загвар дутуу байна. Офлайн суулгацыг дахин ажиллуулна уу.")
@@ -123,6 +145,10 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
             if scene["effect"] != "chart":
                 scene["effect"] = result["effect"]
             scene["accent"] = result["accent"]
+            if result.get("layout") in LAYOUTS and scene.get("layout") not in ("metric", "timeline"):
+                scene["layout"] = result["layout"]
+            if result.get("mood") in MOODS:
+                scene["mood"] = result["mood"]
     return scenes
 
 
@@ -188,7 +214,8 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
                 scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
         if plan:
-            for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts'):
+            for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts',
+                          'layout','mood','metric','year','steps','template','recipe'):
                 if extra in plan[i]:scene[extra]=plan[i][extra]
         if pictures and pictures.get(i):
             scene["photo"] = picture_data(pictures[i])

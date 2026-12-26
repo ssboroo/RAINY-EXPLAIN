@@ -296,12 +296,12 @@ class Studio:
         content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
                         wrap='word',font=('Segoe UI',11))
         content.pack(fill='both',expand=True,padx=14,pady=12)
-        content.insert('1.0','Qwen2.5 Coder өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
+        content.insert('1.0','Qwen3 4B өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
                        'Загвар ажиллахгүй бол түлхүүр үгээр дүрслэл сонгоно.\n\n')
         def run_plan():
             try:
                 scenes=local_plan(title,lines)
-                source='Локал Qwen2.5 Coder'
+                source='Локал Qwen3 4B'
             except Exception:
                 scenes=heuristic_plan(title,lines)
                 source='Дүрмийн хөдөлгүүр (AI холбогдоогүй)'

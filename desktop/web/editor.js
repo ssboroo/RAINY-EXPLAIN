@@ -284,7 +284,7 @@ async function suggest(all=false,useModel=false){
     info((res.model?'AI':'Дүрэм')+' · 3D үүссэн '+res.created+' · Орлуулах дүрслэл '+res.failed);
     return res;
   }
-  info(res.model?'Qwen2.5 Coder дүрслэл сонголоо.':useModel?'Qwen холбогдсонгүй. Текстийн дүрмээр сонголоо.':'Текстийн дүрмээр сонголоо.');
+  info(res.model?'Qwen3 дүрслэл сонголоо.':useModel?'Qwen холбогдсонгүй. Текстийн дүрмээр сонголоо.':'Текстийн дүрмээр сонголоо.');
 }
 function tab(name) {
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
@@ -719,6 +719,7 @@ async function main(){
   Object.entries(cfg.sizes).forEach(([k,v])=>$('size').add(new Option(k,v.join(','))));
   Object.entries(cfg.effects).forEach(([k,v])=>$('effect').add(new Option(v,k)));
   bind();await replace(cfg.doc,true);bindPro();
+  renderTemplates();
   info('Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.');
   const status=await api('status');
   const engines={'rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
@@ -735,7 +736,28 @@ async function main(){
   $('useModel').hidden=!status.local_qwen;
   $('plan').disabled=!status.local_qwen;
   $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.bundled_qwen?'398 МБ · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+  $('model').textContent=status.bundled_qwen?'2.5 ГБ · Qwen3 4B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+}
+function renderTemplates(){
+  const grid=$('templateGrid');
+  if(!grid)return;
+  grid.replaceChildren();
+  const items=cfg.templates||[];
+  $('templateCount').textContent=items.length+' загвар';
+  for(const item of items){
+    const card=row('button','templateCard');
+    card.type='button';
+    card.dataset.template=item.id;
+    card.append(row('b','',item.name),row('small','',item.blurb),row('em','',item.category+' · '+item.format+(item.license&&item.license!=='project'?' · '+item.license:'')));
+    card.onclick=async()=>{
+      if(!leave())return;
+      const next=await api('template',{id:item.id});
+      await replace(next,false);
+      tab('script');
+      info('Загвар хэрэглэлээ · '+item.name);
+    };
+    grid.append(card);
+  }
 }
 let lastKind='auto-film',pieces=[];
 async function watch(kind,index){

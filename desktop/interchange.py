@@ -49,7 +49,7 @@ def composition(movie, give):
     # Tabler glyphs into transparent, accent-coloured illustrations.
     out = [f'<!doctype html><html lang="mn" data-width="{w}" data-height="{h}" data-fps="30">',
            f'<head><meta charset="utf-8"><style>body,main{{width:{w}px;height:{h}px;margin:0;overflow:hidden}}',
-           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden;',
+           f'section{{font-size:{short}px;position:absolute;inset:0;font-family:"Noto Sans","Segoe UI",Arial,sans-serif;overflow:hidden;',
            'background:radial-gradient(ellipse at 72% 42%,var(--tint),transparent 56%),linear-gradient(135deg,#080f21,#15273e);color:white}',
            'h1,p,small,.seal{position:absolute;margin:0;overflow-wrap:anywhere}',
            'h1{line-height:1.12;text-wrap:balance;letter-spacing:-.025em;top:47%;left:7%;width:43%;transform:translateY(-50%)}',
@@ -84,7 +84,19 @@ def composition(movie, give):
         size=min(.106, (1.95 if w>h*1.2 else 2.3)/max(1,len(title))**.85)
         import re
         value=re.search(r'[0-9]+(?:[.,][0-9]+)?\s*%',s['subtitle'])
-        art=(f'<strong>{value.group()}</strong>' if value else f'<i style="mask-image:url({image})"></i>')
+        year=s.get("year") or ""
+        layout=s.get("layout") or ""
+        if year and layout=="timeline":
+            art=f'<strong>{html.escape(year)}</strong>'
+        elif value:
+            art=f'<strong>{html.escape(value.group())}</strong>'
+        elif layout=="compare":
+            art='<strong>Өмнө · Дараа</strong>'
+        elif layout=="process":
+            steps=s.get("steps") or ["01","02","03"]
+            art='<strong>'+html.escape(" → ".join(str(x)[:12] for x in steps[:3]))+'</strong>'
+        else:
+            art=f'<i style="mask-image:url({image})"></i>'
         caption=f'<p>{html.escape(s["subtitle"])}</p>' if movie.get("captions",True) else ""
         accent=s["accent"]
         out.append(f'<section id="s{i}" {attrs} data-duration="{duration}" '
@@ -100,7 +112,10 @@ def composition(movie, give):
 
 def projects(doc, lengths):
     scenes = [dict(title=s["title"],subtitle=s["subtitle"],accent=s["accent"],
-                   effect=s["effect"],frames=n) for s,n in zip(doc["scenes"],lengths)]
+                   effect=s["effect"],frames=n,layout=s.get("layout",""),
+                   metric=s.get("metric",""),year=s.get("year",""),
+                   steps=s.get("steps",[]),recipe=s.get("recipe",""),
+                   template=s.get("template","")) for s,n in zip(doc["scenes"],lengths)]
     movie = dict(title=doc["title"],size=doc["size"],captions=doc["captions"],fps=30,scenes=scenes)
     storyboard = dict(topic=doc["title"],sections=[
         dict(id=f"section_{i+1}", title=s["title"], lecture_lines=[s["subtitle"]],animations=[s["effect"]])
@@ -182,7 +197,7 @@ def external_render(kind, target, doc, prepared, check, progress):
         seconds=sum(lengths)/30
         w,h=doc["size"]
         runtime.execute([encoder(),"-v","error","-i",str(clip),"-i",str(audio),"-map","0:v:0","-map","1:a:0",
-                        "-vf",f"fps=30,scale={w}:{h}:flags=lanczos,tpad=stop_mode=clone:stop_duration={seconds}","-t",str(seconds),
+                        "-vf",f"fps=30,scale={w}:{h}:flags=lanczos,tpad=stop_mode=clone:stop_duration={seconds}","-r","30","-t",str(seconds),
                         "-c:v","libx264","-crf","14","-preset","fast","-pix_fmt","yuv420p","-c:a","aac","-b:a","256k","-ar","48000","-movflags","+faststart",
                         str(root/"final.mp4")],root,check,timeout=900,logname="mux.log")
         files=[]

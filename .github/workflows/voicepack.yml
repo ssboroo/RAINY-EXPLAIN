@@ -18,20 +18,22 @@ jobs:
       - name: Fetch Chimege Sonur ONNX pack for Rainy voices
         run: |
           python -m pip install onnxruntime==1.22.1 numpy==1.26.4
-          python tools/fetch_sonur.py voice
-          test -f voice/LICENSE.txt
+          python tools/fetch_sonur.py desktop/voice
+          test -f desktop/voice/LICENSE.txt
           python - <<'PY'
           from pathlib import Path
           import sys
           sys.path[:0]=['.','desktop']
-          from sonur import synthesize, LABELS
+          from sonur import synthesize, LABELS, pack_dir
           assert len(LABELS)==6
-          synthesize('Сайн байна уу?',0,Path('voice')/'probe.wav')
-          assert (Path('voice')/'probe.wav').stat().st_size>4000
+          assert (pack_dir()/'female1.onnx').is_file()
+          probe=Path('desktop/voice')/'probe.wav'
+          synthesize('Сайн байна уу?',0,probe)
+          assert probe.stat().st_size>4000
           PY
-          rm -f voice/probe.wav
+          rm -f desktop/voice/probe.wav
       - uses: actions/upload-artifact@v4
         with:
           name: RAINY-MN-ONNX
-          path: voice/
+          path: desktop/voice/
           retention-days: 14

@@ -67,6 +67,10 @@ def normalize(doc):
     if tuple(doc["size"]) not in FORMATS.values():
         raise ValueError("Видеоны хэмжээ буруу байна.")
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
+    for key in ("template","recipe","mood"):
+        value=doc.get(key)
+        if isinstance(value,str) and value.strip():
+            clean[key]=value.strip()[:80]
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
         for field in ("visualPrompt","aiReading"):
@@ -462,8 +466,10 @@ class Session:
         if action in ('searchIcons','useIcon'):return pro.library(action,args,self)
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
+            from templates import catalog
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
-                        recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
+                        recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
+                        templates=catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -473,6 +479,12 @@ class Session:
             return
         if action=="suggest":
             return creative.heuristic_plan(args["title"],args["lines"])
+        if action=="templates":
+            from templates import catalog
+            return catalog()
+        if action=="template":
+            from templates import apply
+            return normalize(apply(args if isinstance(args,str) else args.get("id","")))
         if action=="new" and args.get("auto") and not args["script"].strip():
             if self.busy:raise ValueError("Боловсруулж байна.")
             self.busy=True

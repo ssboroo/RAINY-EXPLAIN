@@ -19,4 +19,6 @@ studio-screen.png
 desktop/web/motion-render.js
 desktop/voice/*.onnx
 desktop/voice/*.zip
+voice/*.onnx
+voice/*.zip
 dist/

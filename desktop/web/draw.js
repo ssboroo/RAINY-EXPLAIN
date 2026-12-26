@@ -73,7 +73,7 @@ window.Rainy = (() => {
       grad.addColorStop(0,c);grad.addColorStop(1,c.slice(0,7)+'00');
       circle(x,y,r,grad);
     };
-    const font=(px,weight=700)=>g.font=weight+' '+px+'px "Segoe UI",Arial,sans-serif';
+    const font=(px,weight=700)=>g.font=weight+' '+px+'px "Noto Sans","Segoe UI",Arial,sans-serif';
     function words(txt,cx,cy,width,size,rows,align,col,weight=700) {
       let lines;
       for(;size>=10;size-=2) {
@@ -201,14 +201,70 @@ window.Rainy = (() => {
       glow(-185,-144,94,'#ffdea490');
       const moonX=292-39*t;
       circle(moonX,-181,26,'#4e4b67');circle(moonX-5,-187,21,'#dcc6b9');
+    } else if(s.layout==='timeline'||s.year){
+      const year=s.year||((s.subtitle.match(/(?:1[0-9]{3}|20[0-2][0-9])/)||[])[0]||'');
+      rect(-280,-18,560,8,4,'#ffffff22');
+      rect(-280,-18,560*motion.ease(clamp(t*1.4)),8,4,a);
+      for(const [j,x] of [[0,-220],[1,0],[2,220]]){
+        circle(x, -14, 18, t*1.4>=j/2?a:'#646b92');
+      }
+      words(year||s.title,0,-120,420,92,1,'center','#ffffff',800);
+      words(s.title||s.subtitle,0,90,520,28,2,'center','#d5e3f8',500);
+    } else if(s.layout==='compare'){
+      const split=0.28+0.44*(0.5+0.5*Math.sin(t*Math.PI));
+      rect(-260,-150,520,300,28,'#182136');
+      g.save();g.beginPath();g.rect(-260,-150,520*split,300);g.clip();
+      rect(-260,-150,520,300,28,a+'55');
+      words('Өмнө',-120,0,200,36,1,'center','#ffffff',700);
+      g.restore();
+      words('Дараа',120,0,200,36,1,'center',a,700);
+      rect(-260+520*split-3,-160,6,320,3,a);
+      circle(-260+520*split,-14,16,a);
+    } else if(s.layout==='process'||s.recipe==='three-step'){
+      const steps=(s.steps&&s.steps.length?s.steps:['01','02','03']).slice(0,3);
+      const u=motion.ease(clamp(t*1.5));
+      rect(-230, -8, 460, 8, 4, '#ffffff22');
+      rect(-230, -8, 460*u, 8, 4, a);
+      steps.forEach((label,j)=>{
+        const x=-200+j*200, on=u>=j*0.45;
+        circle(x,-4,34,on?a:'#242c42');
+        words(String(j+1).padStart(2,'0'),x,-4,60,22,1,'center',on?'#071018':'#d5e3f8',800);
+        words(String(label).slice(0,16),x,70,170,20,2,'center','#f5f8ff',500);
+      });
+    } else if(s.recipe==='glow-atom'||s.layout==='diagram'&&/атом|электрон|протон/i.test(s.subtitle)){
+      circle(0,0,28,'#ff8a6a');
+      for(const [r,n,speed] of [[78,2,1.3],[128,8,.8],[178,1,.5]]){
+        g.beginPath();g.ellipse(0,0,r,r*.42,t*.4,0,tau);path(a+'88',2);
+        for(let k=0;k<n;k++){
+          const ang=k/n*tau+t*speed*tau;
+          circle(Math.cos(ang)*r,Math.sin(ang)*r*.42,7,'#d7ecff');
+        }
+      }
+      words(s.metric||'2 · 8 · 1',0,230,280,28,1,'center',a,700);
     } else if(s.effect==='chart'){
       const percent=s.subtitle.match(/(\d+(?:[.,]\d+)?)\s*%/);
       const f=percent?clamp(Number(percent[1].replace(',','.'))/100):1;
-      g.beginPath();g.arc(0,0,206,0,tau);path('#ffffff17',44);
-      g.beginPath();g.arc(0,0,206,-tau/4,tau*(f*motion.ease(clamp(t*1.7))-.25));path(a,44);
-      for(let j=0;j<60;j++){g.rotate(tau/60);rect(0,-264,3,j%5?8:20,1,a+'ac')}
-      if(percent)words(percent[0],0,0,326,98,1,'center','#ffffff',800);
-      else icon(0,0,94);
+      const fill=f*motion.ease(clamp(t*1.7));
+      if(s.recipe==='liquid-fill'&&percent){
+        g.save();
+        g.font='800 118px "Noto Sans","Segoe UI",Arial,sans-serif';
+        g.textAlign='center';g.textBaseline='middle';
+        g.strokeStyle=a;g.lineWidth=3;g.strokeText(percent[0],0,10);
+        g.beginPath();g.rect(-180,-90,360,180);g.clip();
+        const level=70-140*fill;
+        g.beginPath();g.moveTo(-180,90);
+        for(let x=-180;x<=180;x+=12)g.lineTo(x,level+Math.sin(x*.04+t*8)*8);
+        g.lineTo(180,90);g.closePath();fill(a+'cc');g.fill();
+        g.restore();
+        words(percent[0],0,10,326,98,1,'center','#ffffff',800);
+      }else{
+        g.beginPath();g.arc(0,0,206,0,tau);path('#ffffff17',44);
+        g.beginPath();g.arc(0,0,206,-tau/4,tau*(fill-.25));path(a,44);
+        for(let j=0;j<60;j++){g.rotate(tau/60);rect(0,-264,3,j%5?8:20,1,a+'ac')}
+        if(percent)words(percent[0],0,0,326,98,1,'center','#ffffff',800);
+        else if(s.metric)words(s.metric,0,0,360,72,1,'center','#ffffff',800);
+        else icon(0,0,94);
+      }
     } else if(s.effect==='route'||s.effect==='flow'){
       for(let j=-5;j<6;j++){
         g.beginPath();g.moveTo(-310,j*55);g.lineTo(310,j*55);

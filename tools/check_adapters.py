@@ -24,6 +24,14 @@ def verify():
             target.write_text(value,encoding="utf8")
         data = read_project(root/"Code2Video"/"storyboard.json")
         assert [s["subtitle"] for s in data["scenes"]] == lines
+        html = (root/"HyperFrames"/"index.html").read_text(encoding="utf8")
+        assert "Өглөөний кофе." in html and "Хямдрал 20%." in html
+        assert 'lang="mn"' in html and "Noto Sans" in html
+        from templates import apply, catalog
+        assert any(item["id"]=="blindtech-atom" for item in catalog())
+        applied = apply("history-timeline")
+        timed = projects(applied, [24]*len(applied["scenes"]))
+        assert "1206" in timed["HyperFrames/index.html"]
         external_render("manim",root/"test.mp4",doc,(root,lengths),lambda:None,print)
         subprocess.run(["ffmpeg","-v","error","-i",root/"test.mp4","-map","0:v","-map","0:a",
                         "-f","null","-"],check=True)

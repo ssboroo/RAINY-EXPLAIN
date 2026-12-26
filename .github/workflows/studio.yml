@@ -15,7 +15,7 @@ on:
       - '.github/workflows/studio.yml'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml','narration.py']
+    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'narration.py']
   workflow_dispatch:
     inputs:
       billing_origin:
@@ -73,6 +73,11 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           node build.mjs
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: RAINY-MN-ONNX
+          path: desktop/voice
+          github-token: ${{ github.token }}
       - name: Exercise all local engines before packaging
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
@@ -121,11 +126,7 @@ jobs:
           Copy-Item node_modules/@motion-canvas/2d/LICENSE dist/Motion-Canvas-2D-LICENSE.txt
           Copy-Item node_modules/@motion-canvas/core/LICENSE dist/Motion-Canvas-LICENSE.txt
           Copy-Item desktop/Tabler-LICENSE.txt dist/
-      - uses: actions/download-artifact@v4
-        with:
-          name: RAINY-MN-ONNX
-          path: dist/voice
-          github-token: ${{ github.token }}
+          Copy-Item desktop/voice dist/voice -Recurse -Force
       - name: Keep Rainy voice license notices
         run: Copy-Item dist/voice/LICENSE.txt dist/GPL-2.txt
       - name: Compile and install RAINY EXPLAIN

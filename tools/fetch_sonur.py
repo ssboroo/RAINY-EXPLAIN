@@ -53,4 +53,4 @@ def fetch(dest):
 
 if __name__ == "__main__":
     import sys
-    fetch(sys.argv[1] if len(sys.argv) > 1 else "voice")
+    fetch(sys.argv[1] if len(sys.argv) > 1 else "desktop/voice")

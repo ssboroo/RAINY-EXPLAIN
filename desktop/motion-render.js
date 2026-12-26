@@ -41,7 +41,7 @@ window.motionPlayer = async function (canvas, movie) {
       const match=clip.subtitle.match(/(\d+(?:[.,]\d+)?)\s*%/);
       const amount=match?Math.min(1,parseFloat(match[1].replace(',','.'))/100):1;
       if(!clip.photo&&match){
-        art.add(new Txt({text:match[0],fontFamily:'Arial',fontSize:radius*Math.min(.62,3/match[0].length),fontWeight:700,fill:'#f9fcff'}));
+        art.add(new Txt({text:match[0],fontFamily:'Noto Sans, Segoe UI, Arial',fontSize:radius*Math.min(.62,3/match[0].length),fontWeight:700,fill:'#f9fcff'}));
       }else if(!clip.photo&&clip.artwork&&clip.effect!=='waves'){
         art.add(new Img({src:clip.artwork,width:radius*1.28,height:radius*1.28}));
       }else if(!clip.photo){
@@ -56,7 +56,7 @@ window.motionPlayer = async function (canvas, movie) {
       const x=wide?-w*.225:0, y=wide?-h*.045:h*.15;
       function label(text,width,maxSize,lines,props) {
         const fontSize=Math.min(maxSize,width*lines/Math.max(text.length*.7,1));
-        return new Txt({text,fontFamily:'Arial',fontSize,fontWeight:700,fill:'#f5f8ff',
+        return new Txt({text,fontFamily:'Noto Sans, Segoe UI, Arial',fontSize,fontWeight:700,fill:'#f5f8ff',
                         width,textWrap:true,textAlign:'center',...props});
       }
       const stars=[];

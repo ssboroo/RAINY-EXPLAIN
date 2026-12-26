@@ -4,6 +4,7 @@ Inference follows the public C15 library contract published at
 https://sonur.chimege.com (GPL-2.0). Models stay in the local voice pack.
 """
 from pathlib import Path
+import os
 import re
 import sys
 import wave
@@ -25,11 +26,27 @@ LABELS = tuple(item[1] for item in VOICES)
 IDS = tuple(item[0] for item in VOICES)
 
 
+def _has_pack(folder):
+    folder = Path(folder)
+    return (folder / "female1.onnx").is_file() or (folder / "female1_80.onnx").is_file()
+
+
 def pack_dir():
-    override = Path(__file__).resolve().parent / "voice"
-    if (PACK / "female1.onnx").is_file() or (PACK / "female1_80.onnx").is_file():
-        return PACK
-    return override
+    here = Path(__file__).resolve().parent
+    candidates = []
+    override = os.environ.get("RAINY_VOICE_DIR")
+    if override:
+        candidates.append(Path(override))
+    candidates.extend((PACK, here / "voice", here.parent / "voice", here.parent / "dist" / "voice"))
+    seen = set()
+    for folder in candidates:
+        key = str(Path(folder).resolve()) if Path(folder).exists() else str(folder)
+        if key in seen:
+            continue
+        seen.add(key)
+        if _has_pack(folder):
+            return Path(folder)
+    return PACK
 
 
 def ready(index=0):
