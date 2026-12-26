@@ -146,7 +146,12 @@ def trim_browser(folder):
 
 def trim_tree(root):
     for item in list(root.rglob("*")):
-        if item.is_dir() and item.name in {"__pycache__","tests","test",".pytest_cache"}:
+        if item.is_dir() and item.name == "__pycache__":
+            shutil.rmtree(item, ignore_errors=True)
+        elif item.is_dir() and item.name in {"tests","test",".pytest_cache"}:
+            # NumPy/SciPy import numpy._core.tests at runtime, so keep package internals.
+            if "site-packages" in item.parts:
+                continue
             shutil.rmtree(item, ignore_errors=True)
         elif item.is_file() and item.suffix.lower() in {".pyc",".pyo",".pdb"}:
             item.unlink(missing_ok=True)

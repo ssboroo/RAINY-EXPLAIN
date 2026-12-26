@@ -27,7 +27,11 @@ def main():
         raise SystemExit("Missing package folder: " + str(ROOT))
     for item in list(ROOT.rglob("*")):
         name = item.name
-        if item.is_dir() and name in {"__pycache__", "tests", "test", ".pytest_cache"}:
+        if item.is_dir() and name == "__pycache__":
+            drop(item)
+        elif item.is_dir() and name in {"tests", "test", ".pytest_cache"}:
+            if "site-packages" in item.parts or "_internal" in item.parts:
+                continue
             drop(item)
         elif item.is_file() and item.suffix.lower() in {".pyc", ".pyo", ".pdb", ".lib", ".exp"}:
             drop(item)
