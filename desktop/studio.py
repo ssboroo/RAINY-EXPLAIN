@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog as fd, messagebox as msg
 from PIL import ImageTk, Image
 SAMPLE=['Шинэхэн кофе таны өглөөг эхлүүлнэ.', 'Утасныхаа апп дээр дуртай амтаа сонгоно.', 'Эхний захиалгад 20% хөнгөлөлттэй.', 'Бид таны гэрт хүргэнэ.', 'Яг одоо захиалаарай.']
-from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder
+from engine import DEFAULT_VOICE,VOICES,STYLES,render,audio,compose,FORMATS,check_lines,encoder,RECORD_VOICE
 from timeline_panel import TimelinePanel
 from creative_engine import export_canvas_html, local_plan, heuristic_plan
 
@@ -368,7 +368,7 @@ class Studio:
         name=fd.askopenfilename(filetypes=[('Дуу','*.mp3 *.wav *.m4a *.ogg *.flac')])
         if name:
             self.records[self.index]=name
-            self.voice.current(3);self.refresh()
+            self.voice.current(RECORD_VOICE);self.refresh()
 
     def replace(self,title,text,voice=DEFAULT_VOICE,speed=100,style='Автомат',records=None,pictures=None,music='',volume=14,aspect=None,overrides=None,transition=12):
         self.overrides=overrides or {};self.thumbs.clear();self.timeline_key=None

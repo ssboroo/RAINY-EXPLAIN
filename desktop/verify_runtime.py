@@ -34,8 +34,10 @@ def verify(output):
         work=Path(tmp)
         session=Session(work)
         if rt.FROZEN:
+            from engine import OFFLINE_VOICE
             from sonur import ready
-            if not ready(doc["voice"] if doc["voice"]<6 else 0):
+            pack = doc["voice"] - OFFLINE_VOICE if OFFLINE_VOICE <= doc["voice"] < OFFLINE_VOICE + 6 else 0
+            if not ready(pack):
                 raise RuntimeError("Missing installed Rainy Mongolian voice")
         else:
             # Preflight runs before the voice pack is added to the installer.
@@ -58,7 +60,8 @@ def verify(output):
         doc["size"]=[640,360]
         sample=session.preview_voice(doc,0)
         with wave.open(str(session.sample),"rb") as wave_in:
-            preview=wave_in.readframes(wave_in.getnframes())
+            preview_frames=wave_in.getnframes()
+            preview=wave_in.readframes(preview_frames)
         report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
         for kind in (*KINDS,"auto-film"):
@@ -74,7 +77,7 @@ def verify(output):
                 with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
                     assert audio.getframerate()==48000 and audio.getnframes()%1600==0
                     total=audio.getnframes()//1600
-                    assert any(preview) and audio.readframes(len(preview)//2)==preview, "Preview mismatch"
+                    assert any(preview) and audio.readframes(preview_frames)==preview, "Preview mismatch"
                 assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
                 assert abs(float(streams[1]["duration"])-total/30)<.06,streams
                 captions=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")

@@ -12,7 +12,7 @@ PACKS=('voice','art')
 TONE=rt.ROOT.parent/'tone'
 def ready(pack):
     from sonur import ready
-    return pack=='art' or (pack=='voice' and ready(DEFAULT_VOICE) and all((TONE/p).is_file() for p in ('converter.onnx','ref_encoder.onnx')))
+    return pack=='art' or (pack=='voice' and ready(0) and all((TONE/p).is_file() for p in ('converter.onnx','ref_encoder.onnx')))
 
 def invoke(session,pack,tmp,job):
     if pack=='voice':
