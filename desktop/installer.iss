@@ -14,8 +14,10 @@ OutputDir=..\release
 OutputBaseFilename=Rainy-Explain-6.0-Commercial-Setup-x64
 SetupIconFile=..\studio.ico
 UninstallDisplayIcon={app}\RAINY-Video-Studio.exe
-Compression=lzma2/fast
+Compression=lzma2/max
 SolidCompression=yes
+LZMADictionarySize=32768
+LZMAUseSeparateProcess=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
 [Tasks]

@@ -103,6 +103,14 @@ def recipe_for(layout, effect, index, total, text=""):
     return ("3d-globe", "3d-product", "3d-kinetic")[index % 3]
 
 
+def _ollama_up():
+    try:
+        ollama("/api/tags", timeout=1)
+        return True
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
+        return False
+
+
 def ollama(path, payload=None, timeout=3, port=11434):
     # Direct loopback only. No environment proxy, redirects, tools or model-generated code.
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
@@ -153,13 +161,16 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
             prompt += "\nAllowed effects: "+",".join(EFFECTS)+". Colors: "+",".join(COLORS)
             prompt += ". Layouts: "+",".join(LAYOUTS)+". Moods: "+",".join(MOODS)
             decisions = runtime.infer(prompt, schema, check)["scenes"]
-        elif runtime.FROZEN:
-            raise ValueError("Qwen загвар дутуу байна. Офлайн суулгацыг дахин ажиллуулна уу.")
+        elif not runtime.FROZEN:
+            try:
+                body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
+                           "format": schema, "options": {"temperature": 0, "num_predict": 512}},
+                           timeout=90, port=url.port or 11434)
+                decisions = json.loads(body["response"])["scenes"]
+            except (OSError, ValueError, KeyError, http.client.HTTPException, json.JSONDecodeError):
+                return scenes
         else:
-            body = ollama(url.path, {"model": model, "prompt": prompt, "stream": False,
-                       "format": schema, "options": {"temperature": 0, "num_predict": 512}},
-                       timeout=90, port=url.port or 11434)
-            decisions = json.loads(body["response"])["scenes"]
+            return scenes
         check()
         if len(decisions) != len(group):
             raise ValueError("Qwen хариуг шалгана уу.")
@@ -191,9 +202,11 @@ def browser_path():
 
 
 def engine_status():
-    bundled=runtime.installed_model()
+    import model_manager
+    bundled=runtime.local_ready()
+    remote=runtime.api_ready()
     models=None
-    if not bundled and not runtime.FROZEN:
+    if not bundled and not remote and not runtime.FROZEN:
         try:
             models=ollama("/api/tags",timeout=1)["models"]
         except (OSError,ValueError,KeyError,http.client.HTTPException):
@@ -205,11 +218,14 @@ def engine_status():
     from director import MODES
     ready=browser and all((WEB/p).is_file() for p in ("objects.zip","scene.js","runtime.js"))
     status.update(dict.fromkeys(MODES,ready))
+    catalog=model_manager.snapshot()
     status.update({"canvas":True, "browser":browser,
                    "motion-canvas":browser and (WEB/"motion-render.js").is_file(),
-                   "code2video":runtime.C2V.is_file() and bundled and status["manim"],
-                   "ollama":models is not None,"bundled_qwen":bundled,
-                   "local_qwen":bundled or any(m.get("name")==MODEL for m in models or [])})
+                   "code2video":runtime.C2V.is_file() and status["manim"],
+                   "ollama":models is not None,"bundled_qwen":False,
+                   "local_qwen":bundled or remote or any(m.get("name")==MODEL for m in models or []),
+                   "llama":runtime.LLAMA.is_file() or (not runtime.FROZEN and bool(shutil.which("llama-completion"))),
+                   "models":catalog})
     return status
 
 
@@ -295,8 +311,9 @@ def canvas_frames(movie, motion=False):
 
 def pull_model(progress,check):
     """Explicit download action, separate from offline planning. No project data is sent."""
-    if runtime.FROZEN:
-        raise ValueError("Офлайн хувилбар суулгацад багтсан загварыг ашиглана.")
+    import model_manager
+    if runtime.FROZEN or runtime.api_ready() or not _ollama_up():
+        return model_manager.download("qwen3-1.7b", progress, check)
     conn = http.client.HTTPConnection("127.0.0.1",11434,timeout=35)
     try:
         check()

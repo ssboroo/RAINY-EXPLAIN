@@ -4,7 +4,7 @@ import json
 import shutil
 
 from agent_core import TeachingVideoAgent, base_class
-from local_runtime import infer
+from local_runtime import infer, installed_model
 
 MOTIFS = ("orbit","chain","bars","pulse","triangle","grid","wave")
 ENTRANCES = ("grow","draw","fade")
@@ -16,6 +16,10 @@ SCHEMA = {"type":"object","properties":{
 
 def choose_code(prompt,max_tokens):
     details=prompt.partition("- Title:")[2][:540]
+    if not installed_model():
+        text=details.casefold()
+        mode="bars" if any(k in text for k in ("%","тоо","kpi","өсөлт")) else "orbit" if any(k in text for k in ("сансар","атом","од")) else "chain"
+        return f'lesson({MOTIFS.index(mode)}, {ENTRANCES.index("draw")})', {}
     decision=infer("Монгол хичээлийг Manim-аар дүрсэл. Visual болон entrance сонго. "
                    "Illustrate this Mongolian lesson in Manim. Select a visual and entrance. "
                    "Use orbit for astronomy or atoms, bars for numbers and KPI, chain for steps and timelines. "

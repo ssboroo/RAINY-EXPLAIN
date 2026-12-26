@@ -16,7 +16,7 @@ on:
       - '.github/workflows/studio.yml'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'tools/fetch_tone.py', 'narration.py']
+    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'tools/fetch_tone.py', 'tools/offline_runtime.py', 'tools/trim_package.py', 'tools/prepare_agent.py', 'narration.py']
   workflow_dispatch:
     inputs:
       billing_origin:
@@ -108,13 +108,18 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtBluetooth --exclude-module PySide6.QtCharts --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtPdf --exclude-module PySide6.QtSensors --exclude-module PySide6.QtSerialPort --exclude-module PySide6.QtSql --exclude-module PySide6.QtTest --exclude-module PySide6.QtTextToSpeech --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path dist)) { New-Item -Type Directory dist }
           Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force
           if (!(Test-Path dist/RAINY-Video-Studio.exe)) {throw 'Missing desktop application'}
           if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
+          python tools/trim_package.py dist
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Get-ChildItem dist -Filter QtWebEngineProcess.exe -Recurse)) {throw 'Missing Qt web renderer'}
           Move-Item -Path runtime -Destination dist/runtime
+          if (Get-ChildItem dist/runtime -Recurse -Filter *.gguf) {throw 'Installer must not bundle a GGUF model'}
+          if (!(Test-Path dist/runtime/ai/llama-completion.exe)) {throw 'Missing llama-completion.exe'}
           Copy-Item desktop/README.txt dist/
           Copy-Item desktop/rainy_mcp.py dist/
           Copy-Item desktop/MCP.md dist/
@@ -141,14 +146,16 @@ jobs:
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
           $result=Start-Process .\release\Rainy-Explain-6.0-Commercial-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
-          $setup = Get-FileHash release/*.exe -Algorithm SHA256
+          $setupFile=Get-Item release/Rainy-Explain-6.0-Commercial-Setup-x64.exe
+          $setup = Get-FileHash $setupFile.FullName -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
+          Write-Host ("Installer size {0:N1} MB" -f ($setupFile.Length/1MB))
           Write-Host "Installer SHA256 $($setup.Hash)"
       - name: Check device and serial gate on installed EXE
         run: |
           python commercial/stage6.py smoke "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe"
           if ($LASTEXITCODE) {throw 'Activation gate failed'}
-      - name: Verify eight installed render modes and bundled Qwen without external network
+      - name: Verify nine installed render modes without a bundled Qwen GGUF
         if: steps.license.outputs.mode == 'test'
         timeout-minutes: 20
         run: |
@@ -157,6 +164,8 @@ jobs:
           $bins=@($app)
           $bins+=(Get-ChildItem "$homeDir\runtime" -Recurse -Filter *.exe | Where-Object { $_.Name -in @('node.exe','ffmpeg.exe','ffprobe.exe','python.exe','chrome.exe','chrome-headless-shell.exe','llama-completion.exe') }).FullName
           if ($bins.Count -lt 8) {throw 'Incomplete installation'}
+          if (!(Test-Path "$homeDir\runtime\ai\llama-completion.exe")) {throw 'Missing llama-completion.exe'}
+          if (Get-ChildItem "$homeDir\runtime" -Recurse -Filter *.gguf) {throw 'Installed runtime still contains a bundled GGUF'}
           $rules=@()
           try {
             foreach ($bin in $bins) {

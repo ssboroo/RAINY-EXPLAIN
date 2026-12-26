@@ -296,8 +296,8 @@ class Studio:
         content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
                         wrap='word',font=('Segoe UI',11))
         content.pack(fill='both',expand=True,padx=14,pady=12)
-        content.insert('1.0','Qwen3 4B өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
-                       'Загвар ажиллахгүй бол түлхүүр үгээр дүрслэл сонгоно.\n\n')
+        content.insert('1.0','Татаж авсан локал загвар эсвэл API өнгө, хөдөлгөөн сонгоно.\n'
+                       'Загваргүй үед түлхүүр үгээр дүрслэл сонгоно.\n\n')
         def run_plan():
             try:
                 scenes=local_plan(title,lines)

@@ -14,7 +14,9 @@ class InferCrash(unittest.TestCase):
             raise RuntimeError("llama-completion (3221226356) heap")
 
         with patch.object(rt, "execute", side_effect=crash_after_json), \
-             patch.object(rt, "selected_model", return_value=Path("qwen.gguf")):
+             patch.object(rt, "selected_model", return_value=Path("qwen.gguf")), \
+             patch.object(rt, "local_ready", return_value=True), \
+             patch.object(rt, "llama_binary", return_value=Path("llama-completion")):
             data = rt.infer("Кофе", {"type": "object"}, lambda: None)
         self.assertEqual(data["scenes"][0]["effect"], "coffee")
 
@@ -29,7 +31,9 @@ class InferCrash(unittest.TestCase):
             output.flush()
 
         with patch.object(rt, "execute", side_effect=flake), \
-             patch.object(rt, "selected_model", return_value=Path("qwen.gguf")):
+             patch.object(rt, "selected_model", return_value=Path("qwen.gguf")), \
+             patch.object(rt, "local_ready", return_value=True), \
+             patch.object(rt, "llama_binary", return_value=Path("llama-completion")):
             data = rt.infer("Кофе", {"type": "object"}, lambda: None)
         self.assertEqual(calls["n"], 2)
         self.assertTrue(data["ok"])

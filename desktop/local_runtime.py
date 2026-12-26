@@ -7,6 +7,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
+import http.client
+
+import model_manager
 
 FROZEN = getattr(sys,"frozen",False)
 ROOT = (Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parents[1])/"runtime"
@@ -17,7 +21,6 @@ SHELL = ROOT/"shell/chrome-headless-shell.exe"
 PYTHON = ROOT/"python/python.exe"
 NODE = ROOT/"js/node.exe"
 GGUF = ROOT/"ai/qwen.gguf"
-MODEL_BYTES = 2_497_280_480
 LLAMA = ROOT/"ai/llama-completion.exe"
 C2V = ROOT/"code2video/local_agent.py"
 TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
@@ -30,11 +33,36 @@ def selected_model():
         if p.is_absolute() and p.is_file() and p.suffix.lower()==".gguf":
             with p.open("rb") as f:
                 if f.read(4)==b"GGUF":return p
-    return GGUF
+    managed=model_manager.active_path()
+    if managed:
+        return managed
+    if GGUF.is_file():
+        with GGUF.open("rb") as f:
+            if f.read(4)==b"GGUF":
+                return GGUF
+    return None
+
+
+def local_ready():
+    model=selected_model()
+    return bool(model and (LLAMA.is_file() or (not FROZEN and shutil.which("llama-completion"))))
+
+
+def api_ready():
+    return model_manager.api_config() is not None
 
 
 def installed_model():
-    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == MODEL_BYTES))
+    return local_ready() or api_ready()
+
+
+def llama_binary():
+    if LLAMA.is_file():
+        return LLAMA
+    found=None if FROZEN else shutil.which("llama-completion")
+    if found:
+        return Path(found)
+    raise FileNotFoundError("llama-completion олдсонгүй.")
 
 
 def command(kind):
@@ -114,32 +142,87 @@ def _decision(path):
         raise ValueError("Qwen хариу буцаасангүй.")
     return json.JSONDecoder().raw_decode(result[result.index("{"):])[0]
 
-def infer(prompt, schema, check, tokens=512,writing=False):
-    """CPU-only llama.cpp completion with schema-constrained output and no server."""
+
+def _parse_json(text):
+    if "{" not in text:
+        raise ValueError("Qwen хариу буцаасангүй.")
+    return json.JSONDecoder().raw_decode(text[text.index("{"):])[0]
+
+
+def api_infer(prompt, schema, check, tokens=512, writing=False):
+    cfg=model_manager.api_config()
+    if not cfg:
+        raise ValueError("API холболт тохируулаагүй.")
     system=("Return only one valid JSON object. Match scene order. Do not invent text. "
             "Understand Mongolian Cyrillic and common Latinized Mongolian.")
-    if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
-    text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
-          +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
-    last_error=None
-    with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp)
-        (work/"prompt.txt").write_text(text,encoding="utf8")
-        (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
-        command=[str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
-                 "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
-                 "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
-                 "--simple-io","--temp","0","--seed","42"]
-        timeout=360 if selected_model()==GGUF else 600
-        for attempt in range(2):
-            crashed=None
-            with (work/"decision.json").open("wb") as out:
+    if writing:
+        system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
+    parsed=urlsplit(cfg["base"])
+    path=(parsed.path.rstrip("/") or "")+"/chat/completions"
+    payload=json.dumps({
+        "model":cfg["model"],
+        "temperature":0,
+        "max_tokens":tokens,
+        "response_format":{"type":"json_object"},
+        "messages":[
+            {"role":"system","content":system+" Schema: "+json.dumps(schema,ensure_ascii=False)},
+            {"role":"user","content":prompt},
+        ],
+    }).encode()
+    headers={"Content-Type":"application/json"}
+    if cfg["key"]:
+        headers["Authorization"]="Bearer "+cfg["key"]
+    check()
+    if parsed.scheme=="https":
+        conn=http.client.HTTPSConnection(parsed.hostname, parsed.port or 443, timeout=120)
+    else:
+        conn=http.client.HTTPConnection(parsed.hostname, parsed.port or 80, timeout=120)
+    try:
+        conn.request("POST", path, payload, headers)
+        result=conn.getresponse()
+        body=result.read(2_000_000)
+        if result.status!=200:
+            raise ValueError(f"API HTTP {result.status}")
+        data=json.loads(body)
+        content=data["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            content="".join(part.get("text","") if isinstance(part, dict) else str(part) for part in content)
+        return _parse_json(str(content))
+    finally:
+        conn.close()
+
+
+def infer(prompt, schema, check, tokens=512,writing=False):
+    """CPU llama.cpp completion, or a configured OpenAI-compatible endpoint."""
+    if local_ready():
+        system=("Return only one valid JSON object. Match scene order. Do not invent text. "
+                "Understand Mongolian Cyrillic and common Latinized Mongolian.")
+        if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
+        text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
+              +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
+        last_error=None
+        model=selected_model()
+        with tempfile.TemporaryDirectory() as tmp:
+            work=Path(tmp)
+            (work/"prompt.txt").write_text(text,encoding="utf8")
+            (work/"schema.json").write_text(json.dumps(schema),encoding="utf8")
+            command=[str(llama_binary()),"-m",str(model),"-f","prompt.txt","-jf","schema.json",
+                     "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
+                     "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
+                     "--simple-io","--temp","0","--seed","42"]
+            timeout=600 if model and model.is_file() and model.stat().st_size>1_500_000_000 else 360
+            for attempt in range(2):
+                crashed=None
+                with (work/"decision.json").open("wb") as out:
+                    try:
+                        execute(command,work,check,timeout=timeout,logname=f"llama-{attempt}.log",output=out)
+                    except RuntimeError as exc:
+                        crashed=exc
                 try:
-                    execute(command,work,check,timeout=timeout,logname=f"llama-{attempt}.log",output=out)
-                except RuntimeError as exc:
-                    crashed=exc
-            try:
-                return _decision(work/"decision.json")
-            except (ValueError,json.JSONDecodeError) as exc:
-                last_error=crashed or exc
-        raise last_error
+                    return _decision(work/"decision.json")
+                except (ValueError,json.JSONDecodeError) as exc:
+                    last_error=crashed or exc
+            raise last_error
+    if api_ready():
+        return api_infer(prompt, schema, check, tokens, writing)
+    raise ValueError("Дотоод загвар олдсонгүй. Загвар татах эсвэл API холбоно уу.")
