@@ -12,7 +12,7 @@ from workspace import Session, fresh, normalize
 from media_assets import LAYERS
 
 from director import MODES
-KINDS=(*MODES,"motion-canvas","manim","code2video","hyperframes","givemotion")
+KINDS=("explainer-video",*MODES,"motion-canvas","manim","code2video","hyperframes","givemotion")
 
 
 def verify(output):
@@ -23,7 +23,7 @@ def verify(output):
         raise RuntimeError(str(status))
     with rt.GGUF.open("rb") as model:
         digest=hashlib.file_digest(model,"sha256").hexdigest()
-    if digest!="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9":
+    if digest!="7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa":
         raise RuntimeError("Unexpected Qwen model")
     lines=["Өглөөний кофе.", "Хямдрал 20%."]
     plan=creative.local_plan("Кофе",lines)

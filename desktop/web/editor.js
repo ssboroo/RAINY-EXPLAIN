@@ -793,11 +793,13 @@ function bind(){
   on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
   on('save',async()=>{pause();const name=await api('export',{doc,kind:'rainy'});if(name){saved=snap();dirty();info('Хадгаллаа · '+name)}});
   for(const id of ['external','export'])on(id,()=>{
-    pause();$('type').value=id==='external'?'zip':'auto-film';$('type').onchange();$('exportBox').showModal();
+    pause();$('type').value=id==='external'?'zip':doc.template?.startsWith('explainer:')?(doc.scenes.length===1&&doc.scenes[0].subtitle==='Эх загварын бэлэн жишээ.'?'explainer-demo':'explainer-video'):'auto-film';$('type').onchange();$('exportBox').showModal();
   });
   $('type').onchange=()=>{
     $('tryVideo').hidden=['html','zip','wav'].includes($('type').value);
     $('exportNote').textContent=({html:'Дүрслэл, хадмал хадгалагдана. Давхарга болон дуу орохгүй.',
+      'explainer-video':'Сонгосон хэв маягийн өнгө, Монгол яриа, хадмалтай шинэ видео. Загвар сонгоогүй бол Qwen автоматаар сонгоно.',
+      'explainer-demo':'Эх загварын жишээ дүрслэл (өөрийн зохиол биш, дуугүй).',
       'auto-film':'Үзэгдэл тус бүрийн хөдөлгүүрийг AI табаас өөрчилнө. Дуу, хадмал тасралтгүй үргэлжилнэ.',
       'rainy-mix':'Тоон график, 2D зураг, 3D биетийг үзэгдэл бүрд автоматаар сонгоно.',
       'rainy-2d':'Хөдөлгөөнт вектор дүрс, тоон график, өөрийн зураг болон давхарга.',
@@ -831,9 +833,9 @@ async function main(){
   on('emptyTemplate',()=>tab('templates'));
   info(cfg.doc.scenes.length?'Таймлайн дээр үзэгдлээ чирж зөөнө. Зай авах товчоор тоглуулна.':'Шинэ төсөл. Санаа бичих, загвар сонгох, эсвэл үзэгдэл нэмнэ үү.');
   const status=await api('status');
-  const engines={'rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
+  const engines={'explainer-video':'Explainer · Монгол видео','explainer-demo':'Explainer · Эх demo','rainy-mix':'AI · 2D + 3D','rainy-2d':'AI · 2D','rainy-3d':'AI · 3D','motion-canvas':'Motion Canvas',hyperframes:'HyperFrames',givemotion:'GiveMotion',manim:'Manim',code2video:'Code2Video + Qwen'};
   for(const [key,name] of Object.entries(engines)){
-    if(status[key])$('renderer').add(new Option(name,key));
+    if(status[key]&&!key.startsWith('explainer-'))$('renderer').add(new Option(name,key));
     if(status[key])$('type').add(new Option(name+' · MP4 + WAV + SRT',key));
     const button=row('button','',name);
     button.dataset.engine=key;
@@ -845,10 +847,11 @@ async function main(){
   $('useModel').hidden=!status.local_qwen;
   $('plan').disabled=!status.local_qwen;
   $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.bundled_qwen?'2.5 ГБ · Qwen3 4B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+  $('model').textContent=status.bundled_qwen?'523 МБ · Qwen3 0.6B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
 }
 let templateFilter='Бүгд';
 function engineLabel(recipe){
+  if(recipe==='explainer-video')return 'Explainer Video';
   if(recipe==='manim-explainer')return 'Manim';
   if(recipe==='hook-core-payoff'||recipe==='focus-week')return 'HyperFrames';
   if(recipe==='glow-atom'||recipe==='bars-3d'||recipe==='isometric')return '3D · Canvas';
@@ -891,6 +894,13 @@ function renderTemplates(){
     if(item.license&&item.license!=='project')badges.append(row('span','badge',item.license));
     card.append(preview,meta,badges);
     card.onclick=async()=>{
+      if(item.recipe==='explainer-video'){
+        if(!doc.scenes.length){await replace(await api('template',{id:item.id}),false)}
+        else{mark();doc.template=item.id;refresh(true)}
+        renderTemplates();
+        info('Explainer загвар сонголоо · '+item.name+'. Экспорт дээр Монгол видео эсвэл эх demo сонгоно уу.');
+        return;
+      }
       if(!leave())return;
       const next=await api('template',{id:item.id});
       await replace(next,false);

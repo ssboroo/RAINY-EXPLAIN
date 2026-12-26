@@ -18,7 +18,8 @@ import creative_engine as creative
 from director import MODES
 import scene58, objects3d, autodirect, orchestration, generation
 import pro
-VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
+import explainer_video
+VIDEO_MODES=("explainer-video","explainer-demo","auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
 from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
@@ -351,6 +352,9 @@ class Session:
     def export(self,doc,path,kind):
         import licensing6
         licensing6.enforce()
+        if kind=="explainer-demo":
+            explainer_video.render(doc,path,None,self.check,self.progress_to,demo=True)
+            return path.name
         layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
         if layers and kind in VIDEO_MODES:
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
@@ -380,6 +384,8 @@ class Session:
                 if len(modes)==1:
                     return self.export_base(doc,path,modes.pop(),progress)
                 orchestration.combine(path,doc,prepared,self.check,progress)
+            elif kind in ("explainer-video","explainer-demo"):
+                explainer_video.render(doc,path,prepared,self.check,progress,demo=kind=="explainer-demo")
             elif kind in ("manim","hyperframes","givemotion","code2video"):
                 from interchange import external_render
                 external_render(kind,path,doc,prepared,self.check,progress)
@@ -501,7 +507,7 @@ class Session:
             from templates import catalog
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
                         recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
-                        templates=catalog())
+                        templates=catalog()+explainer_video.catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -513,10 +519,13 @@ class Session:
             return creative.heuristic_plan(args["title"],args["lines"])
         if action=="templates":
             from templates import catalog
-            return catalog()
+            return catalog()+explainer_video.catalog()
         if action=="template":
             from templates import apply
-            return normalize(apply(args if isinstance(args,str) else args.get("id","")))
+            key=args if isinstance(args,str) else args.get("id","")
+            if key.startswith(explainer_video.PREFIX):
+                return normalize(explainer_video.demo_project(key))
+            return normalize(apply(key))
         if action=="new" and args.get("auto") and not args["script"].strip():
             if self.busy:raise ValueError("Боловсруулж байна.")
             self.busy=True

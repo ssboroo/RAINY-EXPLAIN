@@ -17,24 +17,18 @@ SHELL = ROOT/"shell/chrome-headless-shell.exe"
 PYTHON = ROOT/"python/python.exe"
 NODE = ROOT/"js/node.exe"
 GGUF = ROOT/"ai/qwen.gguf"
-MODEL_BYTES = 2_497_280_480
+MODEL_BYTES = 522_640_096
 LLAMA = ROOT/"ai/llama-completion.exe"
 C2V = ROOT/"code2video/local_agent.py"
 TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
 
 
 def selected_model():
-    custom=os.getenv("RAINY_QWEN_GGUF")
-    if custom:
-        p=Path(custom)
-        if p.is_absolute() and p.is_file() and p.suffix.lower()==".gguf":
-            with p.open("rb") as f:
-                if f.read(4)==b"GGUF":return p
     return GGUF
 
 
 def installed_model():
-    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == MODEL_BYTES))
+    return LLAMA.is_file() and GGUF.is_file() and GGUF.stat().st_size == MODEL_BYTES
 
 
 def command(kind):
@@ -57,6 +51,8 @@ def environment():
         env.pop(name,None)
     env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",HYPERFRAMES_NO_AUTO_INSTALL="1",
                GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")
+    if PYTHON.is_file():
+        env["EXPLAINER_PYTHON"]=str(PYTHON)
     if SHELL.is_file():
         # Both CLIs use temporary loopback servers. Keep them off system proxies
         # and select the private shell even if system Chrome is installed.
@@ -120,7 +116,7 @@ def infer(prompt, schema, check, tokens=512,writing=False):
             "Understand Mongolian Cyrillic and common Latinized Mongolian.")
     if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
     text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
-          +prompt.replace("<|","< |")+"<|im_end|>\n<|im_start|>assistant\n")
+          +prompt.replace("<|","< |")+" /no_think<|im_end|>\n<|im_start|>assistant\n")
     last_error=None
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)

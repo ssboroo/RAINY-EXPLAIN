@@ -1,0 +1,33 @@
+<!doctype html><html lang="mn"><meta charset="utf-8">
+<script type="module">
+import {ExplainerStage} from '/core/runtime/stage.js';
+const p=/*RAINY_PAYLOAD*/;
+const total=p.scenes.reduce((n,s)=>n+s.frames,0)/30;
+const bg=p.palette[0], fg=(()=>{const c=bg.replace('#','');return (parseInt(c.slice(0,2),16)*.299+parseInt(c.slice(2,4),16)*.587+parseInt(c.slice(4,6),16)*.114)>145?'#111827':'#ffffff'})();
+const st=new ExplainerStage({id:p.id,title:p.title,duration:total,bg,lang:'mn'});
+const g=st.ctx;
+const clamp=(v)=>Math.max(0,Math.min(1,v));
+st.start((t)=>{
+  let i=0,start=0;
+  for(;i<p.scenes.length-1&&t>=start+p.scenes[i].frames/30;i++)start+=p.scenes[i].frames/30;
+  const s=p.scenes[i], u=clamp((t-start)/(s.frames/30)), W=st.W,H=st.H,S=st.safe;
+  const accent=p.palette[1+(i%Math.max(1,p.palette.length-1))]||'#71e5d1';
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const cx=W*.5,cy=H*.48,r=Math.min(W,H)*.23,phase=t*.7+p.order*.13;
+  g.save();g.translate(cx,cy);
+  g.strokeStyle=accent;g.fillStyle=accent;g.lineWidth=4;
+  if(['chart','flow','route'].includes(s.effect)){
+    for(let k=0;k<6;k++){const a=k/5, x=(a-.5)*r*2;g.globalAlpha=.25+.65*a;g.beginPath();g.arc(x,Math.sin(a*3+phase)*r*.2,r*.08,0,Math.PI*2);g.fill();if(k){g.beginPath();g.moveTo(x-r*.4,Math.sin((a-.2)*3+phase)*r*.2);g.lineTo(x,Math.sin(a*3+phase)*r*.2);g.stroke()}}
+  }else if(['orbit','waves'].includes(s.effect)){
+    for(let k=0;k<5;k++){g.globalAlpha=.2+k*.13;g.beginPath();g.ellipse(0,0,r*(.45+k*.16),r*(.24+k*.12),phase*.5+k*.7,0,Math.PI*2);g.stroke()}
+    g.globalAlpha=1;g.beginPath();g.arc(Math.cos(phase)*r*.8,Math.sin(phase)*r*.5,r*.12,0,Math.PI*2);g.fill();
+  }else{
+    for(let k=0;k<7;k++){g.save();g.rotate(phase*.45+k*Math.PI/3.5);g.globalAlpha=.18+k*.09;g.strokeRect(-r*.6,-r*.6,r*1.2,r*1.2);g.restore()}
+  }
+  g.restore();g.globalAlpha=1;
+  st.drawText(p.title,cx,S.top+48,{align:'center',size:st.isPortrait?38:46,color:fg,maxWidth:S.w*.9});
+  st.drawText(s.title,cx,H*.26,{align:'center',size:st.isPortrait?66:84,color:fg,maxWidth:S.w*.92});
+  if(p.captions)st.drawParagraph(s.text,cx,H*.76,S.w*.88,st.isPortrait?53:54,{align:'center',size:st.isPortrait?42:44,color:fg});
+  g.fillStyle=accent;g.fillRect(S.left,S.bottom-18,S.w*(i+u)/p.scenes.length,7);
+});
+</script></html>
