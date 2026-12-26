@@ -57,6 +57,10 @@ for key,p in modpaths.items():
         src=src.replace('this.aspect = parseAspectParam(params.get("aspect")','this.aspect = parseAspectParam(window.rainyAspect').replace('this.captureMode = params.get("capture") === "1"','this.captureMode = true')
         src=src.replace('const str = String(text ?? "");','const str = window.mnLabel(String(text ?? ""),opts.role,opts.size);')
         src=src.replace('this.frameTexts = [];','this.frameTexts = []; window.rainyBeat=this.currentTime/this.meta.duration;')
+    if key.endswith('/cinema.js'):
+        src=src.replace('export function drawStyledCaptions(stage, t, cues, stylePreset = "cinema_yellow", opts = {}) {','export function drawStyledCaptions(stage, t, cues, stylePreset = "cinema_yellow", opts = {}) {return;')
+    if key.endswith('/physical-world.js'):
+        src=src.replace('export function drawPhysicalCaption(st, text, preset, opts = {}) {','export function drawPhysicalCaption(st, text, preset, opts = {}) {return;')
     modules[module_key(key)]=imports(src,key)
 assert len(modules)==len(modpaths)
 scenes={}

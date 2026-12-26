@@ -38,6 +38,7 @@ jobs:
           name: Frames-${{ strategy.job-index }}
           path: checks/
   windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

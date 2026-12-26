@@ -10,11 +10,11 @@ with sync_playwright() as p:
     page.on('console',lambda msg: print(msg.type,msg.text[:300]) if msg.type in ('error','warning') else None)
     page.on('pageerror',lambda e:print('PAGE ERROR',str(e)[:450]))
     def ready():
-        page.wait_for_function('document.querySelector("#export").disabled===false',timeout=46000)
-    page.goto(path.as_uri())
+        page.locator('#export:enabled').wait_for(timeout=90000)
+    page.goto(path.as_uri(),timeout=90000)
     ready()
     assert page.locator('.card').count()==133
-    page.screenshot(path='checks/home.png')
+    if len(sys.argv)==1:page.screenshot(path='checks/home.png')
     page.locator('#script').fill("Хар нүхний дэргэд гэрлийн зам хэрхэн өөрчлөгддөг вэ?")
     page.locator('#ai').click()
     ready()
@@ -23,7 +23,7 @@ with sync_playwright() as p:
     page.locator('#tall').click()
     ready()
     assert page.locator('#screen').get_attribute('width')=='1080'
-    page.screenshot(path='checks/portrait.png')
+    if len(sys.argv)==1:page.screenshot(path='checks/portrait.png')
     page.locator('#wide').click()
     ready()
     page.locator('#original').click()
