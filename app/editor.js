@@ -72,7 +72,10 @@ function caption(t){
     out.push(line);return out;
   }
   do{stack=wrap();if(stack.length<=(portrait?3:2)&&stack.every(x=>ctx.measureText(x).width<=mw))break;fs-=2}while(fs>24);
-  const lh=fs*1.26,cy=h-(portrait?260:selected.i===41?155:95)-lh*stack.length/2;
+  const lh=fs*1.26,sceneTime=t*st.meta.duration/length;
+  // The two percentage captions occupy the bottom edge during the pie-chart comparison.
+  const above=selected.i===119 && sceneTime>=4 && sceneTime<8.5;
+  const cy=above?(portrait?58:28)+lh*stack.length/2:h-(portrait?260:selected.i===41?155:95)-lh*stack.length/2;
   const bw=Math.min(w*.91,Math.max(...stack.map(x=>ctx.measureText(x).width))+72);
   ctx.fillStyle='rgba(9,10,17,.83)';ctx.beginPath();ctx.roundRect((w-bw)/2,cy-lh*stack.length/2-14,bw,lh*stack.length+28,18);ctx.fill();
   ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillStyle='#fff';

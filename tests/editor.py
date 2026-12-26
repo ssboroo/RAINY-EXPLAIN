@@ -15,6 +15,7 @@ with sync_playwright() as p:
     ready()
     assert page.locator('.card').count()==133
     if len(sys.argv)==1:page.screenshot(path='checks/home.png')
+    assert page.evaluate("classify('Яагаад гаригууд нарыг тойрон эргэдэг вэ?').i")==96
     page.locator('#script').fill("Хар нүхний дэргэд гэрлийн зам хэрхэн өөрчлөгддөг вэ?")
     page.locator('#ai').click()
     ready()
