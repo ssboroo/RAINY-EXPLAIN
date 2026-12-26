@@ -71,18 +71,25 @@ def summary():
         device='Development'
         try:device=pc()
         except Exception:pass
-        return dict(device=device,until=str(exc),kind='expired',remaining='')
+        return dict(device=device,until=str(exc),kind='expired',remaining='',email=_email())
     if data.get('kind')=='trial':
         device='Development'
         try:device=pc()
         except Exception:pass
-        return dict(device=device,until='1 хоног үнэгүй · үлдсэн '+data['until'],kind='trial',remaining=data['until'])
+        return dict(device=device,until='1 хоног үнэгүй · үлдсэн '+data['until'],kind='trial',remaining=data['until'],email=_email())
     if not getattr(sys,'frozen',False) and data.get('kind')!='license':
         return dict(device='Development',until='Хөгжүүлэлт',kind='dev')
     device=data.get('device')
     try:device=pc()
     except Exception:device=device or 'Development'
-    return dict(device=device,until=data['until'],months=data.get('months'),kind='license')
+    return dict(device=device,until=data['until'],months=data.get('months'),kind='license',email=_email())
+
+def _email():
+    try:
+        from google6 import summary
+        return summary().get('email') or ''
+    except Exception:
+        return ''
 
 def gate():
     import tkinter as tk
@@ -115,6 +122,20 @@ def gate():
         except (ValueError,OSError):return
         active=True
         root.destroy()
+    def google():
+        nonlocal active
+        from google6 import sign_in
+        try:
+            data=sign_in(ORIGIN)
+        except Exception as exc:
+            note.set(str(exc) or 'Google нэвтрэлт амжилтгүй.')
+            return
+        if data.get('serial'):
+            active=True
+            msg.showinfo('RAINY EXPLAIN','Лиценз идэвхжлээ. '+data.get('until',''))
+            root.destroy();return
+        note.set((data.get('email') or '')+' · '+('Энэ компьютерт лиценз алга' if not data.get('other_device') else 'Лиценз өөр компьютерт бүртгэлтэй'))
+    if ORIGIN:button(row,'Google-ээр нэвтрэх',google)
     if ORIGIN:button(row,'QPay-ээр төлөх / шалгах',wire)
     button(row,'PC6 код хуулах',copy)
     label('Нөөц идэвхжүүлэлт • RE6 сериал код')

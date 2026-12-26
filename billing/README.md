@@ -4,7 +4,7 @@
 
 ## 1. Сервер
 
-[Docker Compose](compose.yaml) нь HTTPS reverse proxy-ийн ард нэг процесс ажиллуулна. Сервер дээр байгууллагын баталсан тусдаа HTTPS дэд домэйнийг сонгоно. Нийтийн хаягийн замын угт /v6, /complete, /cancel чиглэлийг 127.0.0.1:8686 руу дамжуулна. Хүсэлтийн хэмжээг 64 КБ, /v6/start үүсгэх хүсэлтийг IP тус бүрээс минутанд цөөн удаа байхаар хязгаарлана. HTTP хүсэлтийн бие ба нууц түлхүүрүүдийг логт хадгалахгүй.
+[Docker Compose](compose.yaml) нь HTTPS reverse proxy-ийн ард нэг процесс ажиллуулна. Сервер дээр байгууллагын баталсан тусдаа HTTPS дэд домэйнийг сонгоно. Нийтийн хаягийн замын угт /v6, /auth, /account, /complete, /cancel чиглэлийг 127.0.0.1:8686 руу дамжуулна. Хүсэлтийн хэмжээг 64 КБ, /v6/start үүсгэх хүсэлтийг IP тус бүрээс минутанд цөөн удаа байхаар хязгаарлана. HTTP хүсэлтийн бие ба нууц түлхүүрүүдийг логт хадгалахгүй.
 
 Төслийн үндсэн хавтаснаас дараах командуудыг ажиллуулна. Нууц утгуудыг репозиторт нэмэхгүй.
 
@@ -16,6 +16,8 @@ cp .env.example .env
 
 .env файлыг тухайн серверийн нууц тохиргоогоор бөглөнө.
 
+Google Cloud Console дээр OAuth client үүсгэнэ. Application type: Web application. Authorized redirect URI-д яг `${PUBLIC_ORIGIN}/auth/google/callback` гэж оруулна. Жишээ нь `https://license.rainy.studio/auth/google/callback`. Authorized JavaScript origin-д `PUBLIC_ORIGIN` болон `PUBLIC_WEB` хаягийг нэмнэ. Scope: `openid email profile`. Нэвтэрсэн хэрэглэгчийн баталгаажсан Gmail хаяг дээр QPay захиалга, лиценз бүртгэгдэнэ.
+
 | Хувьсагч | Утга |
 | --- | --- |
 | PUBLIC_ORIGIN | Төлбөрийн серверийн HTTPS хаяг, төгсгөлд замгүй |
@@ -26,6 +28,9 @@ cp .env.example .env
 | RAINY_KEY_PASSWORD | Лиценз гарын үсэг зурах нууц түлхүүрийн дор хаяж 20 тэмдэгтэй нууц үг |
 | PRICE_1, PRICE_6, PRICE_12 | Баталсан үнэ тус бүрийг бүхэл төгрөгөөр, таслалгүй оруулна. Туршилтын жишээ үнийг бодит үнэд ашиглахгүй |
 | WIRE_MN_WEBHOOK_SECRET | Сонголттой. Өмнөх төсөл webhook ашигладаг бол хоосон орхино |
+| GOOGLE_CLIENT_ID | Google Cloud OAuth клиентийн ID |
+| GOOGLE_CLIENT_SECRET | Google Cloud OAuth клиентийн нууц |
+| PUBLIC_WEB | Нийтийн вэб хаяг. Анхдагч `https://explain.rainy.studio` |
 
 ```sh
 docker compose up -d --build
@@ -49,7 +54,7 @@ docker compose exec billing cat /data/rainy-public.txt
 ## 4. Шалгалт
 
 ```sh
-python -m unittest billing.test_wire
+python -m unittest billing.test_wire billing.test_google
 ```
 
 Төслийн үндсэн хавтаснаас ажиллуулна. Симуляц нь жинхэнэ гүйлгээ хийхгүй. Нийтлэхийн өмнө борлуулагчийн зөвшөөрсөн бодит төлбөр, Telegram мэдэгдэл, зөвшөөрөл, төхөөрөмжийн идэвхжүүлэлтийг нэг удаа бүрэн туршина. Нууц үг, API токеноо чатад илгээхгүй.

@@ -598,9 +598,11 @@ function bind(){
     const data=await api('license6');
     $('expires6').textContent=data.until;
     $('device6').value=data.device;
+    if($('gmail6'))$('gmail6').textContent=data.email?('Gmail · '+data.email):'Google-ээр нэвтрээгүй';
     if($('accessNote'))$('accessNote').textContent=data.until;
   };
   $('device6').onclick=()=>$('device6').select();
+  on('google6',()=>api('google6'));
   on('wire6',()=>api('wire6'));
   on('renew6',async()=>{
     const until=await api('renew6',{serial:$('token6').value.trim()});

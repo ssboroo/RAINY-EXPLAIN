@@ -7,7 +7,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def request(origin,action,payload=None):
     if not re.fullmatch(r'https://[a-z0-9.-]+(?::\d{1,5})?',origin):raise ValueError('Server')
-    req=urllib.request.Request(origin+'/v6/'+action,json.dumps(payload).encode() if payload else None,{'Content-Type':'application/json'})
+    headers={'Content-Type':'application/json'}
+    try:
+        from google6 import load_account
+        token=load_account().get('token') or ''
+        if token:headers['Authorization']='Bearer '+token
+    except Exception:
+        pass
+    req=urllib.request.Request(origin+'/v6/'+action,json.dumps(payload).encode() if payload else None,headers)
     with urllib.request.build_opener(NoRedirect).open(req,timeout=20) as response:
         return json.loads(response.read(32768))
 
@@ -47,6 +54,20 @@ def checkout(parent,origin):
             path.unlink(missing_ok=True);clear();ask('plans')
     def resume():
         clear()
+        try:
+            from google6 import load_account,sign_in
+            if not load_account().get('token'):
+                text.set('QPay төлбөрийн өмнө Google-ээр нэвтэрнэ үү.')
+                def login():
+                    clear();text.set('Google нэвтрэлт хүлээж байна…')
+                    def worker():
+                        try:events.put(('google',sign_in(origin)))
+                        except Exception:events.put(('error',None))
+                    threading.Thread(target=worker,daemon=True).start()
+                button('Google-ээр нэвтрэх',login)
+                return
+        except Exception:
+            pass
         if path.exists():
             data=load()
             if 'url' in data:
@@ -61,6 +82,9 @@ def checkout(parent,origin):
         if not events.empty():
             action,result=events.get()
             clear()
+            if action=='google':
+                text.set((result.get('email') or 'Google')+' · нэвтэрлээ')
+                resume();return
             if action=='plans':
                 if result['public']!=PUBLIC.hex():text.set('Суулгацын түлхүүр сервертэй таарахгүй байна.')
                 else:

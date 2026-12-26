@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r billing/requirements.txt
-      - run: python -m unittest billing.test_wire
+      - run: python -m unittest billing.test_wire billing.test_google
       - run: docker build -f billing/Dockerfile -t rainy6-billing .
       - name: Check website and video delivery
         run: |

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="ui.css"><script defer src="ui.js"></script>
 </head>
 <body>
-<header><nav><a href="#top" class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#66e9d1" d="M3 4h18a11 11 0 0 1 4 21l8 8H21L3 16z"/><path fill="#091521" d="M13 9v13l10-6.5z"/><path fill="#66e9d1" d="M3 21v12h12z"/></svg>RAINY <span>EXPLAIN</span></a><div class="navlinks"><a href="#demo">Жишээ видео</a><a href="#tools">Засварлагч</a><a href="#faq">Тусламж</a></div><a href="#plans" class="edge">Лицензийн үнэ</a></nav></header>
+<header><nav><a href="#top" class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#66e9d1" d="M3 4h18a11 11 0 0 1 4 21l8 8H21L3 16z"/><path fill="#091521" d="M13 9v13l10-6.5z"/><path fill="#66e9d1" d="M3 21v12h12z"/></svg>RAINY <span>EXPLAIN</span></a><div class="navlinks"><a href="#demo">Жишээ видео</a><a href="#tools">Засварлагч</a><a href="#account">Бүртгэл</a><a href="#faq">Тусламж</a></div><a href="#plans" class="edge">Лицензийн үнэ</a></nav></header>
 <main id="top">
 <section class="hero">
 <div class="intro"><div class="windows"><svg width="17" height="17" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> Windows 10 / 11 &nbsp; · &nbsp; 64 бит</div>
@@ -40,11 +40,28 @@
 </div>
 <div class="order"><div><b id="quote">1 сарын эрх · 39,000 ₮</b><p>Урьдчилсан үнэ. Борлуулалт хараахан нээгдээгүй.</p></div><a class="cta" id="contact" href="mailto:apple.ssboroo@gmail.com">Эрхийн талаар асуух</a></div>
 </section>
+<section class="band" id="account">
+<div class="over">БҮРТГЭЛ</div><h2>Gmail хаягаар лиценз</h2>
+<p>Google-ээр нэвтэрч QPay-ээр төлнө. Төлбөр баталгаажмагц лиценз таны Gmail хаяг дээр бүртгэгдэнэ. Дахин нэвтрэхэд идэвхтэй эрх харагдана.</p>
+<div class="accountBox">
+<p id="accountStatus">Нэвтрээгүй. Эхний 1 хоногийн туршилт нэвтрэх шаардлагагүй.</p>
+<div class="accountActions">
+<button class="cta" id="googleLogin" type="button">Google-ээр нэвтрэх</button>
+<button class="edge" id="googleLogout" type="button" hidden>Гарах</button>
+</div>
+<label class="deviceField">Компьютерийн код<input id="accountDevice" maxlength="50" placeholder="PC6-…"></label>
+<div class="accountActions">
+<button class="edge" data-buy="1" type="button">1 сар · QPay-ээр төлөх</button>
+<button class="edge" data-buy="6" type="button">6 сар · QPay-ээр төлөх</button>
+<button class="edge" data-buy="12" type="button">1 жил · QPay-ээр төлөх</button>
+</div>
+</div>
+</section>
 <section id="faq" class="band"><div><span class="over">ТУСЛАМЖ</span><h2>Түгээмэл асуулт</h2></div><div>
-<details open><summary>Эрхээ хэрхэн идэвхжүүлэх вэ?</summary><p>Анх ажиллуулахад 1 хоног үнэгүй туршина. Дараа нь программаасаа хугацаагаа сонгоод QPay-ээр төлнө. Төлбөр баталгаажмагц эрх таны компьютерт автоматаар идэвхжинэ.</p></details>
+<details open><summary>Эрхээ хэрхэн идэвхжүүлэх вэ?</summary><p>Анх ажиллуулахад 1 хоног үнэгүй туршина. Дараа нь Google-ээр нэвтэрч QPay-ээр төлнө. Лиценз Gmail хаяг дээр бүртгэгдэж, программд дахин нэвтрэхэд автоматаар идэвхжинэ.</p></details>
 <details><summary>Компьютерээ сольж болох уу?</summary><p>Лиценз нэг Windows компьютерт холбогдоно. Компьютер солих, Windows дахин суулгахын өмнө дэмжлэгтэй холбогдоорой.</p></details>
 <details><summary>Хугацаа дуусахад миний видео устах уу?</summary><p>Хадгалсан MP4, төслийн файлууд таны компьютерт үлдэнэ. Шинэ видео гаргахын тулд эрхээ сунгана.</p></details>
-<details><summary>Ямар мэдээллийг төлбөрийн серверт илгээх вэ?</summary><p>Компьютерийн код, сонгосон хугацаа, дүн болон захиалгын дугаарыг ашиглана. Төлбөрийн мэдээллийг QPay боловсруулна. Таны яриа, видео, зохиолыг лиценз шалгахдаа илгээхгүй.</p></details>
+<details><summary>Ямар мэдээллийг төлбөрийн серверт илгээх вэ?</summary><p>Google-ээр баталгаажсан Gmail хаяг, компьютерийн код, сонгосон хугацаа, дүн болон захиалгын дугаарыг ашиглана. Төлбөрийн мэдээллийг QPay боловсруулна. Таны яриа, видео, зохиолыг лиценз шалгахдаа илгээхгүй.</p></details>
 </div></section>
 </main>
 <footer><span>© 2026 Boroo Boldkhuu</span><a href="mailto:apple.ssboroo@gmail.com">apple.ssboroo@gmail.com</a></footer>
