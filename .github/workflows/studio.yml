@@ -199,6 +199,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.license.outputs.mode == 'test'
         with:
+          name: RAINY-Explain-6.0-Test-Win64
+          compression-level: 0
+          path: |
+            release/*.exe
+            release/SHA256.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.mode == 'test'
+        with:
           name: Rainy-Studio-Preview
           path: samples/
           retention-days: 14

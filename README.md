@@ -5,7 +5,7 @@ Windows 10/11 x64 дээр монгол яриа, бичвэр, зургаар �
 ## Суулгах
 
 1. GitHub-д нэвтэрч [RAINY EXPLAIN угсралтууд](https://github.com/ssboroo/RAINY-EXPLAIN/actions/workflows/studio.yml)-аас 6.0 хувилбарын амжилттай ажлыг нээнэ.
-2. **Artifacts** хэсгээс `RAINY-Explain-6.0-Commercial-Win64` багцыг татаж задална. Жишээ видеонууд тусдаа `Rainy-Studio-Preview` архивт бий.
+2. **Artifacts** хэсгээс туршилтын `RAINY-Explain-6.0-Test-Win64` эсвэл борлуулалтын `RAINY-Explain-6.0-Commercial-Win64` багцыг татаж задална. Жишээ видеонууд тусдаа `Rainy-Studio-Preview` архивт бий.
 3. `Rainy-Explain-6.0-Commercial-Setup-x64.exe` файлыг ажиллуулна. Идэвхжүүлсний дараа EXE-ийн дэргэдэх `runtime`, `voice` хавтас хэрэгтэй.
 
 Загвар дангаараа 2 497 280 480 байт. Хөдөлгүүр, Rainy хоолой багтсан суулгац үүнээс том. Татсан файлын бүрэн бүтэн байдлыг шалгах бол PowerShell-д `Get-FileHash .\Rainy-Explain-6.0-Commercial-Setup-x64.exe` ажиллуулж гарсан SHA-256 утгыг `SHA256.txt`-тай тулгана.
