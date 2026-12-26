@@ -1,7 +1,5 @@
 """Mongolian spoken forms, scene-level synthesis and mastering."""
-import json, os, re, subprocess as sp, tempfile, wave
-from array import array
-from functools import lru_cache
+import re
 
 
 DIGITS='тэг нэг хоёр гурав дөрөв тав зургаа долоо найм ес'.split()
@@ -93,77 +91,3 @@ def spoken(text):
         text=re.sub(pattern,' '+value+' ',text)
     return re.sub(r'\s+([.,!?])',r'\1',' '.join(text.split()))
 
-@lru_cache(maxsize=1)
-def voices():
-    from sonur import LABELS, ready
-    return tuple(LABELS) if ready(0) else ()
-
-def check_audio(file):
-    with wave.open(str(file)) as wav:
-        frames=wav.getnframes()
-        if wav.getframerate()!=48000 or wav.getnchannels() not in (1, 2) or not 4800<frames<=89*48000:
-            raise ValueError('Invalid speech duration or format')
-        if max(array('h',wav.readframes(frames)),default=0)<300:
-            raise ValueError('Silent speech')
-
-def phrases_for(line):
-    # Keep short clauses together. Long sentences break at punctuation or a word boundary.
-    text=spoken(line)
-    parts=[]
-    # Keep an audible pause at internal sentence boundaries even in short scenes.
-    chunks=re.split(r'(?<=[!?…])\s+|(?<=\.)\s+(?=[А-ЯӨҮа-яөү])',text)
-    if len(chunks)>1 and all(len(c)>3 for c in chunks):
-        return [v for c in chunks for v in _split_phrase(c)]
-    return _split_phrase(text)
-
-def _split_phrase(text):
-    parts=[]
-    while len(text)>115:
-        end=max(text.rfind(c,42,112) for c in (',',';','.',':','?','!'))
-        cut=end+1 if end>=0 else text.rfind(' ',40,110)
-        if cut<=0:cut=110
-        parts.append(text[:cut].strip())
-        text=text[cut:].strip()
-    return parts+[text] if text else parts
-
-def master(raws,dest,speed,encoder='ffmpeg',pitch=0,profile='neutral'):
-    args=[encoder,'-nostdin','-loglevel','error','-y']
-    filters=[]
-    for j,raw in enumerate(raws):
-        args.extend(['-i',raw])
-        gap=',apad=pad_dur=0.28' if j<len(raws)-1 else ''
-        filters.append(f'[{j}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS{gap}[v{j}]')
-    join=''.join(f'[v{j}]' for j in range(len(raws)))
-    # Compensate pitch changes in tempo so the speed control stays independent.
-    ratio=2**(pitch/12)
-    eq={"neutral":"equalizer=f=3200:t=q:w=1.1:g=1.6,",
-        "warm":"equalizer=f=210:t=q:w=1:g=2,equalizer=f=3200:t=q:w=1.1:g=1.2,",
-        "clear":"equalizer=f=3000:t=q:w=1:g=2.5,",
-        "lively":"equalizer=f=4500:t=q:w=1:g=1.8,"}[profile]
-    tuning=f'asetrate={round(48000*ratio)},aresample=48000,' if pitch else ''
-    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=70,lowpass=f=12000,adeclick,'
-                    f'{eq}{tuning}atempo={speed/100/ratio},acompressor=threshold=0.12:ratio=2.2:attack=8:release=140,'
-                    'loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=channel_layouts=stereo,'
-                    'afade=t=in:d=0.016,adelay=180|180[out]')
-    sp.run([*args,'-filter_complex',';'.join(filters),'-map','[out]','-ac','2','-ar','48000','-c:a','pcm_s16le',dest],check=True,timeout=90)
-    check_audio(dest)
-
-def synthesize(folder,lines,speaker=None,speed=100):
-    from sonur import synthesize as sonur_speak
-    groups=[phrases_for(line) for line in lines]
-    phrases=[part for group in groups for part in group]
-    if any(not group for group in groups):raise ValueError('Empty speech')
-    index=0 if speaker is None else int(speaker)
-    sources=[]
-    for i,phrase in enumerate(phrases):
-        raw=folder/f'line_{i:05d}.wav'
-        sonur_speak(phrase,index,raw)
-        sources.append(raw)
-    files=[]
-    offset=0
-    for i,group in enumerate(groups):
-        mastered=folder/f'voice{i}.wav'
-        master(sources[offset:offset+len(group)],mastered,speed)
-        offset+=len(group)
-        files.append(mastered)
-    return files

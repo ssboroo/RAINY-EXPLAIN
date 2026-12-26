@@ -1,4 +1,0 @@
-.env
-*.sqlite*
-*.pem
-__pycache__/

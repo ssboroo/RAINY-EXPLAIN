@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: blob:; img-src data: blob:; style-src 'unsafe-inline'; frame-src 'self' data: blob:; media-src blob: data:; connect-src blob: data:; worker-src blob:;">
+<title>Rainy Explain</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b></div>
+ <span class="local"><i></i> Дотоод горим</span>
+ <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
+</header>
+<main>
+ <aside>
+  <div class="heading"><h2>Загварууд</h2><b id="count">133</b></div>
+  <div class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Нэр, сэдэв, дугаараар хайх" aria-label="Загвар хайх"></div>
+  <select id="cat" aria-label="Ангилал"></select>
+  <div id="grid"></div>
+ </aside>
+ <article>
+  <div class="bar"><div><small id="group">Загвар ачаалж байна…</small><h1 id="name">Rainy Explain</h1></div>
+  <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div></div>
+  <div id="stage"><canvas width="1920" height="1080" id="screen" aria-label="Хөдөлгөөнт видеоны урьдчилсан дүрслэл"></canvas><div id="message" role="status">Загвар ачаалж байна…</div></div>
+  <div class="controls"><button id="play" aria-label="Тоглуулах" disabled>▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span></div>
+  <div class="writer">
+   <div class="row"><label for="script">Монгол тайлбар</label><button id="original">Жишээг сэргээх</button></div>
+   <textarea id="script" maxlength="480" rows="3" spellcheck="false" placeholder="Энд тайлбараа бичнэ үү."></textarea>
+   <div class="row end"><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 3 2.3 6.8L19 12l-6.7 2.2L10 21l-2.3-6.8L1 12l6.7-2.2ZM19 2v6m-3-3h6"/></svg>AI-аар загвар сонгох</button><label id="voiceWrap" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label><span id="length"></span></div>
+  </div>
+  <div id="note" role="status"></div>
+ </article>
+</main>
+<div id="sandbox" aria-hidden="true"></div>
+<script type="text/plain" id="notices">@LICENSE@</script>
+<script id="source" type="text/plain">@PAYLOAD@</script>
+<script>/*APP*/</script>
+</body></html>

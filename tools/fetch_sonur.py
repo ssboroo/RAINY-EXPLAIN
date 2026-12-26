@@ -8,15 +8,7 @@ import zipfile
 
 URL = "https://sonur.chimege.com/files/c15_tts_library.zip"
 SHA256 = "68abbc10066979a9b2ad130a028590f7a9ab5ba0e29a39c36ef55f571427fd2f"
-WANTED = (
-    "female1.onnx", "female1_vocoder.onnx", "female1_vocoderv3.onnx",
-    "female1_80.onnx", "female1_80_vocoder.onnx",
-    "female2.onnx", "female2_vocoder.onnx", "female2_vocoderv3.onnx",
-    "female3.onnx", "female3_vocoder.onnx", "female3_vocoderv3.onnx",
-    "male1.onnx", "male1_vocoder.onnx", "male1_vocoderv3.onnx",
-    "male2.onnx", "male2_vocoder.onnx", "male2_vocoderv3.onnx",
-    "male3.onnx", "male3_vocoder.onnx", "male3_vocoderv3.onnx",
-)
+WANTED = ("female1.onnx", "female1_vocoderv3.onnx")
 
 
 def copy_notice(dest):

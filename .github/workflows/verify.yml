@@ -1,14 +1,45 @@
 name: Rainy Explain · 133
 on:
   push:
-    branches: [rainy-explain-mn-133]
+    branches: [rainy-explain-mn-133, main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  catalog:
+  scenes:
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ["1 15", "16 30", "31 45", "46 60", "61 75", "76 90", "91 105", "106 120", "121 133", ""]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: doorlessai/explainer-video
+          ref: 59c67820c7d50dedc981f2fb9fe688d1c129d707
+          path: engine
+          sparse-checkout: |
+            core/runtime
+            styles
+          persist-credentials: false
+      - run: |
+          pip install playwright==1.55.0
+          npm install --ignore-scripts --no-save --prefix deps three@0.170.0
+          mv deps/node_modules engine/
+          python build.py
+          python -u tests/editor.py ${{ matrix.range }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Frames-${{ strategy.job-index }}
+          path: checks/
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,14 +56,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: |
-          python -m pip install playwright==1.55.0
+      - name: Prepare offline dependencies
+        run: |
+          pip install pywebview==5.4 pyinstaller==6.14.2 numpy==1.26.4 onnxruntime==1.22.1 imageio-ffmpeg==0.6.0
           npm install --ignore-scripts --no-save --prefix deps three@0.170.0
-          mv deps/node_modules engine/
-          mkdir -p stats
-          python -u tests/catalog.py
+          Move-Item deps/node_modules engine/
+          python build.py
+          python tools/fetch_sonur.py voice
+          python -c "import imageio_ffmpeg,shutil;shutil.copyfile(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
+      - name: Verify Mongolian voice and MP4
+        run: |
+          $env:PATH="$pwd;$env:PATH"
+          python tests/native.py --voice
+      - name: Build portable editor
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir --name Rainy-Explain --collect-all onnxruntime --add-data "out/Rainy-Explain-MN.html;out" --add-binary "ffmpeg.exe;." rainy.py
+          Copy-Item voice dist/Rainy-Explain/voice -Recurse
+          Copy-Item README.md dist/Rainy-Explain/
+          Copy-Item out/Rainy-Explain-MN.html dist/Rainy-Explain/
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: Rainy-133-previews
-          path: stats/
+          name: Rainy-Explain-133-Windows-x64
+          path: dist/Rainy-Explain/
+          compression-level: 7
