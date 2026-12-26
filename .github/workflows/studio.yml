@@ -11,11 +11,12 @@ on:
       - 'tools/prepare_agent.py'
       - 'tools/offline_runtime.py'
       - 'tools/fetch_sonur.py'
+      - 'tools/fetch_tone.py'
       - '.github/workflows/voicepack.yml'
       - '.github/workflows/studio.yml'
       - 'narration.py'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'narration.py']
+    paths: ['desktop/**', '.github/workflows/studio.yml', '.github/workflows/voicepack.yml', 'tools/fetch_sonur.py', 'tools/fetch_tone.py', 'narration.py']
   workflow_dispatch:
     inputs:
       billing_origin:
