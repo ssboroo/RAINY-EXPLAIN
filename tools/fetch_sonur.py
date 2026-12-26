@@ -19,6 +19,16 @@ WANTED = (
 )
 
 
+def copy_notice(dest):
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    notice = Path(__file__).resolve().parents[1] / "desktop" / "voice" / "NOTICE.txt"
+    target = dest / "NOTICE.txt"
+    if notice.is_file() and notice.resolve() != target.resolve():
+        shutil.copy2(notice, target)
+    return target
+
+
 def fetch(dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -42,9 +52,7 @@ def fetch(dest):
             license_name = names.get("LICENSE")
             if license_name:
                 (dest / "LICENSE.txt").write_bytes(zipped.read(license_name))
-    notice = Path(__file__).resolve().parents[1] / "desktop" / "voice" / "NOTICE.txt"
-    if notice.is_file():
-        shutil.copy2(notice, dest / "NOTICE.txt")
+    copy_notice(dest)
     missing = [name for name in WANTED if not (dest / name).is_file()]
     if missing:
         raise FileNotFoundError(", ".join(missing))

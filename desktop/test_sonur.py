@@ -21,6 +21,19 @@ class RainyVoices(unittest.TestCase):
         self.assertGreater(len(sequence), 4)
         self.assertEqual(sequence[-1], text_to_sequence("уу.")[-1])
 
+    def test_fetch_keeps_notice_when_dest_is_voice_dir(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from tools.fetch_sonur import copy_notice
+        dest = Path(__file__).resolve().parent / "voice"
+        notice = dest / "NOTICE.txt"
+        self.assertTrue(notice.is_file())
+        self.assertEqual(copy_notice(dest), notice)
+        with tempfile.TemporaryDirectory() as tmp:
+            copied = copy_notice(tmp)
+            self.assertTrue(copied.is_file())
+            self.assertEqual(copied.read_text(encoding="utf8"), notice.read_text(encoding="utf8"))
+
     def test_pack_dir_finds_staged_models(self):
         if not ready(0):
             self.skipTest("Rainy voice pack is not staged")

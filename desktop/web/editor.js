@@ -188,6 +188,7 @@ function refresh(keep=false){
   const c=$('video');
   if(c.width!==doc.size[0]||c.height!==doc.size[1])[c.width,c.height]=doc.size;
   settings();cards();tracks();inspector();dirty();
+  if($('templates')&&!$('templates').hidden)renderTemplates();
   if(keep)seek(pos);else select(idx);
 }
 async function replace(data,isSaved=false) {
@@ -642,6 +643,12 @@ function bind(){
     $('scriptBody').value=id==='new'?'':doc.scenes.map(s=>s.subtitle).join('\n');
     $('importBox').showModal();
   });
+  document.querySelectorAll('#exampleChips [data-idea]').forEach(chip=>{
+    chip.onclick=()=>{
+      $('idea').value=chip.dataset.idea;
+      $('scriptBody').value=chip.dataset.script;
+    };
+  });
   on('create',async()=>{
     let data;
     try{
@@ -738,17 +745,49 @@ async function main(){
   $('pull').hidden=!status.ollama||status.local_qwen;
   $('model').textContent=status.bundled_qwen?'2.5 ГБ · Qwen3 4B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
 }
+let templateFilter='Бүгд';
+function engineLabel(recipe){
+  if(recipe==='manim-explainer')return 'Manim';
+  if(recipe==='hook-core-payoff'||recipe==='focus-week')return 'HyperFrames';
+  if(recipe==='glow-atom'||recipe==='bars-3d'||recipe==='isometric')return '3D · Canvas';
+  return 'Canvas';
+}
 function renderTemplates(){
   const grid=$('templateGrid');
   if(!grid)return;
-  grid.replaceChildren();
   const items=cfg.templates||[];
-  $('templateCount').textContent=items.length+' загвар';
-  for(const item of items){
-    const card=row('button','templateCard');
+  const filters=$('templateFilters');
+  if(filters){
+    const cats=['Бүгд',...new Set(items.map(item=>item.category))];
+    filters.replaceChildren();
+    for(const cat of cats){
+      const pill=row('button','chip'+(templateFilter===cat?' on':''),cat);
+      pill.type='button';
+      pill.onclick=()=>{templateFilter=cat;renderTemplates()};
+      filters.append(pill);
+    }
+  }
+  const shown=items.filter(item=>templateFilter==='Бүгд'||item.category===templateFilter);
+  $('templateCount').textContent=shown.length+' / '+items.length+' загвар';
+  grid.replaceChildren();
+  for(const item of shown){
+    const card=row('button','templateCard'+(doc&&doc.template===item.id?' on':''));
     card.type='button';
     card.dataset.template=item.id;
-    card.append(row('b','',item.name),row('small','',item.blurb),row('em','',item.category+' · '+item.format+(item.license&&item.license!=='project'?' · '+item.license:'')));
+    const preview=row('div','templatePreview');
+    preview.style.setProperty('--tone',item.accent||'#54e6d2');
+    preview.dataset.ratio=item.size&&item.size[1]>item.size[0]?'9:16':'16:9';
+    preview.append(row('span','',item.size&&item.size[1]>item.size[0]?'9:16':'16:9'));
+    const meta=row('div','templateMeta');
+    meta.append(
+      row('b','',item.name),
+      row('small','',item.blurb),
+      row('em','',item.category+' · '+item.scenes+' үзэгдэл')
+    );
+    const badges=row('div','templateBadges');
+    badges.append(row('span','badge',item.format.replace(/\s+/g,' ')),row('span','badge',engineLabel(item.recipe)));
+    if(item.license&&item.license!=='project')badges.append(row('span','badge',item.license));
+    card.append(preview,meta,badges);
     card.onclick=async()=>{
       if(!leave())return;
       const next=await api('template',{id:item.id});

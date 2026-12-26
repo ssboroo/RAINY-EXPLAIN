@@ -36,6 +36,7 @@
     <div class="pane" id="templates" hidden>
       <div class="row"><strong>Бэлэн загвар</strong><small class="end" id="templateCount"></small></div>
       <small>Сонгосон загвар гарчиг, яриа, харьцаа, өнгө, дүрслэлийг нэг дор солино. Дараа нь чөлөөтэй засаж болно.</small>
+      <div id="templateFilters" class="chips" role="toolbar" aria-label="Загварын ангилал"></div>
       <div id="templateGrid"></div>
     </div>
     <div class="pane" id="media" hidden>
@@ -72,6 +73,7 @@
         <small>Жишээ бичлэгийг төсөлд хадгалахгүй. Үүссэн WAV файлууд компьютер дээр үлдэнэ.</small>
       </details>
       <label>Төслийн хоолой<select id="voice"></select></label>
+      <small id="voicePack">Rainy · Хоолой 1–6 · интернэтгүй монгол яриа</small>
       <div class="row"><label class="grow">Өнгө аяс<select id="profile"><option value="neutral">Энгийн</option><option value="clear">Тод</option><option value="warm">Намуухан</option><option value="lively">Эрчтэй</option></select></label>
         <label class="grow">Хурд<select id="speed"></select></label></div>
       <div class="row"><label class="grow">Өндөр<select id="pitch" title="Хагас тон"></select></label>
@@ -174,6 +176,12 @@
 <dialog id="importBox">
   <strong>Санаанаас видео</strong>
   <label>Санаа эсвэл гарчиг<input id="idea" maxlength="500"></label>
+  <div id="exampleChips" class="chips" aria-label="Жишээ санаа">
+    <button type="button" data-idea="Өглөөний кофе" data-script="Шинэхэн кофе таны өглөөг эхлүүлнэ. Утасныхаа апп дээр дуртай амтаа сонгоно. Эхний захиалгад 20% хөнгөлөлттэй. Бид таны гэрт хүргэнэ. Яг одоо захиалаарай.">Өглөөний кофе</button>
+    <button type="button" data-idea="Их Монгол Улсын эхэн үе" data-script="1206 онд Их Монгол Улс байгуулагдсан. Нүүдэлчин аймгууд нэгдсэн төрийн дор цугларсан. Дараагийн арван жилд худалдааны зам өргөссөн. Энэ үе тив дамнасан солилцооны эхлэл болсон.">Түүхийн хэлхээс</button>
+    <button type="button" data-idea="Улирлын гүйцэтгэл" data-script="Энэ улиралд борлуулалт 1.8 сая төгрөгт хүрлээ. Шинэ харилцагч 26%-иар өссөн. Зардал өмнөх улирлаас 8%-иар буурсан. Ашгийн түвшин 18% болж тогтворжсон.">Бизнес KPI</button>
+    <button type="button" data-idea="Фотосинтез хэрхэн явагддаг вэ" data-script="Ургамал нарны гэрлийг навчныхаа эсэд шингээнэ. Эхлээд ус, нүүрсхүчлийн хий навчинд орж ирнэ. Дараа нь гэрлийн энергиэр глюкоз үүснэ. Эцэст нь хүчилтөрөгч агаарт ялгарна.">Шинжлэх ухаан</button>
+  </div>
   <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
   <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
   <label class="row"><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
@@ -215,7 +223,7 @@
   <div id="partList"></div>
   <div class="row"><button data-close>Буцах</button><button class="end" id="commitParts">Хэрэглэх</button><button class="primary" id="watchParts">Хэрэглээд үзэх</button></div>
 </dialog>
-<dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><button id="cancel">Цуцлах</button></dialog>
+<dialog id="work"><strong id="workLabel"></strong><progress max="100"></progress><small>Үйлдэл дуустал энэ цонх нээлттэй үлдэнэ. Шаардлагатай бол цуцалж болно.</small><button id="cancel">Цуцлах</button></dialog>
 <dialog id="vectorBox58">
   <div class="row"><strong>Вектор засварлагч</strong><button id="cancelV58" class="end">Болих</button></div>
   <canvas id="mesh58" width="800" height="450"></canvas>

@@ -252,7 +252,8 @@ def catalog():
         rows.append(dict(id=item["id"], name=item["name"], category=item["category"],
                          format=item["format"], size=list(item["size"]), blurb=item["blurb"],
                          mood=item["mood"], scenes=len(item["lines"]), recipe=item["recipe"],
-                         source=source["name"], license=source["license"], url=source["url"]))
+                         accent=item["accents"][0], source=source["name"],
+                         license=source["license"], url=source["url"]))
     return rows
 
 
