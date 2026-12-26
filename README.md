@@ -13,7 +13,7 @@ Windows x64 дээр бичвэр, зураг, дуугаар тайлбар в�
 
 ## Эх кодоос дүрслэлийн сан бэлтгэх
 
-`desktop/motion` хавтсанд `npm install`, дараа нь `node build.mjs` ажиллуулна. Ингэснээр засварлагчид хэрэгтэй `desktop/web/scene.js` ба `runtime.js` үүснэ. Windows багцын үлдсэн алхмуудыг дээрх угсралтын файлаас харна.
+`desktop/motion` хавтсанд `npm ci --ignore-scripts`, `node catalog.mjs`, `node build.mjs` дарааллаар ажиллуулна. Эхний Node скрипт SVG сангийн `catalog.json` файлыг бэлтгэнэ. Ингэснээр засварлагчид хэрэгтэй `desktop/web/scene.js` ба `runtime.js` үүснэ. Motion Canvas ашиглахын тулд [Windows угсралтын](.github/workflows/studio.yml) “Bundle Motion Canvas for offline playback” алхмаар `motion.js` болон `motion-render.js` файлыг мөн үүсгэнэ.
 
 ## 5.0-оос үргэлжилсэн боломжууд · Видеоны чанар
 
