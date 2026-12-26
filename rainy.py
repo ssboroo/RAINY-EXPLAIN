@@ -105,5 +105,26 @@ def run():
     path=root/'out'/'Rainy-Explain-MN.html'
     window=webview.create_window('Rainy Explain',url=str(path),js_api=api,width=1380,height=875,min_size=(920,640),background_color='#101116')
     window.events.closed+=lambda:api.finish(False)
-    webview.start(gui='edgechromium',private_mode=True)
+    def check():
+        import time
+        if '--self-test' not in sys.argv:return
+        try:
+            for _ in range(75):
+                time.sleep(1)
+                if window.get_current_url():
+                    try:
+                        ok=window.run_js("""document.querySelectorAll('.card').length===133 &&
+                          !document.getElementById('export').disabled &&
+                          Boolean(window.pywebview?.api?.frame)""")
+                    except Exception:
+                        continue
+                    if str(ok).lower()=='true':
+                        if not sonur.ready(0):raise RuntimeError('No offline voice')
+                        with tempfile.TemporaryDirectory() as temp:
+                            narration,duration=narrate(temp,['Монгол хэлний шалгалт.'],2)
+                            assert duration>0 and narration.stat().st_size>1000
+                        Path('rainy-verified.txt').write_text('133 scenes, Mongolian voice, native video bridge ready.')
+                        break
+        finally:window.destroy()
+    webview.start(check,gui='edgechromium',private_mode=True)
 if __name__=='__main__':run()

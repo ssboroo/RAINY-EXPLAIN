@@ -37,7 +37,7 @@ function gallery(){
     b.onclick=()=>{if(!busy)choose(r)};el.append(b);
   }
 }
-function updateCopy(){
+function updateCopy(redraw=true){
   const txt=$('script').value.trim();
   const pieces=txt.match(/[^.!?\n]+[.!?]*/gu)||[];
   lines=[];
@@ -50,11 +50,11 @@ function updateCopy(){
     }
     if(buf)lines.push(buf);
   }
-  length=Math.max(st?.meta.duration||selected.duration,Math.ceil(txt.length/15),lines.length*1.7);
+  length=Math.max(st?.meta.duration||selected.duration,Math.ceil(txt.length/15),Math.ceil(lines.length*1.7));
   clock=Math.min(clock,length);
   $('seek').max=length;$('total').textContent=fmt(length);
   $('length').textContent=txt.length+' / 480';
-  if(st){st.canvas.ownerDocument.defaultView.rainyCopy=txt;paint(clock)}
+  if(st){st.canvas.ownerDocument.defaultView.rainyCopy=txt;if(redraw)paint(clock)}
 }
 function caption(t){
   if(!lines.length)return;
@@ -95,7 +95,7 @@ function tick(now){
 function toggle(){
   if(!st||busy)return;
   if(playing){stop();return}
-  if(clock>=length-.05)clock=0;
+  if(clock>=length-.05||$('play').dataset.first==='1')clock=0;delete $('play').dataset.first;
   playingSince=performance.now()-clock*1000;playing=true;$('play').textContent='Ⅱ';$('play').ariaLabel='Түр зогсоох';raf=requestAnimationFrame(tick);
 }
 function status(msg){$('message').hidden=!msg;$('message').textContent=msg}
@@ -123,7 +123,7 @@ async function choose(row,keep=dirty){
       if(win?.READY&&win.STAGE?.renderCallback){
         st=win.STAGE;
         screenCanvas.width=st.W;screenCanvas.height=st.H;
-        updateCopy();paint(Math.min(1.8,length*.11));enable(true);status('');
+        updateCopy(false);paint(Math.min(1.8,length*.11));enable(true);$('play').dataset.first='1';status('');
         return;
       }
       await wait(30);
@@ -141,6 +141,7 @@ function progress(n){$('note').textContent='Видео хадгалж байна
 async function save(){
   if(busy){abort=true;return}
   if(!st)return;
+  if(lines.length>70){$('note').textContent='Тайлбараа 70-аас цөөн хэсэгт хуваана уу.';return}
   const pos=clock;stop();lock(true);abort=false;
   const native=window.pywebview?.api;
   try{
@@ -171,6 +172,7 @@ async function boot(){
   let stream=new Blob([Uint8Array.from(atob($('source').textContent.trim()),c=>c.charCodeAt(0))]).stream();
   data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).json();
   $('source').remove();
+  window.rainyGlossary=data.glossary;
   const imports={};
   for(let [key,src] of Object.entries(data.modules))imports[key]=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
   importMap=JSON.stringify({imports});
@@ -184,7 +186,7 @@ async function boot(){
   };
   $('script').oninput=()=>{dirty=true;updateCopy();$('note').textContent=''};
   $('original').onclick=()=>{$('script').value=selected.text;dirty=false;updateCopy();$('note').textContent=''};
-  $('play').onclick=toggle;$('seek').oninput=()=>{stop();paint(+$('seek').value)};
+  $('play').onclick=toggle;$('seek').oninput=()=>{stop();delete $('play').dataset.first;paint(+$('seek').value)};
   $('ai').onclick=async()=>{
     let row=classify($('script').value);
     if(!row){$('note').textContent='Сэдвээ монголоор дэлгэрүүлж бичнэ үү.';return}

@@ -15,13 +15,24 @@ function installMongolian(row,aspect) {
     'free':'Үнэгүй','basic':'Энгийн','pro':'Ахисан','team':'Баг','price':'Үнэ','monthly':'Сараар','yearly':'Жилээр','annual':'Жилээр','per month':'Сар бүр','plan':'Багц','profit':'Ашиг','cost':'Зардал','revenue':'Орлого','income':'Орлого','interest':'Хүү','cash':'Бэлэн мөнгө','time':'Хугацаа','speed':'Хурд','distance':'Зай','force':'Хүч','pressure':'Даралт','flow':'Урсгал','lift':'Өргөлт','blood':'Цус','heart':'Зүрх','brain':'Тархи','cell':'Эс','oxygen':'Хүчилтөрөгч','energy':'Энерги','heat':'Дулаан','cold':'Хүйтэн','hot':'Халуун','power':'Чадал',
     'day':'Өдөр','days':'Хоног','hours':'Цаг','month':'Сар','months':'Сар','year':'Он','years':'Жил','seconds':'Секунд','minutes':'Минут','yes':'Тийм','no':'Үгүй','vs':'ба','vs.':'ба','km':'км','kg':'кг','m':'м','cm':'см','mm':'мм','km/h':'км/ц','m/s':'м/с','sec':'сек','min':'мин','h':'ц','s':'с','ft':'фут','mph':'миль/ц','million':'сая','billion':'тэрбум'
   };
+  Object.assign(labels,parent.rainyGlossary);
   const skip=/^(?:[A-Za-z]([0-9]+)?|AI|3D|2D|API|CPU|GPU|LLM|RAM|USB|HTTP|HTML|CSS|JSON|SSD|DNA|ATP|H₂O|CO₂|GHz|MB|GB|TB|ms|GB\/s|NASA|km²|°C|Hz|MIT|Wi-Fi|GPS|LED|V|HD|MP4|PDF|RNA|Q[1-4])$/;
   const credit=/EO[xX]|Copernicus|Mapzen|Rob Holland|CC BY|Natural Earth|Sentinel|©/;
   const topic=row.title.split(' ');
   window.mnLabel=(value,role='',size=0)=>{
     const s=String(value??'').trim(),k=s.toLowerCase().replace(/\s+/g,' ');
     if(!/[a-zA-ZÀ-ž\u4e00-\u9fff]/.test(s)||credit.test(s))return s;
-    if(labels[k])return labels[k];
+    if(Object.hasOwn(labels,k))return labels[k];
+    if(/^(E = (mc²|hf)|F = ma|[+−0-9 ρgh₁₂=Pvk.²]+|M = kz³\/6)$/.test(s))return s;
+    if(/^running total/i.test(s))return 'Нийт '+s.split(' ').pop();
+    if(/^cesarean birth/i.test(s))return 'Кесар хагалгаа '+s.slice(-2);
+    if(/^generation [0-9]+$/i.test(s))return s.split(' ').pop()+'-р үе';
+    if(/^([0-9]+)% of u.s. parcels$/i.test(s))return 'Илгээмжийн '+s.split(' ')[0];
+    const qty=k.match(/^([+−0-9.,]+) (.+)$/);
+    if(qty){
+      const unit=labels[qty[2]]||({'stations':'буудал','ft':'фут','kt':'зангилаа','trucks':'машин','truck':'машин','medics':'эмч','days':'хоног','bc':'МЭӨ','ce':'он','kpa':'кПа','cm²':'см²','miles':'миль'})[qty[2]];
+      if(unit)return qty[2]==='bc'?'МЭӨ '+qty[1]:qty[1]+' '+unit;
+    }
     if(skip.test(s))return s;
     if(/^[0-9.,$%+():/ ·–−×-]+[a-zA-Z°²/]+$/i.test(s)){
       const u=s.match(/[a-zA-Z°²/]+$/)[0];
@@ -35,7 +46,7 @@ function installMongolian(row,aspect) {
       let words=(window.rainyCopy||row.text).split(/[.!?\n]+/).filter(x=>x.trim());
       let line=words[Math.min(words.length-1,Math.floor((window.rainyBeat||0)*words.length))];
       let parts=line?.trim().split(/\s+/)||topic;
-      let start=Math.min(parts.length-1,Math.floor((window.rainyBeat*4%1)*parts.length));
+      let start=parts.findIndex(w=>w.length>=4);
       return (parts[start]||topic[0]).toUpperCase();
     }
     return '';

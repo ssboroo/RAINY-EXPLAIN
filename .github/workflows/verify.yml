@@ -6,13 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  scenes:
-    strategy:
-      fail-fast: false
-      matrix:
-        range: ["1 15", "16 30", "31 45", "46 60", "61 75", "76 90", "91 105", "106 120", "121 133", ""]
+  bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,43 +23,109 @@ jobs:
             styles
           persist-credentials: false
       - run: |
-          pip install playwright==1.55.0
           npm install --ignore-scripts --no-save --prefix deps three@0.170.0
           mv deps/node_modules engine/
           python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Editor
+          path: out/
+  scenes:
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ["1 10", "11 20", "21 30", "31 40", "41 50", "51 60", "61 70", "71 80", "81 90", "91 95", "96 100", "101 110", "111 120", "121 133", ""]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Editor
+          path: out
+      - run: |
+          pip install playwright==1.55.0
           python -u tests/editor.py ${{ matrix.range }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Frames-${{ strategy.job-index }}
           path: checks/
-  windows:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build')
-    runs-on: windows-latest
-    timeout-minutes: 20
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python tools/fetch_sonur.py voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonur
+          path: voice/
+          retention-days: 2
+  package:
+    needs: [scenes,windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
       - uses: actions/checkout@v4
         with:
-          repository: doorlessai/explainer-video
-          ref: 59c67820c7d50dedc981f2fb9fe688d1c129d707
-          path: engine
-          sparse-checkout: |
-            core/runtime
-            styles
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Frames-*
+          path: checks
+      - uses: actions/download-artifact@v4
+        with:
+          name: Editor
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-host
+          path: package
+      - run: |
+          python tests/collect.py
+          cp out/Rainy-Explain-MN.html package/_internal/out/
+          pip install playwright==1.55.0
+          python tests/editor.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Explain-133-Windows-x64
+          path: package/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Explain-133-Offline
+          path: out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Final-Checks
+          path: checks/*.png
+  windows:
+    needs: [bundle,voice]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Editor
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sonur
+          path: voice
       - name: Prepare offline dependencies
         run: |
-          pip install pywebview==5.4 pyinstaller==6.14.2 numpy==1.26.4 onnxruntime==1.22.1 imageio-ffmpeg==0.6.0
-          npm install --ignore-scripts --no-save --prefix deps three@0.170.0
-          Move-Item deps/node_modules engine/
-          python build.py
-          python tools/fetch_sonur.py voice
+          pip install --disable-pip-version-check --prefer-binary pywebview==5.4 pyinstaller==6.14.2 numpy==1.26.4 onnxruntime==1.22.1 imageio-ffmpeg==0.6.0
           python -c "import imageio_ffmpeg,shutil;shutil.copyfile(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
       - name: Verify Mongolian voice and MP4
         run: |
@@ -74,9 +136,16 @@ jobs:
           pyinstaller --noconfirm --clean --windowed --onedir --name Rainy-Explain --collect-all onnxruntime --add-data "out/Rainy-Explain-MN.html;out" --add-binary "ffmpeg.exe;." rainy.py
           Copy-Item voice dist/Rainy-Explain/voice -Recurse
           Copy-Item README.md dist/Rainy-Explain/
-          Copy-Item out/Rainy-Explain-MN.html dist/Rainy-Explain/
+      - name: Check packaged WebView2 and export bridge
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process "dist/Rainy-Explain/Rainy-Explain.exe" -ArgumentList "--self-test" -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or !(Test-Path "rainy-verified.txt")) { throw "Window failed its smoke test" }
+          Get-Content rainy-verified.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Rainy-Explain-133-Windows-x64
+          name: Windows-host
           path: dist/Rainy-Explain/
-          compression-level: 7
+          compression-level: 3
+          retention-days: 2

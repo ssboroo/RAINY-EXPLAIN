@@ -39,6 +39,7 @@ with sync_playwright() as p:
                 out=page.evaluate("""()=>{const el=document.createElement('canvas');el.width=256;el.height=144;let c=el.getContext('2d');c.drawImage(screenCanvas,0,0,256,144);return el.toDataURL('image/webp',.83).split(',')[1]}""")
                 if not tall:Path('checks/%03d.webp'%i).write_bytes(base64.b64decode(out))
                 assert len(out)>100
+                assert page.locator('#screen').get_attribute('width')==('1080' if tall else '1920')
                 if tall:page.evaluate("aspect='16:9';$('wide').setAttribute('aria-pressed','true');$('tall').setAttribute('aria-pressed','false')")
         print('Rendered',first,last)
     else:

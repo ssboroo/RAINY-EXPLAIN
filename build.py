@@ -65,6 +65,7 @@ for key,p in modpaths.items():
 assert len(modules)==len(modpaths)
 scenes={}
 rows=[]
+previews=json.loads((A/'previews.json').read_text()) if (A/'previews.json').exists() else {}
 metadata={}
 for p in (E/'styles').glob('*/style.json'):
     o=json.loads(p.read_text(encoding='utf8'))
@@ -85,16 +86,20 @@ for line in (A/'mn.txt').read_text(encoding='utf8').splitlines():
     if i==133:
         data=b64((p.parent/'assets/orbital-relay.glb').read_bytes())
         scene=scene.replace('./assets/orbital-relay.glb','data:model/gltf-binary;base64,'+data)
+    if '<head>' not in scene:
+        scene=scene.replace('<html lang="mn">','<html lang="mn"><head>').replace('<body>','</head><body>')
+    assert '<head>' in scene and '<script type="module">' in scene
     scene=imports(scene,'/'+p.relative_to(E).as_posix())
     assert 'from "/core/' not in scene and 'from "three"' not in scene
     scenes[sid]=scene
     preview=Path('stats')/f'{i:03}.webp'
-    rows.append(dict(i=i,id=sid,title=title,text=txt,tags=tags,cat=int(o['station'][:2]),duration=o['duration'],colors=o['palette'],image=b64(preview.read_bytes()) if preview.exists() else ''))
+    rows.append(dict(i=i,id=sid,title=title,text=txt,tags=tags,cat=int(o['station'][:2]),duration=o['duration'],colors=o['palette'],image=previews.get(str(i)) or (b64(preview.read_bytes()) if preview.exists() else '')))
 assert len(scenes)==len(rows)==len(metadata)==133
 model=train(rows)
 out=Path('out')
 out.mkdir(exist_ok=True)
-payload=pack(dict(catalog=rows,modules=modules,scenes=scenes,model=model,latin=LATIN_WORDS))
+glossary=dict(line.split('=',1) for line in (A/'glossary.txt').read_text(encoding='utf8').splitlines() if line)
+payload=pack(dict(glossary=glossary,catalog=rows,modules=modules,scenes=scenes,model=model,latin=LATIN_WORDS))
 html=(A/'editor.html').read_text(encoding='utf8')
 html=html.replace('/*STYLE*/',(A/'style.css').read_text(encoding='utf8'))
 js='\n'.join((A/f).read_text(encoding='utf8') for f in ('labels.js','movie.js','editor.js'))
