@@ -23,7 +23,7 @@ def verify(output):
         raise RuntimeError(str(status))
     with rt.GGUF.open("rb") as model:
         digest=hashlib.file_digest(model,"sha256").hexdigest()
-    if digest!="20693aeb02c63304e263a72453b6ab89e1c700a87c6948cac523ac1e6f7cade0":
+    if digest!="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9":
         raise RuntimeError("Unexpected Qwen model")
     lines=["Өглөөний кофе.", "Хямдрал 20%."]
     plan=creative.local_plan("Кофе",lines)
@@ -34,11 +34,13 @@ def verify(output):
         work=Path(tmp)
         session=Session(work)
         if rt.FROZEN:
-            if doc["voice"]<4:
-                raise RuntimeError("Missing installed Mongolian VITS voice")
+            from sonur import ready
+            if not ready(doc["voice"] if doc["voice"]<6 else 0):
+                raise RuntimeError("Missing installed Rainy Mongolian voice")
         else:
             # Preflight runs before the voice pack is added to the installer.
-            doc["voice"]=3
+            from engine import RECORD_VOICE
+            doc["voice"]=RECORD_VOICE
             for i,s in enumerate(doc["scenes"]):
                 name=work/f"tone{i}.wav"
                 subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
@@ -115,7 +117,7 @@ def verify(output):
             subprocess.run([str(rt.ROOT/'ffmpeg.exe'),'-y','-nostdin','-v','error','-i',str(output/'Rainy-Truck.wav'),'-af','apad','-t','5','-ac','1','-ar','22050',str(reference)],check=True)
             session.reference=str(reference)
             voice_test=normalize(fresh('Дотоод уншлага',['Энэ бол өөр өгүүлбэрийн туршилт.']))
-            voice_test['scenes'][0]['speaker']=8
+            voice_test['scenes'][0]['speaker']=1
             converted=generation.generate(session,voice_test,dict(consent=True,reference=str(reference)),'voice')
             via=Path(converted[0][1])
             generation.verify_wav(via)

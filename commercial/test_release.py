@@ -26,7 +26,7 @@ class Release(unittest.TestCase):
             b.build(*self.args[:-1],False)
 
     def test_missing_license(self):
-        (self.root/'dist/GPL-3.txt').unlink()
+        (self.root/'dist/GPL-2.txt').unlink()
         with self.assertRaises(ValueError):
             b.build(*self.args)
 

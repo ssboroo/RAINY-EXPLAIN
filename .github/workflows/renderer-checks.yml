@@ -35,7 +35,7 @@ jobs:
         run: python tools/check_adapters.py
   local-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     env:
       PYTHONPATH: ".:desktop"
       OLLAMA_HOST: '127.0.0.1:11434'

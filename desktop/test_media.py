@@ -87,7 +87,8 @@ class Media(unittest.TestCase):
             session.permit(rec,AUDIO)
             doc=fresh("Яриа",["Тест 1."])
             doc.update(profile="clear",pitch=1,pause=15)
-            doc["scenes"][0].update(speaker=3,record=str(rec))
+            from engine import RECORD_VOICE
+            doc["scenes"][0].update(speaker=RECORD_VOICE,record=str(rec))
             doc=session.validate(doc)
             session.preview_voice(doc,0)
             with wave.open(str(session.sample)) as w:

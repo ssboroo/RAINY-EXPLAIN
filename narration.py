@@ -95,16 +95,8 @@ def spoken(text):
 
 @lru_cache(maxsize=1)
 def voices():
-    if not os.getenv('BORODUB_WORKER') or os.getenv('VOICE_ENGINE')!='vits':
-        return ()
-    from voice_pack import prepare
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as tmp:
-        model=prepare(os.environ['VOICE_MODEL'],Path(tmp)/'vits')
-        data=sp.check_output([os.getenv('BORODUB_PYTHON','python'),os.environ['BORODUB_WORKER'],'list-voices',model],timeout=240)
-        names=json.loads(data.decode().splitlines()[-1])['result']['voices']
-        if not names:raise ValueError('No Mongolian voices installed')
-        return tuple(names)
+    from sonur import LABELS, ready
+    return tuple(LABELS) if ready(0) else ()
 
 def check_audio(file):
     with wave.open(str(file)) as wav:
@@ -155,32 +147,15 @@ def master(raws,dest,speed,encoder='ffmpeg',pitch=0,profile='neutral'):
     check_audio(dest)
 
 def synthesize(folder,lines,speaker=None,speed=100):
-    engine=os.getenv('VOICE_ENGINE','oron')
-    worker=os.getenv('BORODUB_WORKER')
-    fallback=os.getenv('ESPEAK_BIN')
-    if not worker and not fallback:return []
+    from sonur import synthesize as sonur_speak
     groups=[phrases_for(line) for line in lines]
     phrases=[part for group in groups for part in group]
     if any(not group for group in groups):raise ValueError('Empty speech')
-    if worker:
-        runtime=os.getenv('BORODUB_PYTHON','python')
-        model=os.environ['VOICE_MODEL']
-        if engine=="vits":
-            from voice_pack import prepare
-            model=prepare(model,folder/"vits")
-        speaker=speaker or os.getenv('SPEAKER')
-        if engine=='vits' and not speaker:
-            speaker=voices()[int(os.getenv('VOICE_INDEX','0'))]
-        script=folder/'script.json'
-        script.write_text(json.dumps([dict(id=i,text=s) for i,s in enumerate(phrases)]))
-        sp.run([runtime,worker,'synthesize-batch',engine,script,folder,model,'--speaker',speaker or 'female'],
-               check=True,timeout=900,stdout=sp.DEVNULL)
+    index=0 if speaker is None else int(speaker)
     sources=[]
     for i,phrase in enumerate(phrases):
         raw=folder/f'line_{i:05d}.wav'
-        if not worker:
-            sp.run([fallback,'-v','mn','-s','142','-p','44','-g','3','-w',raw,'--stdin'],
-                   input=phrase.encode(),check=True,timeout=30)
+        sonur_speak(phrase,index,raw)
         sources.append(raw)
     files=[]
     offset=0

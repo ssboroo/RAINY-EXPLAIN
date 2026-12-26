@@ -81,7 +81,7 @@ function inspector(){
   $('removeTake').disabled=!s.record;
   $('speaker').value=s.speaker??-1;
   $('speakerLabel').textContent='Үзэгдэл '+(idx+1)+' · '+cfg.voices[speaker(s)];
-  $('readAs').value=s.readAs||'';$('readAs').disabled=speaker(s)===3&&!s.aiReading;
+  $('readAs').value=s.readAs||'';$('readAs').disabled=speaker(s)===cfg.recordVoice&&!s.aiReading;
   $('visualPrompt').value=s.visualPrompt||'';
   $('heading').value=s.title;$('line').value=s.subtitle;
   $('renderer').value=s.renderer||'';
@@ -156,7 +156,7 @@ function tracks(){
     }
     drop(film,i);
     clip('subs',s.subtitle,s.frames).onclick=()=>select(i);
-    const speech=clip('speech',prepared?'':(speaker(s)===3&&basename(s.record))||cfg.voices[speaker(s)],s.frames);
+    const speech=clip('speech',prepared?'':(speaker(s)===cfg.recordVoice&&basename(s.record))||cfg.voices[speaker(s)],s.frames);
     speech.onclick=()=>select(i);
     if(prepared){
       const wave=row('canvas');wave.width=288;wave.height=30;
@@ -178,7 +178,7 @@ function settings(){
   $('size').value=doc.size.join(',');
   $('cc').classList.toggle('on',doc.captions);
   $('volText').textContent=doc.volume+'%';
-  $('voiceNote').textContent=doc.voice>=82?(cfg.chimege?'Чимэгэ · онлайн':'CHIMEGE_TOKEN шаардлагатай'):['Дотоод хоолой','Microsoft онлайн','Microsoft онлайн','Хэсэг бүрд бичлэг оруулна.'][doc.voice]||'Интернэтгүй монгол яриа';
+  $('voiceNote').textContent=doc.voice===cfg.recordVoice?'Хэсэг бүрд бичлэг оруулна.':'Rainy · интернэтгүй монгол яриа';
   $('music').lastChild.textContent=doc.music?basename(doc.music).slice(0,18):'Хөгжим нэмэх';
   $('count').textContent=doc.scenes.length+'/60';
   $('details').textContent=doc.size.join(' × ')+'    ·    30 кадр/с';
@@ -492,7 +492,7 @@ async function generateMedia(pack,all=false,automatic=false){
   mark();
   for(const [i,path,vectors] of results){
     const s=doc.scenes[i];
-    if(pack==='voice')Object.assign(s,{record:path,speaker:3,aiReading:(s.readAs||s.subtitle).trim()});
+    if(pack==='voice')Object.assign(s,{record:path,speaker:cfg.recordVoice,aiReading:(s.readAs||s.subtitle).trim()});
     else Object.assign(s,{picture:path,aiArt:true,renderer:'',model3d:'auto',parts:[],vectors:vectors||s.vectors||[]});
   }
   updateMovie();await Rainy.preload(movie);refresh();
@@ -592,11 +592,11 @@ function bind(){
     pause();
     const path=await api('microphone');
     if(!path)return;
-    mark();Object.assign(selected(),{record:path,speaker:3,aiReading:''});prepared=null;refresh();await listen();
+    mark();Object.assign(selected(),{record:path,speaker:cfg.recordVoice,aiReading:''});prepared=null;refresh();await listen();
   });
   on('addTake',()=>$('record').click());
   on('removeTake',()=>$('unrecord').click());
-  $('speaker').onchange=()=>{if(+$('speaker').value===3&&!selected().record){$('speaker').value=selected().speaker??-1;$('record').click();return}mark();selected().speaker=+$('speaker').value;refresh(true)};
+  $('speaker').onchange=()=>{if(+$('speaker').value===cfg.recordVoice&&!selected().record){$('speaker').value=selected().speaker??-1;$('record').click();return}mark();selected().speaker=+$('speaker').value;refresh(true)};
   $('renderer').onchange=()=>{mark();selected().renderer=$('renderer').value;refresh()};
   $('profile').onchange=()=>{mark();doc.profile=$('profile').value;refresh(true)};
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
@@ -605,9 +605,9 @@ function bind(){
   for(const field of ['speed','volume','fade','pitch','pause'])$(field).onchange=()=>{mark();doc[field]=+$(field).value;refresh()};
   $('voice').onchange=()=>{
     const v=+$('voice').value;
-    if(v===3){$('voice').value=doc.voice;$('record').click();return}
+    if(v===cfg.recordVoice){$('voice').value=doc.voice;$('record').click();return}
     mark();doc.voice=v;
-    for(const s of doc.scenes)if(s.speaker===3&&!s.record)s.speaker=-1;
+    for(const s of doc.scenes)if(s.speaker===cfg.recordVoice&&!s.record)s.speaker=-1;
     refresh();
   };
   $('volume').oninput=()=>$('volText').textContent=$('volume').value+'%';
@@ -655,7 +655,7 @@ function bind(){
       return;
     }
     if(!leave())return;
-    data.voice=doc.voice===3?data.voice:doc.voice;for(const key of ['speed','size','pitch','profile','pause'])data[key]=doc[key];
+    data.voice=doc.voice===cfg.recordVoice?data.voice:doc.voice;for(const key of ['speed','size','pitch','profile','pause'])data[key]=doc[key];
     $('importBox').close();await replace(data);tab('script');
     info('Шинэ төсөл үүсгэлээ.');
     if(!$('useModel').hidden && $('autoPlan').checked){
@@ -670,13 +670,13 @@ function bind(){
     if(id==='photo')photos.set(path,await work('Зураг бэлдэж байна…','image',path));
     mark();
     if(id==='music')doc.music=path;
-    if(id==='record'){selected().record=path;selected().aiReading='';selected().speaker=3;prepared=null}
+    if(id==='record'){selected().record=path;selected().aiReading='';selected().speaker=cfg.recordVoice;prepared=null}
     if(id==='photo'){selected().renderer='';selected().picture=path;selected().aiArt=false;updateMovie();await Rainy.preload(movie)}
     refresh();
   });
   on('clearMusic',()=>{mark();doc.music='';refresh()});
   on('detach',()=>{mark();selected().picture='';refresh()});
-  on('unrecord',()=>{mark();selected().record='';selected().aiReading='';if(selected().speaker===3)selected().speaker=-1;refresh()});
+  on('unrecord',()=>{mark();selected().record='';selected().aiReading='';if(selected().speaker===cfg.recordVoice)selected().speaker=-1;refresh()});
   on('pull',async()=>{
     pause();
     if(await work('Qwen татаж байна…','pull')){
@@ -710,7 +710,6 @@ function bind(){
 async function main(){
   cfg=await api('init');
   cfg.voices.forEach((v,i)=>{
-    if(i===1||i===2||i>=82)return;
     $('voice').add(new Option(v,i));
     $('speaker').add(new Option(v,i));
   });

@@ -17,6 +17,7 @@ SHELL = ROOT/"shell/chrome-headless-shell.exe"
 PYTHON = ROOT/"python/python.exe"
 NODE = ROOT/"js/node.exe"
 GGUF = ROOT/"ai/qwen.gguf"
+MODEL_BYTES = 2_497_280_480
 LLAMA = ROOT/"ai/llama-completion.exe"
 C2V = ROOT/"code2video/local_agent.py"
 TOOLS = {"hyperframes": "hyperframes/bin/hyperframes.mjs", "givemotion": "givemotion/src/cli.js"}
@@ -33,7 +34,7 @@ def selected_model():
 
 
 def installed_model():
-    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == 397_808_000))
+    return LLAMA.is_file() and (selected_model()!=GGUF or (GGUF.is_file() and GGUF.stat().st_size == MODEL_BYTES))
 
 
 def command(kind):
@@ -52,7 +53,7 @@ def command(kind):
 
 def environment():
     env=dict(os.environ)
-    for name in ("CHIMEGE_TOKEN","PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
+    for name in ("PYTHONPATH","PYTHONHOME","NODE_OPTIONS","NODE_PATH","GIVEMOTION_CHROME_ARGS"):
         env.pop(name,None)
     env.update(HYPERFRAMES_NO_TELEMETRY="1",HYPERFRAMES_NO_UPDATE_CHECK="1",HYPERFRAMES_NO_AUTO_INSTALL="1",
                GIVEMOTION_NO_SKILL_NOTE="1",NO_COLOR="1",PYTHONUTF8="1")
@@ -121,7 +122,7 @@ def infer(prompt, schema, check, tokens=512,writing=False):
             execute([str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
                      "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
                      "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
-                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=160 if selected_model()==GGUF else 600,output=out)
+                     "--simple-io","--temp","0","--seed","42"],work,check,timeout=360 if selected_model()==GGUF else 600,output=out)
         result=(work/"decision.json").read_text(encoding="utf8",errors="replace")
         if "{" not in result:
             raise ValueError("Qwen хариу буцаасангүй.")

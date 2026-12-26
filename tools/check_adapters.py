@@ -16,7 +16,8 @@ def verify():
         doc["size"] = [640,360]
         wave = root/"tone.wav"
         subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","sine=440:duration=0.8",wave],check=True)
-        lengths = assemble(root,lines,3,100,{0:wave,1:wave},lambda n:None,lambda:None)
+        from engine import RECORD_VOICE
+        lengths = assemble(root,lines,RECORD_VOICE,100,{0:wave,1:wave},lambda n:None,lambda:None)
         for key,value in projects(doc,lengths).items():
             target = root/key
             target.parent.mkdir(exist_ok=True,parents=True)

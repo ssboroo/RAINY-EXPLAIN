@@ -16,7 +16,7 @@ from glyphs import MASKS
 import local_runtime as runtime
 
 WEB = Path(__file__).with_name("web")
-MODEL = "qwen2.5-coder:0.5b"
+MODEL = "qwen3:4b-instruct"
 EFFECTS = {
     "coffee": "Кофе", "orbit": "Сансар", "chart": "Тоо баримт", "phone": "Гар утас",
     "route": "Хүргэлт", "product": "Бүтээгдэхүүн", "flow": "Дараалал",
@@ -99,8 +99,9 @@ def local_plan(idea, lines, endpoint="http://127.0.0.1:11434/api/generate", mode
         schema = {"type": "object", "properties": {"scenes": {
             "type": "array", "minItems": len(group), "maxItems": len(group), "items": item}},
             "required": ["scenes"], "additionalProperties": False}
-        prompt = ("Choose a fitting visual effect and color per caption, in order. "
-                  "Use chart for numbers. Use hints if uncertain. Return JSON only.\n" +
+        prompt = ("Монгол тайлбар бүрт тохирох дүрслэл, өнгө сонго. "
+                  "Choose a fitting visual effect and color per Mongolian caption, in order. "
+                  "Use chart for numbers and percentages. Keep scene order. Return JSON only.\n" +
                   json.dumps({"topic": idea, "hints": group}, ensure_ascii=False))
         if runtime.installed_model():
             prompt += "\nUse the format "+json.dumps({"scenes":[{"effect":"coffee","accent":COLORS[0]}]})

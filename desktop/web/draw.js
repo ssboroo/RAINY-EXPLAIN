@@ -258,14 +258,15 @@ window.Rainy = (() => {
     g.restore();
     const left=wide?W*.067:W*.5, align=wide?'left':'center', limit=wide?W*.39:W*.86;
     const ty=wide?H*.464:H*.686;
+    const settle=1-Math.exp(-6*t)*Math.cos(10*t);
     rect(W*.065,H*.97,W*.87,4,2,'#ffffff20');
-    rect(W*.065,H*.97,W*.87*(i+t)/m.scenes.length,4,2,a);
+    rect(W*.065,H*.97,W*.87*(i+Math.min(1,settle))/m.scenes.length,4,2,a);
     const title=s.title || s.subtitle;
     const k=String(i+1).padStart(2,'0');
     rect(W*.065,H*.077,40,6,3,a);
     words(k+'   /   '+String(m.scenes.length).padStart(2,'0'), W*.065+58,H*.077,180,22,1,'left','#f3f6ffbd');
     g.globalAlpha=.85+.15*u;
-    words(title,left,ty+(1-u)*22,limit,wide?106:82,wide?3:2,align,'#fff8ef',800);
+    words(title,left,ty+(1-Math.min(1,settle))*22,limit,wide?106:82,wide?3:2,align,'#fff8ef',800);
     g.globalAlpha=1;
     if(m.captions && s.subtitle){
       const cw=W*.89;

@@ -8,9 +8,15 @@ restored/
 backups/
 
 desktop/web/motion.js
+desktop/web/catalog.json
+desktop/web/runtime.js
+desktop/web/scene.js
 
 node_modules/
 studio-screen.png
 
 /runtime/
 desktop/web/motion-render.js
+desktop/voice/*.onnx
+desktop/voice/*.zip
+dist/

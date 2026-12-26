@@ -21,7 +21,7 @@ import pro
 VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
-from engine import CHIMEGE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
@@ -36,7 +36,8 @@ DEMO = ["Нарны аймгийн зургаа дахь гараг бол Са�
 
 def fresh(title, lines):
     return dict(title=title, size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
-                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10, scenes=creative.heuristic_plan(title, lines))
+                volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
+                voiceSchema=2, scenes=creative.heuristic_plan(title, lines))
 
 
 def normalize(doc):
@@ -58,7 +59,8 @@ def normalize(doc):
         value = doc.get(key, clean[key])
         if type(value) is not int or value not in choices:
             raise ValueError("Төслийн тохиргоо буруу байна.")
-        clean[key] = DEFAULT_VOICE if key=="voice" and (value in (1,2) or value>=82) else value
+        clean[key] = RECORD_VOICE if key=="voice" and value==3 and doc.get("voiceSchema")!=2 else (
+            DEFAULT_VOICE if key=="voice" and value not in range(len(VOICES)) else value)
     clean["profile"]=doc.get("profile","neutral")
     if clean["profile"] not in VOICE_PROFILES:
         raise ValueError("Уншлагын горим буруу байна.")
@@ -98,9 +100,11 @@ def normalize(doc):
         if renderer not in ("",*orchestration.ENGINES):raise ValueError("Хөдөлгүүрээ шалгана уу.")
         if renderer:scene["renderer"]=renderer
         speaker=scenes[i].get("speaker",-1)
+        if speaker==3 and doc.get("voiceSchema")!=2:
+            speaker=RECORD_VOICE
         if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
-        scene["speaker"]=-1 if speaker in (1,2) or speaker>=82 else speaker
+        scene["speaker"]=-1 if speaker not in range(len(VOICES)) else speaker
         read_as=scenes[i].get("readAs","").strip()
         if read_as:
             if len(read_as.splitlines())!=1:raise ValueError("Дуудлагыг нэг мөрөнд оруулна уу.")
@@ -133,7 +137,16 @@ def read_project(path):
             for field in ("picture","record"):
                 scene[field] = data.get(field+"s",{}).get(str(i),"")
         data = doc
-    if data.get("voice",0) >= len(VOICES):
+    if data.get("voiceSchema")!=2:
+        voice=data.get("voice", DEFAULT_VOICE)
+        data["voice"]=RECORD_VOICE if voice==3 else (voice if voice in range(len(VOICES)) else DEFAULT_VOICE)
+        data["voiceSchema"]=2
+        for scene in data.get("scenes") or []:
+            if scene.get("speaker")==3:
+                scene["speaker"]=RECORD_VOICE
+            elif scene.get("speaker",-1) not in range(-1,len(VOICES)):
+                scene["speaker"]=-1
+    elif data.get("voice",0) not in range(len(VOICES)):
         data["voice"] = DEFAULT_VOICE
     return normalize(data)
 
@@ -146,9 +159,9 @@ def voice_for(doc,scene):
 def clip_key(doc,scene):
     speaker=voice_for(doc,scene)
     value=scene.get("readAs") or scene["subtitle"]
-    if speaker==3 and scene.get("aiReading") and scene["aiReading"]!=value.strip():
+    if speaker==RECORD_VOICE and scene.get("aiReading") and scene["aiReading"]!=value.strip():
         raise ValueError("Яриа өөрчлөгдсөн байна. Дуу цэснээс өөрийн AI хоолойгоор дахин уншуулна уу.")
-    if speaker==3:
+    if speaker==RECORD_VOICE:
         p=Path(scene.get("record",""))
         if not p.is_file():
             raise ValueError("Өөрийн бичлэг сонгосон үзэгдэлд дуу оруулна уу.")
@@ -450,7 +463,7 @@ class Session:
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=fresh("Санчир гараг",DEMO), voices=VOICES, effects=creative.EFFECTS,
-                        chimege=bool(os.getenv("CHIMEGE_TOKEN")),sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
+                        recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()})
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":

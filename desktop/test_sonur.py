@@ -1,0 +1,32 @@
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+from engine import VOICES, DEFAULT_VOICE, RECORD_VOICE
+from sonur import LABELS, ready, text_to_sequence, synthesize
+
+
+class RainyVoices(unittest.TestCase):
+    def test_only_rainy_mongolian_voices_remain(self):
+        self.assertEqual(VOICES[:6], list(LABELS))
+        self.assertEqual(VOICES[RECORD_VOICE], "Өөрийн бичлэг")
+        self.assertEqual(DEFAULT_VOICE, 0)
+        joined = " ".join(VOICES)
+        for banned in ("Есүй", "Бат", "VITS", "Чимэгэ", "MMS", "Edge", "Дотоод"):
+            self.assertNotIn(banned, joined)
+
+    def test_mongolian_tokens(self):
+        sequence = text_to_sequence("Сайн байна уу")
+        self.assertGreater(len(sequence), 4)
+        self.assertEqual(sequence[-1], text_to_sequence("уу.")[-1])
+
+    def test_offline_synthesis(self):
+        if not ready(0):
+            self.skipTest("Rainy voice pack is not staged")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "rainy.wav"
+            synthesize("Өнөөдөр сайхан өдөр байна.", 0, dest)
+            with wave.open(str(dest)) as wav:
+                self.assertEqual(wav.getframerate(), 22050)
+                self.assertGreater(wav.getnframes(), 2000)

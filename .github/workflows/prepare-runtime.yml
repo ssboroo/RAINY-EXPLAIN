@@ -8,7 +8,7 @@ permissions:
 jobs:
   runtime:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:

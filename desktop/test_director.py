@@ -1,5 +1,5 @@
 from director import predict,plan,HOME
-from engine import render,encoder
+from engine import render,encoder,RECORD_VOICE
 from pathlib import Path
 import subprocess,tempfile,zipfile
 assert predict('Сансрын аялал','Робот шинэ гарагийг судална.')==2
@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as folder:
     for mode,size in [(1,(360,640)),(2,(480,480)),(3,(640,360))]:
         lines=['Пуужин хөөрлөө.','Хурд 85%','Робот эргэнэ.']
         out=root/f'{mode}.mp4'
-        render(out,'Аялал',lines,'auto',3,100,dict.fromkeys(range(3),str(wav)),size=size,director_mode=mode)
+        render(out,'Аялал',lines,'auto',RECORD_VOICE,100,dict.fromkeys(range(3),str(wav)),size=size,director_mode=mode)
         assert out.with_suffix('.srt').read_text('utf-8-sig').count('-->')==3
         raw=subprocess.check_output([encoder(),'-v','error','-i',str(out),'-vf','scale=80:80','-f','rawvideo','-pix_fmt','gray','-'])
         assert len(raw)>6400*60 and raw[64000:70400]!=raw[128000:134400]
