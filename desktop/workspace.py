@@ -30,13 +30,13 @@ AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
 def blank():
     return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
                 volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
-                voiceSchema=2, scenes=[])
+                voiceSchema=3, scenes=[])
 
 
 def fresh(title, lines):
     return dict(title=title, size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
                 volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
-                voiceSchema=2, scenes=creative.heuristic_plan(title, lines))
+                voiceSchema=3, scenes=creative.heuristic_plan(title, lines))
 
 
 def normalize(doc):
@@ -58,7 +58,7 @@ def normalize(doc):
         value = doc.get(key, clean[key])
         if type(value) is not int or value not in choices:
             raise ValueError("Төслийн тохиргоо буруу байна.")
-        clean[key] = RECORD_VOICE if key=="voice" and value==3 and doc.get("voiceSchema")!=2 else (
+        clean[key] = RECORD_VOICE if key=="voice" and value==3 and doc.get("voiceSchema") not in (2, 3) else (
             DEFAULT_VOICE if key=="voice" and value not in range(len(VOICES)) else value)
     clean["profile"]=doc.get("profile","neutral")
     if clean["profile"] not in VOICE_PROFILES:
@@ -103,7 +103,7 @@ def normalize(doc):
         if renderer not in ("",*orchestration.ENGINES):raise ValueError("Хөдөлгүүрээ шалгана уу.")
         if renderer:scene["renderer"]=renderer
         speaker=scenes[i].get("speaker",-1)
-        if speaker==3 and doc.get("voiceSchema")!=2:
+        if speaker==3 and doc.get("voiceSchema") not in (2, 3):
             speaker=RECORD_VOICE
         if type(speaker) is not int or not -1<=speaker<len(VOICES):
             raise ValueError("Үзэгдлийн дотоод хоолой буруу байна.")
@@ -140,18 +140,31 @@ def read_project(path):
             for field in ("picture","record"):
                 scene[field] = data.get(field+"s",{}).get(str(i),"")
         data = doc
-    if data.get("voiceSchema")!=2:
+    if data.get("voiceSchema")!=3:
         voice=data.get("voice", DEFAULT_VOICE)
-        data["voice"]=RECORD_VOICE if voice==3 else (voice if voice in range(len(VOICES)) else DEFAULT_VOICE)
-        data["voiceSchema"]=2
+        if data.get("voiceSchema")!=2:
+            voice=6 if voice==3 else voice
+            for scene in data.get("scenes") or []:
+                if scene.get("speaker")==3:
+                    scene["speaker"]=6
+        data["voice"]=_schema3_voice(voice)
+        data["voiceSchema"]=3
         for scene in data.get("scenes") or []:
-            if scene.get("speaker")==3:
-                scene["speaker"]=RECORD_VOICE
-            elif scene.get("speaker",-1) not in range(-1,len(VOICES)):
-                scene["speaker"]=-1
+            speaker=scene.get("speaker",-1)
+            scene["speaker"]=-1 if speaker==-1 else _schema3_voice(speaker)
     elif data.get("voice",0) not in range(len(VOICES)):
         data["voice"] = DEFAULT_VOICE
     return normalize(data)
+
+
+def _schema3_voice(value):
+    if value==6:
+        return RECORD_VOICE
+    if isinstance(value,int) and 0<=value<=5:
+        return value+2
+    if isinstance(value,int) and value in range(len(VOICES)):
+        return value
+    return DEFAULT_VOICE
 
 
 def voice_for(doc,scene):
@@ -620,7 +633,7 @@ async def mount(context, page, session):
         if not url.startswith(ORIGIN):
             return await req.abort()
         key = url[len(ORIGIN):] or "index.html"
-        if key in ("index.html","editor.js","editor.css","draw.js","motion.js"):
+        if key in ("index.html","editor.js","editor.css","draw.js","motion.js","scene3d.js","story_scene.js","vendor/three.min.js"):
             path = creative.WEB/key
             if key=="motion.js" and not path.exists():
                 return await req.fulfill(content_type="application/javascript",body="")

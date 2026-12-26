@@ -108,7 +108,7 @@ jobs:
       - name: Package Windows x64
         run: |
           python desktop/icon.py
-          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --exclude-module imageio_ffmpeg --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
+          pyinstaller --clean --noconfirm --windowed --onedir --distpath packaged --name RAINY-Video-Studio --icon studio.ico --paths . --paths commercial --add-data "desktop/web:web" --add-data "desktop/lesson.py:." --add-data "desktop/canvas_player.html:." --collect-all playwright --collect-all edge_tts --exclude-module imageio_ffmpeg --collect-binaries onnxruntime --collect-data certifi desktop/studio.py
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path dist)) { New-Item -Type Directory dist }
           Copy-Item packaged/RAINY-Video-Studio/* dist/ -Recurse -Force

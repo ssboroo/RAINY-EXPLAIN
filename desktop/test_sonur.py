@@ -9,9 +9,12 @@ from sonur import LABELS, pack_dir, ready, text_to_sequence, synthesize
 
 class RainyVoices(unittest.TestCase):
     def test_only_rainy_mongolian_voices_remain(self):
-        self.assertEqual(VOICES[:6], list(LABELS))
+        self.assertEqual(VOICES[0], "Rainy · Байгалийн Эмэгтэй (Neural)")
+        self.assertEqual(VOICES[1], "Rainy · Байгалийн Эрэгтэй (Neural)")
+        self.assertEqual(VOICES[2:8], list(LABELS))
         self.assertEqual(VOICES[RECORD_VOICE], "Өөрийн бичлэг")
         self.assertEqual(DEFAULT_VOICE, 0)
+        self.assertEqual(RECORD_VOICE, 8)
         joined = " ".join(VOICES)
         for banned in ("Есүй", "Бат", "VITS", "Чимэгэ", "MMS", "Edge", "Дотоод"):
             self.assertNotIn(banned, joined)

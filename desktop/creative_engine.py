@@ -75,27 +75,32 @@ def heuristic_plan(idea, lines):
             title=title[:80], subtitle=line, effect=effect, icon=icon,
             accent=COLORS[i % len(COLORS)], layout=understood["layout"], mood=understood["mood"],
             metric=understood["metric"], year=understood["year"], steps=understood["steps"],
-            recipe=recipe_for(understood["layout"], effect, i, len(lines)),
+            recipe=recipe_for(understood["layout"], effect, i, len(lines), line),
         ))
     return scenes
 
 
-def recipe_for(layout, effect, index, total):
-    if layout == "metric":
-        return "liquid-fill" if index % 2 == 0 else "bento-grid"
+def recipe_for(layout, effect, index, total, text=""):
+    blob = str(text or "")
+    if re.search(r"цаасан онгоц|онгоц|нис|пуужин|сансар|бөмбөлөг|шувуу|гэр|морь|уул|тал|байгаль|хот", blob):
+        return "story-parallax"
+    if re.search(r"дэлхий|сүлжээ|холбоо", blob):
+        return "3d-globe"
+    if layout == "metric" or re.search(r"өсөлт|орлого|багана", blob):
+        return "3d-city-bars" if index % 2 else "liquid-fill"
     if layout in ("timeline", "process"):
         return "motion-timeline"
-    if layout == "diagram" or effect == "orbit":
-        return "3d-orbit"
-    if layout in ("intro", "action") or index == 0:
-        return "kinetic-type"
+    if layout == "diagram" or effect == "orbit" or re.search(r"атом|од|хиймэл оюун|мэдрэл", blob):
+        return "3d-science"
     if layout in ("phone", "product"):
-        return "3d-card-stack"
+        return "3d-product"
+    if layout in ("intro", "action") or index == 0:
+        return "3d-kinetic" if index % 2 == 0 else "kinetic-type"
     if layout == "compare":
         return "editorial-split"
     if layout == "story":
-        return "editorial-story"
-    return ("bento-grid", "3d-showcase", "motion-timeline")[index % 3]
+        return "story-parallax"
+    return ("3d-globe", "3d-product", "3d-kinetic")[index % 3]
 
 
 def ollama(path, payload=None, timeout=3, port=11434):
@@ -233,7 +238,7 @@ def timeline(idea, lines, plan=None, lengths=None, size=(1280, 720), transition=
                 scene["artwork"]="data:image/png;base64,"+base64.b64encode(data.getvalue()).decode()
         scene.update(frames=lengths[i], subtitle=lines[i], icon=key)
         if not scene.get("recipe"):
-            scene["recipe"]=recipe_for(scene.get("layout",""), scene.get("effect",""), i, len(scenes))
+            scene["recipe"]=recipe_for(scene.get("layout",""), scene.get("effect",""), i, len(scenes), lines[i])
         if plan:
             for extra in ('camera','vectors','aiArt','visualPrompt','action58','model3d','parts',
                           'layout','mood','metric','year','steps','template','recipe'):
@@ -250,7 +255,8 @@ def export_canvas_html(output, idea, lines, plan=None, **options):
     movie = timeline(idea, lines, plan, **options)
     template = Path(__file__).with_name("canvas_player.html").read_text(encoding="utf8")
     motion = WEB / "motion.js"
-    code = (motion.read_text(encoding="utf8") if motion.exists() else "") + "\n" + (WEB / "draw.js").read_text(encoding="utf8")
+    parts = [WEB / name for name in ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")]
+    code = "\n".join(path.read_text(encoding="utf8") for path in parts if path.exists())
     data = json.dumps(movie, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
     rendered = template.replace("__DRAW__", code.replace("</script", "<\\/script")).replace("__RAINY_SCENES__", data)
     path = Path(output)
@@ -264,7 +270,7 @@ def canvas_frames(movie, motion=False):
     """Never navigate to user HTML. Load our own local scripts and pass data separately."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=browser_path(), args=["--disable-gpu"])
+        browser = pw.chromium.launch(executable_path=browser_path(), args=["--use-gl=angle","--use-angle=swiftshader","--enable-webgl","--ignore-gpu-blocklist"])
         try:
             page = browser.new_page(offline=True)
             if motion:
@@ -273,7 +279,7 @@ def canvas_frames(movie, motion=False):
                 page.goto('https://rainy.invalid/')
             else:
                 page.set_content('<canvas></canvas>')
-            for name in (("motion-render.js",) if motion else ("motion.js", "draw.js")):
+            for name in (("motion-render.js",) if motion else ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")):
                 if (WEB / name).is_file():
                     page.add_script_tag(path=WEB / name)
             player = "motionPlayer" if motion else "Rainy.player"

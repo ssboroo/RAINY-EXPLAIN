@@ -101,7 +101,7 @@ def voices():
 def check_audio(file):
     with wave.open(str(file)) as wav:
         frames=wav.getnframes()
-        if wav.getframerate()!=48000 or wav.getnchannels()!=1 or not 4800<frames<=89*48000:
+        if wav.getframerate()!=48000 or wav.getnchannels() not in (1, 2) or not 4800<frames<=89*48000:
             raise ValueError('Invalid speech duration or format')
         if max(array('h',wav.readframes(frames)),default=0)<300:
             raise ValueError('Silent speech')
@@ -131,19 +131,21 @@ def master(raws,dest,speed,encoder='ffmpeg',pitch=0,profile='neutral'):
     filters=[]
     for j,raw in enumerate(raws):
         args.extend(['-i',raw])
-        gap=',apad=pad_dur=0.19' if j<len(raws)-1 else ''
-        filters.append(f'[{j}:a]aresample=48000,aformat=channel_layouts=mono,asetpts=PTS-STARTPTS{gap}[v{j}]')
+        gap=',apad=pad_dur=0.28' if j<len(raws)-1 else ''
+        filters.append(f'[{j}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS{gap}[v{j}]')
     join=''.join(f'[v{j}]' for j in range(len(raws)))
     # Compensate pitch changes in tempo so the speed control stays independent.
     ratio=2**(pitch/12)
-    eq={"neutral":"","warm":"equalizer=f=210:t=q:w=1:g=2,",
+    eq={"neutral":"equalizer=f=3200:t=q:w=1.1:g=1.6,",
+        "warm":"equalizer=f=210:t=q:w=1:g=2,equalizer=f=3200:t=q:w=1.1:g=1.2,",
         "clear":"equalizer=f=3000:t=q:w=1:g=2.5,",
         "lively":"equalizer=f=4500:t=q:w=1:g=1.8,"}[profile]
     tuning=f'asetrate={round(48000*ratio)},aresample=48000,' if pitch else ''
-    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=65,lowpass=f=10000,adeclick,'
-                    f'{eq}{tuning}atempo={speed/100/ratio},acompressor=threshold=0.14:ratio=2:attack=10:release=120,'
-                    'loudnorm=I=-17:TP=-2:LRA=8,aresample=48000,afade=t=in:d=0.012,adelay=210:all=1[out]')
-    sp.run([*args,'-filter_complex',';'.join(filters),'-map','[out]','-c:a','pcm_s16le',dest],check=True,timeout=90)
+    filters.append(join+f'concat=n={len(raws)}:v=0:a=1,highpass=f=70,lowpass=f=12000,adeclick,'
+                    f'{eq}{tuning}atempo={speed/100/ratio},acompressor=threshold=0.12:ratio=2.2:attack=8:release=140,'
+                    'loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=channel_layouts=stereo,'
+                    'afade=t=in:d=0.016,adelay=180|180[out]')
+    sp.run([*args,'-filter_complex',';'.join(filters),'-map','[out]','-ac','2','-ar','48000','-c:a','pcm_s16le',dest],check=True,timeout=90)
     check_audio(dest)
 
 def synthesize(folder,lines,speaker=None,speed=100):

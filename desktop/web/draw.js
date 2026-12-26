@@ -45,6 +45,8 @@ window.Rainy = (() => {
       return -1;
     }
     const i=at(m,n), s=m.scenes[i], f=Math.max(0,n-s.start);
+    if(window.StoryScene&&StoryScene.supports(s.recipe))return StoryScene.paint(canvas,m,n);
+    if(window.Scene3D&&Scene3D.supports(s.recipe)&&Scene3D.paint(canvas,m,n)!==false)return i;
     const fade=Math.min(m.fade,s.frames);
     if(i && f<fade) scene(ctx,m,i-1,1);
     if(i && f<fade) {

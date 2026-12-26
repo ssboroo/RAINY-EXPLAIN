@@ -581,8 +581,8 @@ if __name__=='__main__':
             root=tk.Tk();app=Studio(root);root.update();app.refresh()
             assert app.img.width()>80
             from engine import RECORD_VOICE
-            assert DEFAULT_VOICE==0 and len(VOICES)==7 and RECORD_VOICE==6
-            assert all(name.startswith("Rainy") for name in VOICES[:6])
+            assert DEFAULT_VOICE==0 and len(VOICES)==9 and RECORD_VOICE==8
+            assert all(name.startswith("Rainy") for name in VOICES[:8])
             app.local.set('Бүтээгдэхүүн');app.set_style()
             app.edit_scene('copy');app.edit_scene(1)
             assert app.overrides=={0:'product',2:'product'}

@@ -58,8 +58,8 @@ class Auto(unittest.TestCase):
     def test_rainy_voice_labels(self):
         from engine import VOICES, DEFAULT_VOICE
         self.assertEqual(DEFAULT_VOICE,0)
-        self.assertEqual(len(VOICES),7)
-        self.assertTrue(all(name.startswith('Rainy') for name in VOICES[:6]))
+        self.assertEqual(len(VOICES),9)
+        self.assertTrue(all(name.startswith('Rainy') for name in VOICES[:8]))
         self.assertEqual(VOICES[RECORD_VOICE],'Өөрийн бичлэг')
         self.assertFalse(any(token in ' '.join(VOICES) for token in ('Есүй','Бат','VITS','Чимэгэ','MMS','Дотоод')))
 

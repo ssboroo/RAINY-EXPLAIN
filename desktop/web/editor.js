@@ -195,7 +195,7 @@ function settings(){
   $('size').value=doc.size.join(',');
   $('cc').classList.toggle('on',doc.captions);
   $('volText').textContent=doc.volume+'%';
-  $('voiceNote').textContent=doc.voice===cfg.recordVoice?'Хэсэг бүрд бичлэг оруулна.':'Rainy · интернэтгүй монгол яриа';
+  $('voiceNote').textContent=doc.voice===cfg.recordVoice?'Хэсэг бүрд бичлэг оруулна.':(doc.voice<2?'Rainy · байгалийн хоолой, интернэтгүй үед Хоолой руу шилжинэ':'Rainy · интернэтгүй монгол яриа');
   $('music').lastChild.textContent=doc.music?basename(doc.music).slice(0,18):'Хөгжим нэмэх';
   $('count').textContent=doc.scenes.length+'/60';
   $('details').textContent=doc.size.join(' × ')+'    ·    30 кадр/с';

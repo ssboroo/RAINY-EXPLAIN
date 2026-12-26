@@ -224,6 +224,8 @@ def understand(title, line, index=0, total=1):
         layout, effect = "product", "coffee"
     elif re.search(r"хөгжим|дууны|далай|долгион|дуу чимээ", line_fold):
         layout, effect = "waves", "waves"
+    elif re.search(r"цаасан онгоц|онгоц|нис|пуужин|сансар|бөмбөлөг|шувуу|гэрээс|морь|уул|тал нутаг|байгаль", line_fold):
+        layout, effect = "story", "particles"
     elif SCIENCE.search(blob) or NATURE.search(blob):
         layout, effect = "diagram", "waves" if NATURE.search(line_fold) else "orbit"
     elif EDU.search(blob):

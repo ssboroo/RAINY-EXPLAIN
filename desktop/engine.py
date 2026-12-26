@@ -3,7 +3,7 @@ import contextlib, os, shutil, subprocess as sp, tempfile, wave, sys
 from pathlib import Path
 from functools import lru_cache
 from PIL import Image
-from neural import synthesize
+from neural import NEURAL_LABELS, synthesize
 from narration import master
 from sonur import LABELS
 def stamp(t):
@@ -13,9 +13,10 @@ def stamp(t):
 if sys.platform=='win32':
     os.environ.setdefault('FONT',str(Path(os.environ['WINDIR'])/'Fonts'/'arialbd.ttf'))
 
-VOICES=[*LABELS,'Өөрийн бичлэг']
+VOICES=[*NEURAL_LABELS,*LABELS,'Өөрийн бичлэг']
 DEFAULT_VOICE=0
 RECORD_VOICE=len(VOICES)-1
+OFFLINE_VOICE=2
 from frames import STYLES
 @lru_cache
 def encoder():
@@ -62,15 +63,19 @@ def assemble(folder,lines,voice,speed,records,progress,check,clip_provider=None,
     elapsed=0
     track=folder/'dub.wav'
     with wave.open(str(track),'wb') as mix:
-        mix.setparams((1,2,48000,0,'NONE',''))
+        channels=2
+        mix.setparams((channels,2,48000,0,'NONE',''))
         for i,line in enumerate(lines):
             check()
             part=clip_provider(i) if clip_provider else audio(folder,i,line,voice,speed,records.get(i,''))
             with wave.open(str(part),'rb') as w:
                 count=w.getnframes()
                 frames=(count+1599)//1600+pause
-                mix.writeframes(w.readframes(count))
-                mix.writeframes(bytes(2*(1600*frames-count)))
+                data=w.readframes(count)
+                if w.getnchannels()==1:
+                    data=b''.join(data[j:j+2]*channels for j in range(0,len(data),2))
+                mix.writeframes(data)
+                mix.writeframes(bytes(2*channels*(1600*frames-count)))
             start=elapsed
             elapsed+=frames
             durations.append(frames)

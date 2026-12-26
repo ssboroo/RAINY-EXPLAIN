@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src data: 'self'">
 <title>RAINY EXPLAIN</title>
 <link rel="stylesheet" href="editor.css">
-<script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
+<script src="vendor/three.min.js" defer></script><script src="scene3d.js" defer></script><script src="story_scene.js" defer></script><script src="motion.js" defer></script><script src="draw.js" defer></script><script src="editor.js" defer></script>
 </head>
 <body>
 <header>
@@ -94,7 +94,7 @@
         <small>Жишээ бичлэгийг төсөлд хадгалахгүй. Үүссэн WAV файлууд компьютер дээр үлдэнэ.</small>
       </details>
       <label>Төслийн хоолой<select id="voice"></select></label>
-      <small id="voicePack">Rainy · Хоолой 1–6 · интернэтгүй монгол яриа</small>
+      <small id="voicePack">Rainy · Байгалийн хоолой онлайнаар, Хоолой 1–6 интернэтгүй</small>
       <div class="row"><label class="grow">Өнгө аяс<select id="profile"><option value="neutral">Энгийн</option><option value="clear">Тод</option><option value="warm">Намуухан</option><option value="lively">Эрчтэй</option></select></label>
         <label class="grow">Хурд<select id="speed"></select></label></div>
       <div class="row"><label class="grow">Өндөр<select id="pitch" title="Хагас тон"></select></label>
