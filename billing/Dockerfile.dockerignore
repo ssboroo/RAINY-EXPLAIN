@@ -2,6 +2,7 @@
 !billing/
 billing/*
 !billing/server.py
+!billing/google_auth.py
 !billing/requirements.txt
 !commercial/
 commercial/*
