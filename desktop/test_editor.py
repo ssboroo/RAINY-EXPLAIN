@@ -125,6 +125,32 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(await page.evaluate("doc.template"),template)
                 await browser.close()
 
+    async def test_canvas_storyboard_when_webgl_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            async with async_playwright() as pw:
+                browser=await pw.chromium.launch(executable_path=browser_path(),args=["--disable-gpu"])
+                page=await browser.new_page()
+                await mount(page.context,page,Session(tmp))
+                await page.wait_for_selector("#engines button",state="attached")
+                result=await page.evaluate("""() => {
+                    let attempts=0;
+                    THREE.WebGLRenderer=class { constructor(){attempts++;throw Error('No WebGL');} };
+                    const c=document.createElement('canvas');c.width=640;c.height=360;
+                    const m={size:[640,360],icons:{},fade:0,captions:true,scenes:[{
+                        title:'Нар',subtitle:'Нар бол од.',accent:'#71e5d1',
+                        recipe:'3d-science',effect:'particles',icon:'bulb',frames:60
+                    }]};
+                    Rainy.measure(m);
+                    const first=Rainy.paint(c,m,0),image=c.toDataURL();
+                    const second=Rainy.paint(c,m,30);
+                    const pixels=c.getContext('2d').getImageData(0,0,640,360).data;
+                    return {first,second,attempts,moving:image!==c.toDataURL(),
+                            colored:pixels.some((v,i)=>i%4!==3&&v>100)};
+                }""")
+                self.assertEqual((result["first"],result["second"],result["attempts"]),(0,0,1))
+                self.assertTrue(result["moving"] and result["colored"])
+                await browser.close()
+
     async def test_header_license_and_sign_in(self):
         with tempfile.TemporaryDirectory() as tmp:
             session=Session(tmp)

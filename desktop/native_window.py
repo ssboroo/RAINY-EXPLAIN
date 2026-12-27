@@ -183,11 +183,12 @@ def launch(test=False):
                         document.getElementById('autoFilm').checked=false;
                         document.getElementById('previewSize').value='360';
                         document.getElementById('create').click();""")
+            if test and stage in ('planning','rendering') and value.get('actionError'):
+                fail(f"Native {stage} failed: {value['actionError']}")
+                return
             if test and stage=='planning' and value.get('planned') and not value.get('work') and not value.get('importing'):
                 stage='rendering'
                 page.runJavaScript("document.getElementById('oneWatch').click()")
-            if test and stage in ('planning','rendering') and value.get('actionError'):
-                fail(f"Native {stage} failed: {value['actionError']}")
             if test and stage=='rendering' and value.get('videoError'):
                 fail('Native WebM playback failed: '+str(value['videoError']))
             if test and stage=='rendering' and value.get('playing') and not played:
