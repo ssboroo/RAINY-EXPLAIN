@@ -83,6 +83,22 @@ class Movie:
         if not self.proc or self.n>=self.frames or str(self.n)!=index or not jpeg.startswith(b'\xff\xd8') or not jpeg.endswith(b'\xff\xd9'):raise ValueError('Кадрын дараалал алдагдсан байна.')
         self.proc.stdin.write(jpeg)
         self.n+=1
+    def batch(self,raw,index):
+        if not self.proc:raise ValueError('Эхлээгүй бичлэг.')
+        cursor=0
+        frames=[]
+        while cursor<len(raw):
+            if len(frames)>=12 or len(raw)-cursor<4:raise ValueError('Кадрын багц буруу байна.')
+            size=int.from_bytes(raw[cursor:cursor+4],'big')
+            cursor+=4
+            if not 4<=size<=len(raw)-cursor:raise ValueError('Кадрын урт зөрсөн байна.')
+            frames.append(raw[cursor:cursor+size])
+            cursor+=size
+        start=int(index)
+        if start<0 or not frames or start+len(frames)>self.frames:raise ValueError('Кадрын тоо зөрсөн байна.')
+        if start+len(frames)==self.n:return self.n
+        for i,jpeg in enumerate(frames):self.frame(jpeg,str(start+i))
+        return self.n
     def finish(self):
         if not self.proc or self.n!=self.frames:raise ValueError('Бүх кадр дуусаагүй байна.')
         self.proc.stdin.close()
@@ -103,6 +119,9 @@ def decode_yaml(raw):
     return doc
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    timeout=60
+    disable_nagle_algorithm=True
     def log_message(self,*args):pass
     def reply(self,b,mime='application/json',code=200):
         self.send_response(code)
@@ -159,16 +178,19 @@ class Handler(BaseHTTPRequestHandler):
                         with audio.open('rb') as f:shutil.copyfileobj(f,self.wfile)
                         return
                 if op=='begin':result=job.begin(json.loads(raw))
-                elif op in ('frame','finish','cancel') and self.headers.get('X-Job')==getattr(job,'token','!'):
-                    if op=='frame':job.frame(raw,self.headers.get('X-Index'));result={}
+                elif op in ('batch','frame','finish','cancel') and self.headers.get('X-Job')==getattr(job,'token','!'):
+                    if op=='batch':result=dict(accepted=job.batch(raw,self.headers.get('X-Index')))
+                    elif op=='frame':job.frame(raw,self.headers.get('X-Index'));result={}
                     elif op=='finish':result=job.finish()
                     else:job.cancel();result={}
                 else:return self.reply(b'{}',code=404)
                 srv.last=time.monotonic()
                 self.reply(dumps(result))
+        except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError):
+            self.close_connection=True
         except Exception as e:
             logging.exception('Operation %s',op[:16])
-            if op in ('begin','frame','finish'):
+            if op in ('begin','frame','batch','finish'):
                 with srv.lock:job.cancel()
             msg=str(e) if isinstance(e,ValueError) and re.search('[а-яөү]',str(e),re.I) else 'Үйлдэл амжилтгүй. Дууг унтрааж үзэх эсвэл файлаа шалгана уу.'
             self.reply(dumps({'error':msg}),code=400)

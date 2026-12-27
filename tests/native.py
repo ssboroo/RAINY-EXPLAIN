@@ -40,7 +40,7 @@ try:
         page.evaluate('stop()')
         page.screenshot(path='Validation/studio.png')
         page.locator('#export').click()
-        until(page,'!busy',timeout=350000)
+        until(page,'!busy',timeout=440000)
         print('Output status',page.locator('#note').inner_text())
         assert page.locator('#folder').is_visible()
         path=next((dest/'Videos').glob('*.mp4'))

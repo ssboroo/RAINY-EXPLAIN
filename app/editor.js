@@ -46,7 +46,7 @@ let voiceTimes=null,glOk=false,screenPos=-1;
 const limit=40;
 async function api(route,body=null,extra={}){
   let r;
-  try{r=await fetch(route,{method:'POST',body:typeof body==='string'||body instanceof Blob?body:body==null?null:JSON.stringify(body),headers:{'X-Rainy':'1',...extra}})}
+  try{r=await fetch(route,{method:'POST',body:typeof body==='string'||body instanceof Blob||body instanceof Uint8Array?body:body==null?null:JSON.stringify(body),headers:{'X-Rainy':'1',...extra}})}
   catch{throw Error('Дотоод програмтай холбогдсонгүй. Rainy Explain-ийг дахин нээнэ үү.')}
   if(!r.ok){let msg=await r.json().catch(()=>({}));throw Error(msg.error||'Дотоод ажиллагаа амжилтгүй боллоо.')}
   return route==='preview'?r:await r.json();
@@ -286,11 +286,26 @@ async function save(){
       if(!$('voice').checked){voiceTimes=null;p=timing()}
       const res=await api('begin',{rows:p.rows,voice:$('voice').checked,size:dimensions()});
       job={'X-Job':res.token};voiceTimes=res.counts;p=timing();
+      let group=[],bytes=0,first=0;
       for(let i=0;i<p.frames&&!abort;i++){
         if(!await paint(i/30,p))throw Error('Кадр зогслоо. Дахин оролдоно уу.');
         const jpg=await new Promise(resolve=>screenCanvas.toBlob(resolve,'image/jpeg',.95));
         if(!jpg)throw Error('Дүрс бэлтгэхэд алдаа гарлаа.');
-        await api('frame',jpg,{...job,'X-Index':String(i)});progress((i+1)/p.frames);
+        const block=new Uint8Array(await jpg.arrayBuffer());
+        group.push(block);bytes+=4+block.length;
+        if(group.length>=10||bytes>=5e6||i===p.frames-1){
+          const buf=new Uint8Array(bytes),view=new DataView(buf.buffer);
+          let offset=0;
+          for(const part of group){view.setUint32(offset,part.length);buf.set(part,offset+4);offset+=4+part.length}
+          let sent;
+          for(let retry=0;retry<3;retry++){
+            try{sent=await api('batch',buf,{...job,'X-Index':String(first)});break}
+            catch(e){if(retry===2||abort)throw e;await wait(300*(retry+1))}
+          }
+          if(sent.accepted!==i+1)throw Error('Кадрын тоо зөрсөн байна.');
+          group=[];bytes=0;first=i+1;
+        }
+        progress((i+1)/p.frames);
       }
       if(!abort){let result=await api('finish',null,job);job=null;notice('Хадгаллаа · '+result.path);$('folder').hidden=false}
     }else{
