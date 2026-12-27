@@ -1,7 +1,7 @@
 RAINY EXPLAIN 6.0 Commercial • Windows 10/11 x64
 
-Rainy-Explain-6.0-Commercial-Setup-x64.exe файлыг ажиллуулна. Идэвхжүүлсний дараа интернэтгүй үед ч бүрэн ажиллана.
-Хөтөч, Qwen3 4B Instruct, Rainy хоолой болон таван хөдөлгүүр, гурван шинэ горим хамт сууна. Программын runtime, voice хавтсыг бүү зөөгөөрэй.
+Rainy-Explain-6.1-Obsidian-Lime-Setup-x64.exe файлыг ажиллуулна. Идэвхжүүлсний дараа интернэтгүй үед ч бүрэн ажиллана.
+Хөтөч, Qwen3 0.6B, Rainy хоолой болон таван хөдөлгүүр, гурван шинэ горим хамт сууна. Программын runtime, voice хавтсыг бүү зөөгөөрэй.
 
 1. «Шинэ» дээр дарж гарчиг, яриагаа оруулна. 1–60 үзэгдэл, нэг үзэгдэлд 155 хүртэл тэмдэгт багтана.
 2. Зүүн талын үзэгдлийг чирж дарааллыг өөрчилнө. Баруун талд гарчиг, яриа, өнгө, шилжилтийг засна.
@@ -9,14 +9,14 @@ Rainy-Explain-6.0-Commercial-Setup-x64.exe файлыг ажиллуулна. И
 4. «Яриа тааруулах» товчоор үзэгдлийн хугацааг яриагаар тооцно.
 5. «Экспорт» хэсэгт MP4, ярианы WAV, SRT хадмал, дуугүй HTML эсвэл эх төслийн ZIP сонгоно.
 6. Ctrl+S товчоор .rainy хадгалж, Ctrl+O товчоор нээнэ.
-7. Qwen3 4B Instruct (2 497 280 480 байт) нь CPU дээр ажиллана.
+7. Qwen3 0.6B (522 640 096 байт) нь CPU дээр ажиллана.
 8. Монгол яриа зөвхөн Rainy · Хоолой 1–6 болон өөрийн бичлэгээр гарна.
 
 16:9 1920×1080, 9:16 1080×1920, 1:1 1080×1080. 30 кадр/сек, H.264, AAC. WAV нь 48 кГц, 16 бит.
 
 Rainy voices: public Chimege Sonur C15 ONNX library, GPL-2.0. See voice/NOTICE.txt and voice/LICENSE.txt.
 ONNX Runtime (MIT), NumPy (BSD).
-Qwen3 4B Instruct and llama.cpp — runtime/ai/Qwen-LICENSE.txt and runtime/ai/llama-LICENSE.txt
+Qwen3 0.6B and llama.cpp — runtime/ai/Qwen-LICENSE.txt and runtime/ai/llama-LICENSE.txt
 FFmpeg 7.1 with libx264, GPL, via imageio-ffmpeg 0.6.0
 Python, Pillow, PyInstaller retain their respective licenses.
 

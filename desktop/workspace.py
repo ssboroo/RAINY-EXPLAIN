@@ -18,17 +18,18 @@ import creative_engine as creative
 from director import MODES
 import scene58, objects3d, autodirect, orchestration, generation
 import pro
-VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
+import explainer_video
+VIDEO_MODES=("explainer-video","explainer-demo","auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
-from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, OFFLINE_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
 AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
 def blank():
-    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
+    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=OFFLINE_VOICE, speed=100,
                 volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
                 voiceSchema=3, scenes=[])
 
@@ -66,12 +67,18 @@ def normalize(doc):
     if tuple(doc["size"]) not in FORMATS.values():
         raise ValueError("Видеоны хэмжээ буруу байна.")
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
+    if doc.get("templateMode") in ("localized","custom"):clean["templateMode"]=doc["templateMode"]
     for key in ("template","recipe","mood"):
         value=doc.get(key)
         if isinstance(value,str) and value.strip():
             clean[key]=value.strip()[:80]
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
+        if scenes[i].get("explainerShot"):
+            from explainer_director import validate_shot
+            shot=scenes[i]["explainerShot"]
+            if isinstance(shot,dict) and shot.get("source")==lines[i] and shot.get("style")==clean.get("template"):
+                scene["explainerShot"]={**validate_shot(shot,lines[i]),"style":shot["style"]}
         for field in ("visualPrompt","aiReading"):
             value=scenes[i].get(field,"")
             if not isinstance(value,str) or len(value)>500:
@@ -351,6 +358,9 @@ class Session:
     def export(self,doc,path,kind):
         import licensing6
         licensing6.enforce()
+        if kind=="explainer-demo":
+            explainer_video.render(doc,path,None,self.check,self.progress_to,demo=True)
+            return path.name
         layers=any(s.get("underlays") or s.get("asset") or s.get("symbol") for s in doc["scenes"])
         if layers and kind in VIDEO_MODES:
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
@@ -373,13 +383,17 @@ class Session:
             creative.export_canvas_html(path,doc["title"],lines,scenes,lengths=lengths,**opts)
         else:
             prepared = self.prepare(doc,False)
-            if kind=="auto-film":
+            if kind=="auto-film" and doc.get("template","").startswith(explainer_video.PREFIX):
+                explainer_video.render(doc,path,prepared,self.check,progress)
+            elif kind=="auto-film":
                 for scene in scenes:
                     if not scene.get("renderer"):scene["renderer"]=orchestration.route(scene)
                 modes={s["renderer"] for s in scenes}
                 if len(modes)==1:
                     return self.export_base(doc,path,modes.pop(),progress)
                 orchestration.combine(path,doc,prepared,self.check,progress)
+            elif kind in ("explainer-video","explainer-demo"):
+                explainer_video.render(doc,path,prepared,self.check,progress,demo=kind=="explainer-demo")
             elif kind in ("manim","hyperframes","givemotion","code2video"):
                 from interchange import external_render
                 external_render(kind,path,doc,prepared,self.check,progress)
@@ -472,7 +486,7 @@ class Session:
             result=licensing6.check(args['serial'])
             return display(result['expires'])
         # Never lock unsaved edits or recovery when a subscription expires.
-        if action in ('listen','plan','generateMedia','prepare','preview','glb','svg58','sculpt','vector58','model3d') or (action=='export' and args.get('kind')!='rainy'):
+        if action in ('listen','plan','explainerPlan','generateMedia','prepare','preview','glb','svg58','sculpt','vector58','model3d') or (action=='export' and args.get('kind')!='rainy'):
             licensing6.enforce()
         if action in ("saveStyle","loadStyle"):
             path=pro.home()/"style.json"
@@ -501,7 +515,7 @@ class Session:
             from templates import catalog
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
                         recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
-                        templates=catalog())
+                        templates=explainer_video.catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -513,23 +527,29 @@ class Session:
             return creative.heuristic_plan(args["title"],args["lines"])
         if action=="templates":
             from templates import catalog
-            return catalog()
+            return explainer_video.catalog()
         if action=="template":
             from templates import apply
-            return normalize(apply(args if isinstance(args,str) else args.get("id","")))
-        if action=="new" and args.get("auto") and not args["script"].strip():
+            key=args if isinstance(args,str) else args.get("id","")
+            if key.startswith(explainer_video.PREFIX):
+                return normalize(explainer_video.demo_project(key))
+            return normalize(apply(key))
+        if action=="new" and args.get("auto"):
+            licensing6.enforce()
             if self.busy:raise ValueError("Боловсруулж байна.")
             self.busy=True
             self.stop.clear()
             self.progress=0
             try:
-                lines=await asyncio.to_thread(autodirect.narrate,args["title"],self.check)
-                return normalize(fresh(" ".join(args["title"].split())[:80].strip(),lines))
+                from explainer_director import create_project
+                return normalize(await asyncio.to_thread(create_project,args["title"],args["script"],self.check,args.get("template","")))
             finally:
                 self.busy=False
         if action=="new":
             title,text,_=storyboard(args["title"],args["script"])
-            return fresh(title,text.splitlines())
+            doc=fresh(title,text.splitlines())
+            if args.get("template") in explainer_video.styles():doc.update(template=args["template"],templateMode="custom")
+            return doc
         if self.busy:
             raise ValueError("Боловсруулж байна.")
         if action=="reference":
@@ -574,6 +594,13 @@ class Session:
             if action=="pull":
                 return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
             doc = self.validate(args["doc"])
+            if action=="explainerPlan":
+                from explainer_director import category_and_style,shots,require
+                require()
+                style=await asyncio.to_thread(category_and_style,doc["title"]+" "+" ".join(s["subtitle"] for s in doc["scenes"][:3]),self.check,doc.get("template",""))
+                # Keep all existing narration and editable media. Only add validated shot data.
+                directed=await asyncio.to_thread(shots,doc,style,self.check)
+                return {"template":style,"shots":[{**shot,"style":style} for shot in directed]}
             if action=="plan":
                 if "index" in args:
                     i=args["index"]
@@ -704,8 +731,18 @@ async def run_editor(test=False):
                         await page.click('[data-tab="ai"]')
                         await page.click("#advancedEngines summary")
                         await page.wait_for_selector("#engines button:enabled")
-                        assert await page.locator("#engines button:enabled").count()==5+len(MODES)
-                        assert await page.locator("#type option").count()==10+len(MODES)
+                        # Skill-first installed editor: exact entry points, not
+                        # obsolete fixed engine counts from the previous interface.
+                        assert await page.locator('[data-engine="explainer-video"]:enabled').count()==1
+                        assert await page.locator('[data-engine="explainer-demo"]:enabled').count()==1
+                        assert await page.locator('#type option[value="explainer-video"]').count()==1
+                        assert await page.locator('#type option[value="explainer-demo"]').count()==1
+                        await page.click('[data-tab="templates"]')
+                        assert await page.locator("#templateGrid .templateCard").count()==133
+                        assert await page.locator("#templateGrid .templatePreview img").count()==133
+                        assert await page.locator(".logo img").get_attribute("src")=="logo.svg"
+                        assert await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--mint').trim()")=="#D5F542"
+                        await page.click('[data-tab="ai"]')
                         await page.screenshot(path="samples/engines/editor.png")
                         await page.click('[data-tab="script"]')
                         await page.click("#add")

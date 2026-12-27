@@ -11,14 +11,22 @@ from workspace import Session,creative
 ENTRY=QUrl.fromLocalFile(str(creative.WEB/'index.html'))
 
 class Page(QWebEnginePage):
+    def __init__(self, parent, diagnostic=None):
+        super().__init__(parent)
+        self.diagnostic=diagnostic
+
+    def javaScriptConsoleMessage(self, level, message, line, source):
+        if self.diagnostic:self.diagnostic(f"JS {level}: {message} ({source}:{line})")
+
     def acceptNavigationRequest(self,url,kind,main):
         return main and url==ENTRY
 
 class Bridge(QObject):
     reply=Signal(str,str)
-    def __init__(self,session):
+    def __init__(self,session,diagnostic=None):
         super().__init__()
         self.session=session
+        self.diagnostic=diagnostic
         self.loop=asyncio.new_event_loop()
         self.worker=threading.Thread(target=self.loop.run_forever,daemon=True)
         self.worker.start()
@@ -46,9 +54,14 @@ class Bridge(QObject):
                 result=dict(error=str(exc)[:400])
             self.reply.emit(key,json.dumps(result))
             return
+        if self.diagnostic and action!="progress":self.diagnostic(f"bridge start: {action}")
         def done(job):
-            try:payload=json.dumps(dict(data=job.result()),ensure_ascii=False)
-            except Exception as exc:payload=json.dumps(dict(error=str(exc)[:600] or type(exc).__name__))
+            try:
+                payload=json.dumps(dict(data=job.result()),ensure_ascii=False)
+                if self.diagnostic and action!="progress":self.diagnostic(f"bridge OK: {action}")
+            except Exception as exc:
+                payload=json.dumps(dict(error=str(exc)[:600] or type(exc).__name__))
+                if self.diagnostic:self.diagnostic(f"bridge failed: {action}: {exc}")
             self.reply.emit(key,payload)
         asyncio.run_coroutine_threadsafe(self.call(action,json.loads(args)),self.loop).add_done_callback(done)
 
@@ -81,7 +94,7 @@ def launch(test=False):
         window.session=session
         window.dirty=False
         window.testing=test
-        window.setWindowTitle('RAINY EXPLAIN 6.0 Commercial')
+        window.setWindowTitle('RAINY EXPLAIN 6.1 · Obsidian Lime')
         if sys.platform=='win32':
             from PySide6.QtWidgets import QFileIconProvider
             from PySide6.QtCore import QFileInfo
@@ -90,17 +103,29 @@ def launch(test=False):
             window.setWindowIcon(app.windowIcon())
             # Native dark caption on supported Windows versions, retaining snap and resize.
             hwnd=ctypes.c_void_p(int(window.winId()))
-            for attr,value in [(20,1),(35,0x18100B),(36,0xD2F071)]:
+            for attr,value in [(20,1),(35,0x171210),(36,0x42F5D5)]:
                 v=ctypes.c_uint(value)
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd,attr,ctypes.byref(v),4)
         window.setContextMenuPolicy(Qt.NoContextMenu)
-        page=Page(window)
+        diagnostic=None
+        if test:
+            for name in ('native-window.png','native-preview.png','window-diagnostic.txt','window-error.txt'):
+                Path(name).unlink(missing_ok=True)
+            lock=threading.Lock()
+            def diagnostic(message):
+                from datetime import datetime
+                with lock,Path('window-diagnostic.txt').open('a',encoding='utf8') as log:
+                    log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\n")
+        page=Page(window,diagnostic)
+        if test:
+            page.loadFinished.connect(lambda ok:diagnostic(f"page loaded: {ok}"))
+            page.renderProcessTerminated.connect(lambda status,code:diagnostic(f"renderer terminated: {status} {code}"))
         window.setPage(page)
         page.settings().setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture,False)
         page.settings().setAttribute(QWebEngineSettings.JavascriptCanOpenWindows,False)
         page.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls,False)
         channel=QWebChannel(page)
-        bridge=Bridge(session)
+        bridge=Bridge(session,diagnostic)
         channel.registerObject('host',bridge)
         page.setWebChannel(channel)
         lib=QFile(':/qtwebchannel/qwebchannel.js')
@@ -123,36 +148,84 @@ def launch(test=False):
         page.scripts().insert(script)
         window.resize(1440,900)
         window.show() if test else window.showMaximized()
+        stage='loading'
+        last_state=None
+        failure=None
         ready=False
         played=False
+        def fail(message):
+            nonlocal failure
+            failure=message
+            if diagnostic:diagnostic(message)
+            app.exit(1)
         def observed(value):
-            if value:value=json.loads(value)
-            nonlocal ready,played
+            nonlocal ready,played,stage,last_state
             if not value:return
+            value=json.loads(value)
             window.dirty=value.get('dirty',False)
+            if test:
+                # Record transitions rather than poll spam, including bridge errors,
+                # dialog state and decoded video independently of UI readiness.
+                state={k:v for k,v in value.items() if k!='time'}
+                if state!=last_state:
+                    diagnostic(json.dumps(state,ensure_ascii=False))
+                    last_state=state
             if value.get('ready') and not ready:
                 ready=True
                 if test:
-                    def play():
-                        window.grab().save('native-window.png')
-                        page.runJavaScript("if(!document.querySelector('#scenes .card'))document.getElementById('add').click();document.getElementById('oneWatch').click()")
-                    QTimer.singleShot(700,play)
-            if test and ready and value.get('playing') and not played:
+                    stage='planning'
+                    window.grab().save('native-window.png')
+                    page.runJavaScript("""document.getElementById('new').click();
+                        document.getElementById('idea').value='Нарны аймаг';
+                        document.getElementById('scriptBody').value='Дэлхий нарыг тойрон эргэдэг.';
+                        document.getElementById('templateChoice').value='explainer:kurzgesagt-cosmos';
+                        document.getElementById('autoPlan').checked=true;
+                        document.getElementById('autoFilm').checked=false;
+                        document.getElementById('previewSize').value='360';
+                        document.getElementById('create').click();""")
+            if test and stage in ('planning','rendering') and value.get('actionError'):
+                fail(f"Native {stage} failed: {value['actionError']}")
+                return
+            if test and stage=='planning' and value.get('planned') and not value.get('work') and not value.get('importing'):
+                stage='rendering'
+                page.runJavaScript("document.getElementById('oneWatch').click()")
+            if test and stage=='rendering' and value.get('videoError'):
+                fail('Native WebM playback failed: '+str(value['videoError']))
+            if test and stage=='rendering' and value.get('playing') and not played:
                 played=True
+                stage='played'
                 def capture():
                     window.grab().save('native-preview.png')
                     app.quit()
-                QTimer.singleShot(1250,capture)
+                QTimer.singleShot(800,capture)
         timer=QTimer(window)
-        timer.timeout.connect(lambda:page.runJavaScript("""JSON.stringify({playing:document.querySelector("#watchVideo")?.currentTime>0.12,ready:!!document.querySelector('#engines button')&&!!document.querySelector('#add'),dirty:!!document.querySelector('#dirty')?.textContent})""",observed))
+        timer.timeout.connect(lambda:page.runJavaScript("""(()=>{
+            const v=document.querySelector('#watchVideo');
+            return JSON.stringify({
+                playing:!!v&&v.currentTime>0.12, time:v?.currentTime,
+                videoError:v?.error?{code:v.error.code,message:v.error.message}:null,
+                mediaState:v?.readyState, hasSource:!!v?.getAttribute('src'),
+                ready:!!document.querySelector('#engines button')&&!!document.querySelector('#add'),
+                planned:typeof doc!=='undefined'&&!!doc?.scenes?.length&&doc.scenes.every(s=>s.explainerShot?.source===s.subtitle&&s.explainerShot?.style===doc.template),
+                actionError:window.rainyActionError||null,
+                work:!!document.querySelector('#work')?.open,
+                importing:!!document.querySelector('#importBox')?.open,
+                watching:!!document.querySelector('#watchBox')?.open,
+                status:document.querySelector('#status')?.textContent,
+                dirty:!!document.querySelector('#dirty')?.textContent})
+            })()""",observed))
         timer.start(450)
         def timeout():
-            if not ready or (test and not played):app.exit(1)
-        QTimer.singleShot(180000 if test else 45000,timeout)
+            if not ready or (test and not played):
+                fail(f"Засварлагчийн шалгалтын хугацаа хэтэрлээ: {stage}, ready={ready}, played={played}")
+        # A CPU-only skill render includes local inference and dual-aspect QA.
+        # Use a separate short startup deadline and bounded full render deadline.
+        QTimer.singleShot(60000,lambda:fail("Засварлагчийн үндсэн цонх ачаалагдсангүй.") if not ready else None)
+        if test:QTimer.singleShot(480000,timeout)
         window.load(ENTRY)
         try:
             code=app.exec()
-            if code or (test and not played):raise RuntimeError('Засварлагчийн үндсэн цонх ачаалагдсангүй.')
+            if code or (test and not played):raise RuntimeError(failure or f'Засварлагчийн шалгалт амжилтгүй: {stage}')
         finally:
             timer.stop()
             bridge.finish()

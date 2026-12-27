@@ -17,7 +17,7 @@ from mongolian import understand
 import local_runtime as runtime
 
 WEB = Path(__file__).with_name("web")
-MODEL = "qwen3:4b-instruct"
+MODEL = "qwen3:0.6b"
 EFFECTS = {
     "coffee": "Кофе", "orbit": "Сансар", "chart": "Тоо баримт", "phone": "Гар утас",
     "route": "Хүргэлт", "product": "Бүтээгдэхүүн", "flow": "Дараалал",
@@ -207,9 +207,11 @@ def engine_status():
     status.update(dict.fromkeys(MODES,ready))
     status.update({"canvas":True, "browser":browser,
                    "motion-canvas":browser and (WEB/"motion-render.js").is_file(),
-                   "code2video":runtime.C2V.is_file() and bundled and status["manim"],
+                   "code2video":not runtime.STRICT_VIDEO and runtime.C2V.is_file() and bundled and status["manim"],
                    "ollama":models is not None,"bundled_qwen":bundled,
                    "local_qwen":bundled or any(m.get("name")==MODEL for m in models or [])})
+    import explainer_video
+    status["explainer-video"]=status["explainer-demo"]=bool(explainer_video.ready())
     return status
 
 

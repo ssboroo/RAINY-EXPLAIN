@@ -1,0 +1,8 @@
+# Rainy Explain CPU director
+The full upstream skill is installed unmodified. The local 0.6B Qwen3 model is an instruction-guided video director, not an unrestricted chat or code execution agent. The runtime loads the skill and its stage-specific reference files. A constrained JSON grammar governs each call; scene data is compiled by trusted Three.js and Canvas code. No generated Python, JavaScript, shell command, URL, or network action is executed.
+1. Match the prompt in Cyrillic or Romanized Mongolian to a category and a style from the complete pinned 133-style catalog.
+2. Create original narration in Mongolian. For covered educational subjects, select and arrange local fact cards; for user-provided narration, preserve the wording and numbers verbatim. Reject malformed or repeated AI text. The tiny model may need a user-provided script for unfamiliar factual topics.
+3. Plan each timed shot with an allowed physical subject, camera path, environment, effect and Foley cue, using the relevant style guide.
+4. Compile the shot plan through live Three.js stage, physical world, lighting, camera and captions. Run official readcheck in both aspect ratios; bounded layout repairs, abort if QA still fails.
+5. Master existing Mongolian voice + optional user-provided audio + skill procedural Foley with no automatically added background music, target -14 LUFS, and export synchronized 30 fps H.264/AAC MP4 plus WAV and SRT.
+The 133 original demos remain separately renderable and must not be misrepresented as newly authored films. Instruction prompting and grounded fact cards are not weight fine-tuning. Report test results honestly.

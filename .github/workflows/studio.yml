@@ -84,6 +84,15 @@ jobs:
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
           $env:PYTHONUTF8 = "1"
           python -u desktop/verify_runtime.py
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('preflight/localization-audit.json') != ''
+        with:
+          name: Rainy-Mongolian-Display-Audit
+          path: |
+            preflight/localization-audit.json
+            preflight/localization-frames/
+          retention-days: 14
+          if-no-files-found: error
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
@@ -139,7 +148,7 @@ jobs:
           if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
           & $iscc desktop/installer.iss
           if ($LASTEXITCODE) {throw 'Inno Setup compile failed'}
-          $result=Start-Process .\release\Rainy-Explain-6.0-Commercial-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          $result=Start-Process .\release\Rainy-Explain-6.1-Obsidian-Lime-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($result.ExitCode) {throw 'Installation failed'}
           $setup = Get-FileHash release/*.exe -Algorithm SHA256
           $setup.Hash | Set-Content release/SHA256.txt -Encoding ascii
@@ -148,7 +157,7 @@ jobs:
         run: |
           python commercial/stage6.py smoke "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe"
           if ($LASTEXITCODE) {throw 'Activation gate failed'}
-      - name: Verify eight installed render modes and bundled Qwen without external network
+      - name: Verify installed Explainer Video skill and Mongolian exports without external network
         if: steps.license.outputs.mode == 'test'
         timeout-minutes: 20
         run: |
@@ -171,6 +180,7 @@ jobs:
             if ($LASTEXITCODE) {throw "Installed MCP test failed"}
             $result=Start-Process -FilePath $app -ArgumentList '--window-test' -PassThru -Wait
             if (Test-Path window-error.txt) {Get-Content window-error.txt}
+            if (Test-Path window-diagnostic.txt) {Get-Content window-diagnostic.txt -Encoding UTF8}
             if ($result.ExitCode -or !(Test-Path native-preview.png)) {throw 'Installed desktop preview failed'}
             Copy-Item native-window.png,native-preview.png samples/
           } finally {
@@ -202,7 +212,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.license.outputs.mode == 'seller'
         with:
-          name: RAINY-Explain-6.0-Commercial-Win64
+          name: RAINY-Explain-6.1-Obsidian-Lime-Commercial-Win64
           compression-level: 0
           path: |
             release/*.exe
@@ -213,7 +223,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.license.outputs.mode == 'test'
         with:
-          name: RAINY-Explain-6.0-Test-Win64
+          name: RAINY-Explain-6.1-Obsidian-Lime-Test-Win64
           compression-level: 0
           path: |
             release/*.exe

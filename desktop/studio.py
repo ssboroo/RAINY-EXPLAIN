@@ -20,9 +20,9 @@ if sys.platform=='win32':
 
 INK='#e7f1ff'
 MUTED='#a5b8d4'
-BG='#0b0f18'
-PANEL='#161d2a'
-ACCENT='#70f3d1'
+BG='#101217'
+PANEL='#252931'
+ACCENT='#D5F542'
 FADES={'Шууд':0,'0.2 сек':6,'0.4 сек':12,'0.8 сек':24}
 
 def storyboard(idea,script):
@@ -90,7 +90,7 @@ class Studio:
             return b
         top=frame(root)
         top.pack(fill='x',padx=20,pady=10)
-        label(top,'▶   RAINY   /   EXPLAIN   6.0  ·  Classic',ACCENT,15).pack(side='left')
+        label(top,'▶   RAINY   /   EXPLAIN   6.1  ·  Obsidian Lime',ACCENT,15).pack(side='left')
         btn(top,'Төсөл хадгалах',self.save,side='right')
         btn(top,'Canvas HTML',self.export_canvas,side='right')
         btn(top,'AI дүрслэл',self.ai_scene_plan,side='right')
@@ -296,12 +296,12 @@ class Studio:
         content=tk.Text(dialog,bg=BG,fg=INK,insertbackground=ACCENT,
                         wrap='word',font=('Segoe UI',11))
         content.pack(fill='both',expand=True,padx=14,pady=12)
-        content.insert('1.0','Qwen3 4B өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
+        content.insert('1.0','Qwen3 0.6B өнгө, хөдөлгөөн сонгоно. Офлайн суулгацад загвар багтсан.\n'
                        'Загвар ажиллахгүй бол түлхүүр үгээр дүрслэл сонгоно.\n\n')
         def run_plan():
             try:
                 scenes=local_plan(title,lines)
-                source='Локал Qwen3 4B'
+                source='Локал Qwen3 0.6B'
             except Exception:
                 scenes=heuristic_plan(title,lines)
                 source='Дүрмийн хөдөлгүүр (AI холбогдоогүй)'

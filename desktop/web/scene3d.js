@@ -1,19 +1,32 @@
 /* Offline Three.js scenes. Time t is derived from the integer frame. */
 window.Scene3D = (() => {
-  let renderer, canvas3d;
+  let renderer, canvas3d, unavailable=false;
   const recipes = ['3d-globe', '3d-science', '3d-product', '3d-city-bars', '3d-kinetic'];
   function supports(recipe) { return recipes.includes(recipe); }
   function ensure(width, height) {
-    if (!window.THREE) return false;
+    if (!window.THREE || unavailable) return false;
     if (!canvas3d) canvas3d = document.createElement('canvas');
     if (!renderer) {
-      renderer = new THREE.WebGLRenderer({canvas: canvas3d, antialias: true, preserveDrawingBuffer: true, alpha: false});
-      renderer.setPixelRatio(1);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
-      renderer.shadowMap.enabled = true;
+      // Qt WebEngine on Microsoft Basic Render Driver and remote desktops
+      // can reject WebGL even when the bundled offline renderer works.
+      // The editor's Canvas2D storyboard remains usable in that case; the
+      // actual Explainer preview/export still renders in its own process.
+      try {
+        renderer = new THREE.WebGLRenderer({canvas: canvas3d, antialias: true, preserveDrawingBuffer: true, alpha: false});
+        renderer.setPixelRatio(1);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        renderer.shadowMap.enabled = true;
+      } catch (error) {
+        unavailable=true;
+        renderer=null;
+        console.warn('WebGL unavailable; using storyboard preview. Rendered video is unchanged.',error.message);
+        return false;
+      }
+      canvas3d.addEventListener('webglcontextlost',()=>{unavailable=true});
     }
+    if (renderer.getContext().isContextLost()) { unavailable=true; return false; }
     if (canvas3d.width !== width || canvas3d.height !== height) renderer.setSize(width, height, false);
     return true;
   }

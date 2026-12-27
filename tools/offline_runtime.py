@@ -45,7 +45,7 @@ def run(args, cwd=None, env=None):
 def qwen(tmp):
     ai=ROOT/"ai"
     ai.mkdir()
-    manifest=fetch(QWEN+"manifests/4b-instruct",ai/"manifest.json","0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0")
+    manifest=fetch(QWEN+"manifests/0.6b",ai/"manifest.json","7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435")
     layers=json.loads(manifest.read_bytes())["layers"]
     model=next(x for x in layers if x["mediaType"].endswith(".model"))
     license_layer=next(x for x in layers if x["mediaType"].endswith(".license"))
@@ -54,8 +54,8 @@ def qwen(tmp):
         dest=fetch(QWEN+"blobs/"+sha,ai/filename,sha.removeprefix("sha256:"))
         if dest.stat().st_size!=layer["size"]:
             raise ValueError("Unexpected model layer size")
-    if model["size"] != 2_497_280_480:
-        raise ValueError("Expected Qwen3 4B Instruct Q4_K_M")
+    if model["size"] != 522_640_096:
+        raise ValueError("Expected Qwen3 0.6B")
     with zipfile.ZipFile(fetch(LLAMA,tmp/"llama.zip",LLAMA_SHA)) as archive:
         archive.extractall(tmp/"llama")
     exe=next((tmp/"llama").rglob("llama-completion.exe"))
@@ -117,14 +117,30 @@ def python_tools(tmp):
             "\nRAINY uses the local outline, storyboard and code stages with constrained Qwen and Manim.\n")
 
 
+EXPLAINER = "59c67820c7d50dedc981f2fb9fe688d1c129d707"
+
+def explainer(tmp):
+    # Pin all upstream code, styles, full skill/reference files and license.
+    root=ROOT/"explainer-video"
+    checkout=tmp/"explainer-checkout"
+    run(["git","init",checkout])
+    run(["git","-C",checkout,"fetch","--depth","1","https://github.com/doorlessai/explainer-video.git",EXPLAINER])
+    run(["git","-C",checkout,"checkout","--detach",EXPLAINER])
+    shutil.copytree(checkout,root,ignore=shutil.ignore_patterns(".git"))
+    run([shutil.which("npm.cmd"),"ci","--ignore-scripts","--no-fund","--no-audit"],cwd=root)
+    if len(list((root/"styles").glob("*/style.json")))!=133:
+        raise ValueError("Expected 133 Explainer Video styles")
+    if not (root/"skills/explainer-video/SKILL.md").is_file():
+        raise ValueError("Missing Explainer Video skill")
+
 def main():
     if not sys.platform.startswith("win") or sys.version_info[:2]!=(3,11):
         raise SystemExit("Use Windows x64 with Python 3.11")
     import imageio_ffmpeg
     ROOT.mkdir(exist_ok=True)
     shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), ROOT/"ffmpeg.exe")
-    with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=4) as pool:
-        tasks={pool.submit(fn, Path(temp)):fn.__name__ for fn in (qwen,javascript,browser,python_tools)}
+    with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=5) as pool:
+        tasks={pool.submit(fn, Path(temp)):fn.__name__ for fn in (qwen,javascript,browser,python_tools,explainer)}
         failures=[]
         for task in as_completed(tasks):
             try:

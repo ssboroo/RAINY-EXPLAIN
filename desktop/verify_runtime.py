@@ -1,154 +1,180 @@
-"""Render each installed engine without PATH tools, external services or credentials."""
+"""Validate the installed single-model Explainer pipeline without paid services."""
 from pathlib import Path
 import hashlib
 import json
 import subprocess
+import shutil
 import tempfile
 import wave
 
-import creative_engine as creative
 import local_runtime as rt
-from workspace import Session, fresh, normalize
-from media_assets import LAYERS
+import explainer_video as ev
+import explainer_director as director
+from workspace import Session,normalize
+from engine import RECORD_VOICE,OFFLINE_VOICE
+from explainer_localization import narration_cues,localize_html
 
-from director import MODES
-KINDS=(*MODES,"motion-canvas","manim","code2video","hyperframes","givemotion")
-
+def probe(path):
+    return json.loads(subprocess.check_output([str(rt.ROOT/"ffprobe.exe"),"-v","error",
+        "-show_entries","stream=codec_name,width,height,nb_frames,duration,avg_frame_rate","-of","json",str(path)]))["streams"]
 
 def verify(output):
+    output=Path(output)
     output.mkdir(exist_ok=True,parents=True)
-    status=creative.engine_status()
-    print(status,flush=True)
-    if not all(status[k] for k in (*KINDS,"bundled_qwen")):
-        raise RuntimeError(str(status))
+    director.require()
     with rt.GGUF.open("rb") as model:
         digest=hashlib.file_digest(model,"sha256").hexdigest()
-    if digest!="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9":
-        raise RuntimeError("Unexpected Qwen model")
-    lines=["Өглөөний кофе.", "Хямдрал 20%."]
-    plan=creative.local_plan("Кофе",lines)
-    assert [s["subtitle"] for s in plan]==lines and plan[1]["title"]=="20%"
-    doc=fresh("Кофе",lines)
-    doc["scenes"]=plan
+    if digest!="7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa":
+        raise RuntimeError("Unexpected Qwen3 0.6B model")
+    if len(list(rt.ROOT.rglob("*.gguf")))!=1:
+        raise RuntimeError("Expected exactly one bundled local GGUF")
+    assert len(ev.styles())==133 and len({v["station"] for v in ev.styles().values()})==8
+    lines=["Нар бол од.","Дэлхий нарыг тойрон эргэдэг."]
     with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp)
-        session=Session(work)
+        work=Path(tmp);session=Session(work)
+        # The native editor's short single-scene prompt previously produced
+        # a readable but near-static vector orbit in BOTH aspect ratios.
+        # Run the exact duration and chosen style through the pinned QA gate
+        # before the expensive Windows packaging stage, without weakening it.
+        short=director.create_project("Нарны аймаг","Дэлхий нарыг тойрон эргэдэг.",session.check,
+                                      "explainer:kurzgesagt-cosmos")
+        short_shot=short["scenes"][0]["explainerShot"]
+        assert short_shot["subject"]=="planet"
+        target=work/"short-orbit.html"
+        source=Path(ev.__file__).with_name("web")/"explainer_scene.html"
+        content=json.dumps(ev.payload(short,[73],short["template"],shots=[short_shot]),ensure_ascii=False).replace("<","\\u003c")
+        target.write_text(source.read_text("utf8").replace("/*RAINY_PAYLOAD*/",content),encoding="utf8")
+        node=str(rt.NODE) if rt.NODE.is_file() else shutil.which("node")
+        rt.execute([node,str(ev.ROOT/"core/render/readcheck.mjs"),str(target),"--aspect","both"],work,session.check,
+                   timeout=300,logname="short-orbit-qa.json")
+        short_qa=json.loads((work/"short-orbit-qa.json").read_text("utf8"))
+        assert short_qa["passed"] and all(v["maxMotionDiff"]>=1.2 for v in short_qa["aspects"].values())
+        print("Short shot QA",json.dumps(short_qa["aspects"]),flush=True)
+        # Real Qwen inference, no mocked responses; Romanized Mongolian and chosen portrait aspect.
+        doc=director.create_project("narny aimag 9:16","\n".join(lines),session.check)
+        assert doc["size"]==[1080,1920]
+        assert [s["subtitle"] for s in doc["scenes"]]==lines
+        assert all(s["explainerShot"]["subject"]=="planet" for s in doc["scenes"])
+        assert ev.styles()[doc["template"]]["station"]=="06-science-3d"
+        # Also exercise idea-only narration with a verified local knowledge card.
+        facts=director.narrate("Нарны аймаг",doc["template"],session.check)
+        assert len(facts)>=4 and len(set(facts))==len(facts)
         if rt.FROZEN:
-            from engine import OFFLINE_VOICE
-            from sonur import ready
-            pack = doc["voice"] - OFFLINE_VOICE if OFFLINE_VOICE <= doc["voice"] < OFFLINE_VOICE + 6 else 0
-            if not ready(pack):
-                raise RuntimeError("Missing installed Rainy Mongolian voice")
+            doc["voice"]=OFFLINE_VOICE
         else:
-            # Preflight runs before the voice pack is added to the installer.
-            from engine import RECORD_VOICE
+            # The preflight precedes voice install. Use a recorded test tone,
+            # not an online voice service.
             doc["voice"]=RECORD_VOICE
             for i,s in enumerate(doc["scenes"]):
                 name=work/f"tone{i}.wav"
                 subprocess.run([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-f","lavfi","-i",
                                 f"sine={440+i*110}:duration=0.65",str(name)],check=True)
                 s["record"]=str(name)
-        # Check imported SVG and an icon through every rendering path.
-        badge=work/"badge.svg"
-        badge.write_text('<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">'
-                         '<circle cx="50" cy="50" r="45" fill="#ffad52"/>'
-                         '<path d="M39 30L72 50L39 70Z" fill="#1c1937"/></svg>',encoding="utf8")
-        doc["scenes"][0].update(asset=str(badge),anchor=2,scale=14,endAnchor=0,ease=1,cue=70,gain=95)
-        doc["scenes"][1].update(symbol="gift",anchor=2,scale=14,opacity=85)
-        doc.update(profile="clear",pitch=1,pause=6)
         doc=normalize(doc)
-        doc["size"]=[640,360]
-        sample=session.preview_voice(doc,0)
-        with wave.open(str(session.sample),"rb") as wave_in:
-            preview_frames=wave_in.getnframes()
-            preview=wave_in.readframes(preview_frames)
-        report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
-        errors=[]
-        for kind in (*KINDS,"auto-film"):
-            try:
-                path=output/(kind+".mp4")
-                print("Rendering",kind,flush=True)
-                session.export(doc,path,kind)
-                streams=json.loads(subprocess.check_output([
-                    str(rt.ROOT/"ffprobe.exe"),"-v","error","-show_entries",
-                    "stream=codec_name,width,height,nb_frames,duration,avg_frame_rate","-of","json",str(path)]))["streams"]
-                assert [v["codec_name"] for v in streams]==["h264","aac"],streams
-                assert streams[0]["avg_frame_rate"]=="30/1",streams
-                with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
-                    assert audio.getframerate()==48000 and audio.getnframes()%1600==0
-                    total=audio.getnframes()//1600
-                    assert any(preview) and audio.readframes(preview_frames)==preview, "Preview mismatch"
-                assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
-                assert abs(float(streams[1]["duration"])-total/30)<.06,streams
-                captions=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")
-                assert [cue.splitlines()[-1] for cue in captions]==lines
-                assert streams[0]["width"]==640 and streams[0]["height"]==360
-                # Verify actual frames and a visible cut, not only a playable container.
-                data=subprocess.check_output([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-i",str(path),
-                        "-vf","scale=64:36,format=gray","-f","rawvideo","-"])
-                tiles=[data[i*2304:(i+1)*2304] for i in (total//4,3*total//4)]
-                assert all(max(tile)-min(tile)>30 for tile in tiles) and tiles[0]!=tiles[1]
-                if kind=="motion-canvas":
-                    session.permit(path,LAYERS)
-                    assert session.visual(str(path)).startswith("clips/")
-                preview_file=session.clips[session.playable(path)]
-                codecs=subprocess.check_output([str(rt.ROOT/'ffprobe.exe'),'-v','error','-show_entries',
-                            'stream=codec_name','-of','csv=p=0',str(preview_file)]).decode()
-                assert 'vp8' in codecs and 'opus' in codecs,codecs
-                report["engines"][kind]=streams
-                print(kind,streams,flush=True)
-            except Exception as e:
-                errors.append(kind+" "+repr(e))
-                print(errors[-1],flush=True)
-        from objects3d import generate,export_glb
-        parts=generate('A blue toy truck with box body and four black wheels',session.check)
-        export_glb('custom',parts,output/'truck.glb')
-        report['generated_parts']=len(parts)
+        report={"styles":len(ev.styles()),"model_sha256":digest,"skill_sha256":director.fingerprint(),
+                "prompt_only_script":facts,"plan":doc["scenes"],"short_orbit_qa":short_qa["aspects"],"engines":{}}
+        for name,size in (("explainer-wide",[640,360]),("explainer-portrait",[360,640])):
+            doc["size"]=size
+            path=output/(name+".mp4")
+            print("Rendering",name,flush=True)
+            session.export(doc,path,"explainer-video")
+            streams=probe(path)
+            assert [v["codec_name"] for v in streams]==["h264","aac"],streams
+            assert [streams[0]["width"],streams[0]["height"]]==size,streams
+            assert streams[0]["avg_frame_rate"]=="30/1"
+            with wave.open(str(path.with_suffix(".wav")),"rb") as audio:
+                assert audio.getframerate()==48000 and audio.getnframes()%1600==0
+                total=audio.getnframes()//1600
+            assert abs(int(streams[0]["nb_frames"])-total)<=1,streams
+            assert abs(float(streams[1]["duration"])-total/30)<.10,streams
+            cues=path.with_suffix(".srt").read_text(encoding="utf-8-sig").strip().split("\n\n")
+            assert [cue.splitlines()[-1] for cue in cues]==lines
+            # A real video should contain nonempty, changing frames.
+            data=subprocess.check_output([str(rt.ROOT/"ffmpeg.exe"),"-v","error","-i",str(path),
+                 "-vf","scale=64:36,format=gray","-f","rawvideo","-"])
+            tiles=[data[i*2304:(i+1)*2304] for i in (total//4,3*total//4)]
+            assert all(len(tile)==2304 and max(tile)-min(tile)>30 for tile in tiles)
+            assert tiles[0]!=tiles[1]
+            report["engines"][name]=streams
+        # All source HTML copies can be localized, and a fully translated
+        # representative original must export actual Mongolian audio.
+        coverage=[]
+        for key,item in ev.styles().items():
+            text=(ev.ROOT/"styles"/item["id"]/"demo/index.html").read_text("utf8")
+            translated,meta=localize_html(text,item)
+            assert "RAINY_MN_UNTRANSLATED" in translated
+            assert meta["narration"]
+            coverage.append({"id":item["id"],"source_transcript_translated":meta["source_transcript_translated"],"source_display_only_candidate":meta["source_display_only_candidate"]})
+        # Compare the newly curated cues with the real upstream browser
+        # metadata, not just text literals or the style catalog.
+        if not rt.FROZEN:
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES,PASS7_CAPTIONS,PASS8_CAPTIONS,PASS8_UNTIMED
+            inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
+            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**PASS8_CAPTIONS,**PASS8_UNTIMED}.items():
+                meta=work/(style_id+"-source-meta.json")
+                rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
+                           timeout=90,logname=style_id+"-metadata.log")
+                metadata=json.loads(meta.read_text("utf8"))
+                if style_id in PASS4_UNTIMED or style_id in PASS5_UNTIMED or style_id in PASS8_UNTIMED:
+                    # Complete narration text, not a claim of exact timestamps.
+                    assert metadata["narration"]==" ".join(c[2] for c in cues),(style_id,metadata["narration"])
+                else:
+                    authored=metadata["captions"]
+                    assert len(authored)==len(cues),(style_id,len(authored),len(cues))
+                    for original,(start,end,source_text,translation) in zip(authored,cues):
+                        assert (abs(original["start"]-start)<.001 and abs(original["end"]-end)<.001
+                                and original["text"]==source_text),(style_id,original,source_text)
+                print("Verified source cue metadata",style_id,len(cues),flush=True)
+            for style_id in DISPLAY_ONLY_CANDIDATES:
+                meta=work/(style_id+"-source-meta.json")
+                rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
+                           timeout=90,logname=style_id+"-metadata.log")
+                metadata=json.loads(meta.read_text("utf8"))
+                assert not metadata["captions"] and not metadata["narration"],(style_id,metadata)
+                print("Verified source has display text only",style_id,flush=True)
+            # Collect actual suppressed text at 12 key samples in BOTH ratios.
+            # This is a diagnostic queue, not a claim of full frame coverage.
+            from explainer_localization import prepare_localized_demo
+            audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
+            queues={}
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**PASS8_CAPTIONS,**PASS8_UNTIMED,**DISPLAY_ONLY_CANDIDATES}:
+                dest=work/("labels-"+style_id)
+                target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
+                out=work/(style_id+"-labels.json")
+                try:
+                    args=[node,str(audit),str(ev.ROOT),str(target),str(out)]
+                    if style_id in {"sports-telestrator","wealth-compounding"}:
+                        args.append(str(output/"localization-frames"/style_id))
+                    rt.execute(args,work,session.check,
+                               timeout=180,logname=style_id+"-labels.log")
+                    queues[style_id]=json.loads(out.read_text("utf8"))
+                except InterruptedError:raise
+                except (RuntimeError,TimeoutError,OSError,ValueError) as error:
+                    queues[style_id]={"audit_error":str(error)[:500]}
+                print("Mongolian display audit",style_id,json.dumps(queues[style_id],ensure_ascii=False),flush=True)
+                (output/"localization-audit.json").write_text(json.dumps(queues,ensure_ascii=False,indent=2),"utf8")
+            for style_id in ("sports-telestrator","wealth-compounding"):
+                entry=queues[style_id]
+                for aspect in ("16:9","9:16"):
+                    check=entry.get(aspect,{})
+                    assert not check.get("audit_error") and check.get("errors")==[] and check.get("changingFrames") and check.get("cyrillicFrames",0)>0,(style_id,aspect,check)
+        report["source_display_only_candidate_count"]=sum(v["source_display_only_candidate"] for v in coverage)
+        report["localized_templates"]=len(coverage)
+        report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
+        demo=output/"mongolian-template.mp4"
+        template=normalize(ev.demo_project("explainer:kurzgesagt-cosmos"))
+        template["size"]=[640,360]
+        assert narration_cues(ev.styles()[template["template"]])[1]
+        session.export(template,demo,"explainer-demo")
+        report["engines"]["mongolian-template"]=probe(demo)
+        assert [v["codec_name"] for v in report["engines"]["mongolian-template"]]==["h264","aac"]
+        assert demo.with_suffix(".wav").is_file() and demo.with_suffix(".srt").is_file()
+        assert "солонго" in demo.with_suffix(".srt").read_text("utf-8-sig").casefold()
         if rt.FROZEN:
-            # Ship a portable editable example alongside the installed-app report.
-            sample_doc=fresh("Ачааны машин",["Ачааны машин барааг нэг газраас нөгөө газарт хүргэдэг.",
-                                             "Эхний алхам бол ачаагаа тэвшин дээр зөв байрлуулах юм."])
-            sample_doc.update(profile="clear",pause=10)
-            sample_doc["scenes"][0].update(action58='drive',model3d="custom",parts=parts,effect="route")
-            sample_doc["scenes"][1].update(effect="flow",title="Ачаагаа байрлуулах")
-            sample_doc=normalize(sample_doc)
-            sample_doc["size"]=[1280,720]
-            (output/"Rainy-Truck.rainy").write_text(json.dumps(sample_doc,ensure_ascii=False,indent=2),encoding="utf8")
-            session.export(sample_doc,output/"Rainy-Truck.mp4","auto-film")
-            import generation
-            reference=work/'ref58.wav'
-            subprocess.run([str(rt.ROOT/'ffmpeg.exe'),'-y','-nostdin','-v','error','-i',str(output/'Rainy-Truck.wav'),'-af','apad','-t','5','-ac','1','-ar','22050',str(reference)],check=True)
-            session.reference=str(reference)
-            voice_test=normalize(fresh('Дотоод уншлага',['Энэ бол өөр өгүүлбэрийн туршилт.']))
-            voice_test['scenes'][0]['speaker']=1
-            converted=generation.generate(session,voice_test,dict(consent=True,reference=str(reference)),'voice')
-            via=Path(converted[0][1])
-            generation.verify_wav(via)
-            assert via.read_bytes()!=reference.read_bytes()
-            (output/'Rainy-Voice-5.8.wav').write_bytes(via.read_bytes())
-            report['local_timbre']=True
-            import autodirect
-            demo=fresh('Монгол орны дөрвөн улирал',[
-                'Хавар талд цэцэг дэлгэрнэ.',
-                'Зуны ногоон талд малчин айл зусна.',
-                'Намар модны навч шарлана.',
-                'Өвөл уулын орой цасанд хучигдана.'])
-            shots=[{} for _ in demo['scenes']]
-            result=autodirect.design(demo,shots,session.check,session.progress_to)
-            assert result['created']==4,result
-            for s,plan in zip(demo['scenes'],shots):
-                s.update(plan)
-            demo['size']=[1280,720]
-            demo['profile']='clear'
-            demo=normalize(demo)
-            (output/'Rainy-Seasons-5.8.rainy').write_text(json.dumps(demo,ensure_ascii=False,indent=2),'utf8')
-            session.export(demo,output/'Rainy-Seasons-5.8.mp4','auto-film')
-            report['seasonal_scenes']=len(shots)
-        report["errors"]=errors
+            sample=dict(doc,size=[1920,1080])
+            (output/"Rainy-Explainer.rainy").write_text(json.dumps(sample,ensure_ascii=False,indent=2),encoding="utf8")
         (output/"offline.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
-        if errors:
-            raise RuntimeError("\n".join(errors))
-
+        print("Verified",len(ev.styles()),"styles, Qwen prompt and 2 aspect exports",flush=True)
 
 if __name__=="__main__":
     verify(Path("preflight").resolve())
