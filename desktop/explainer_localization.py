@@ -122,13 +122,26 @@ _DISPLAY_JS=r"""
   const cues=__CUES__;
   const hasExact=__EXACT__;
   const repair=__REPAIR__;
+  const style=__STYLE__;
   const unmapped=new Set();
   const captions=new Set(cues.map(c=>c.text));
   const preserve=/^(?:[\d\s.,%$€¥₮+−×÷=:/²³°′″–—-]+|AI|GPU|CPU|RAM|SSD|USB|HD|HDMI|API|SaaS|JSON|HTTP|HTML|CSS|JS|GLB|MIT|GitHub|Redis|PostgreSQL|NVIDIA|Voyager ?1|Fieldnote|Dynamic Island|[KMG]B|[kM]Hz|[mk]s|km|kg|fps|kPa)$/i;
   const lookup=text=>{
     const s=String(text??"");
     const key=Object.prototype.hasOwnProperty.call(dictionary,s)?s:s.trim();
-    return Object.prototype.hasOwnProperty.call(dictionary,key)?dictionary[key]:s;
+    if(Object.prototype.hasOwnProperty.call(dictionary,key))return dictionary[key];
+    // Style-scoped generated values, not translation of executable identifiers.
+    if(style==="magnates-corkboard" && /^AC\s*\/\s*\d+$/.test(key))return key.replace(/^AC/,"ДАНС");
+    if(style==="kinetic-stomp-drums" && /^BEAT \d+ · .* · 60FPS #\d+$/.test(key)){
+      const names={LIME:"ЛАЙМ",INVERT:"УРВУУ",COBALT:"КОБАЛЬТ",OVERDRIVE:"ХУРДСАЛТ",CORAL:"ШҮРЭН",STROBE:"АНИВЧИЛТ",OBSIDIAN:"ОБСИДИАН",FINALE:"ТӨГСГӨЛ"};
+      return key.replace(/^BEAT (\d+) · (\w+) · 60FPS (#\d+)$/,(_,n,k,f)=>"ХЭМНЭЛ "+n+" · "+(names[k]||k)+" · 60 КАДР/СЕК "+f);
+    }
+    if(style==="aviation-blackbox-radar"){
+      if(/^[\d,.]+ FT$/.test(key))return key.replace(/ FT$/," фут");
+      if(/^[\d,.]+ KT(?:  \/  IAS)?$/.test(key))return key.replace(/ KT/," зангилаа").replace(/IAS$/,"ЗААЛТЫН ХУРД");
+    }
+    if(style==="engineering-force-diagram"&&/^[=−+\s\d,.]+kPa$/.test(key))return key.replace("kPa","кПа");
+    return s;
   };
   const visible=text=>{
     const s=String(text??"");
@@ -257,8 +270,64 @@ def _adapt_vector_lettering(source:str,style_id:str)->str:
   const {path,width} = lettering(text);'''
         if source.count(before)!=1:raise ValueError("Unexpected wealth lettering source")
         source=source.replace(before,after)
+    elif style_id=="macro-cycle-clock":
+        before='  const glyphs = Array.from(text, c => alphabet[c]);'
+        after='''  text=window.RAINY_MN_DISPLAY(text);
+  if(!text)return;
+  if([...text].some(ch=>!alphabet[ch])){
+    g.save();g.font='600 100px "Segoe UI",Arial,sans-serif';
+    const m=g.measureText(text),cap=Math.max(1,m.actualBoundingBoxAscent||80);
+    const scale=Math.min(height/cap,maxWidth/Math.max(1,m.width*stretch));
+    const dx=m.width*scale*stretch/2,dy=height/2;
+    g.translate(x,y);g.scale(scale*stretch,scale);g.textAlign="center";g.textBaseline="alphabetic";
+    g.fillStyle=color;g.fillText(text,0,cap/2);g.restore();
+    if(g.globalAlpha>=.25)st.frameTexts.push({text,role,x0:x-dx,x1:x+dx,y0:y-dy,y1:y+dy,alpha:g.globalAlpha});
+    return;
+  }
+  const glyphs = Array.from(text, c => alphabet[c]);'''
+        if source.count(before)!=1:raise ValueError("Unexpected macro lettering source")
+        source=source.replace(before,after)
+    elif style_id=="mindset-minimal-ink":
+        before='  const glyphs = [...text].map(k => letters[k]);'
+        after='''  text=window.RAINY_MN_DISPLAY(text);
+  if(!text)return;
+  if([...text].some(ch=>!letters[ch])){
+    c.save();c.font='700 100px "Segoe UI",Arial,sans-serif';
+    const m=c.measureText(text),cap=Math.max(1,m.actualBoundingBoxAscent||80);
+    const scale=Math.min(height/cap,limit/Math.max(1,m.width));
+    let left=-m.width/2;
+    c.translate(cx,cy);c.scale(scale,scale);c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle=color;
+    const baseAlpha=c.globalAlpha;
+    [...text].forEach((glyph,i)=>{
+      const enter=ease(t,.026*i,.026*i+.24);
+      const w=c.measureText(glyph).width;
+      c.globalAlpha=baseAlpha*enter;
+      c.fillText(glyph,left,cap/2+8*(1-enter)+2.6*sin(i*7.8));left+=w;
+    });
+    c.restore();
+    if(t>0)st.frameTexts.push({text,role:"caption",alpha:ease(t,0,.24),x0:cx-m.width*scale/2,x1:cx+m.width*scale/2,y0:cy-height*.6,y1:cy+height*.7});
+    return;
+  }
+  const glyphs = [...text].map(k => letters[k]);'''
+        if source.count(before)!=1:raise ValueError("Unexpected mindset lettering source")
+        source=source.replace(before,after)
+    elif style_id=="rich-vs-broke-cashflow":
+        before='  const pen=bold?5.9:2.15, tracking=bold?9.1:6.1, height=30+pen;'
+        after='''  text=window.RAINY_MN_DISPLAY(text);
+  if([...text].some(ch=>!letters[ch])||!text){
+    g.save();const font=(bold?"800":"400")+' 100px "Segoe UI",Arial,sans-serif';g.font=font;
+    const m=g.measureText(text),cap=Math.max(1,m.actualBoundingBoxAscent||80),width=Math.max(1,m.width);
+    g.restore();
+    return {ratio:width/cap, draw(x,y,h){
+      const scale=h/cap;
+      at(x,y,scale,0,()=>{g.font=font;g.textAlign="left";g.textBaseline="alphabetic";g.fillStyle=bold?gold:"#FFFAFF";g.fillText(text,0,cap);});
+      const px=st.W/480;st.frameTexts.push({role:"title",text,alpha:1,x0:x*px,x1:(x+width*scale)*px,y0:y*px,y1:(y+h)*px});
+    }};
+  }
+  const pen=bold?5.9:2.15, tracking=bold?9.1:6.1, height=30+pen;'''
+        if source.count(before)!=1:raise ValueError("Unexpected cashflow lettering source")
+        source=source.replace(before,after)
     return source
-
 
 def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,repair:int=0)->tuple[str,dict]:
     """Translate trusted known literals only. All source timings stay unchanged."""
@@ -284,7 +353,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
     cues,exact=narration_cues(item)
     if dynamic:cues=[{k:c[k] for k in ("start","end","text")} for c in dynamic["cues"]]
     cue_json=json.dumps(cues,ensure_ascii=False).replace("<","\\u003c")
-    code=_DISPLAY_JS.replace("__REPAIR__",str(max(0,min(2,repair)))).replace("__DICTIONARY__",encoded).replace("__STRICT__","true" if strict_display else "false").replace("__CUES__",cue_json).replace("__EXACT__","true" if (exact and item["id"] not in EXTRA_UNTIMED) or (dynamic and not dynamic["overlay"]) else "false")
+    code=_DISPLAY_JS.replace("__STYLE__",json.dumps(item["id"])).replace("__REPAIR__",str(max(0,min(2,repair)))).replace("__DICTIONARY__",encoded).replace("__STRICT__","true" if strict_display else "false").replace("__CUES__",cue_json).replace("__EXACT__","true" if (exact and item["id"] not in EXTRA_UNTIMED) or (dynamic and not dynamic["overlay"]) else "false")
     adapter="<script>"+code+"</script>"
     edited,count=re.subn(r"</head\s*>",lambda _:adapter+"\n</head>",edited,count=1,flags=re.I)
     if not count:

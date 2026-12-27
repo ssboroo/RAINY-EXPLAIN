@@ -38,18 +38,20 @@ def audit(shard, shards, output, strict=False):
                 meta=json.loads(meta_path.read_text("utf8"))
                 if style_id in DISPLAY_ONLY_CANDIDATES:
                     row["source_kind"]="display_only"
-                    row["source_meta_ok"]=not meta["captions"] and not meta["narration"]
+                    row["source_meta_ok"]=not meta["captions"] and not meta["chapters"] and not meta["narration"]
                 elif style_id in EXTRA_UNTIMED:
                     row["source_kind"]="untimed_narration"
                     row["source_meta_ok"]=meta["narration"]==" ".join(c[2] for c in EXACT_CAPTIONS[style_id])
                 else:
                     row["source_kind"]="timed_cues"
                     cues=EXACT_CAPTIONS[style_id]
-                    authored=meta["captions"]
+                    authored=meta["chapters"] if style_id=="clean-vector-explainer" else meta["captions"]
                     row["source_meta_ok"]=len(authored)==len(cues) and all(
                         abs(src["start"]-a)<.001 and abs(src["end"]-b)<.001 and src["text"]==en
                         for src,(a,b,en,mn) in zip(authored,cues))
-                row["source_cue_count"]=len(meta["captions"])
+                    if style_id=="clean-vector-explainer":
+                        row["source_meta_ok"]=row["source_meta_ok"] and meta["narration"]==" ".join(c[2] for c in cues)
+                row["source_cue_count"]=len(meta["chapters"] if style_id=="clean-vector-explainer" else meta["captions"])
             except (RuntimeError,TimeoutError,OSError,ValueError) as exc:
                 row["source_error"]=str(exc)[:700]
                 row["source_meta_ok"]=False

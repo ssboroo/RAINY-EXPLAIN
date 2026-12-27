@@ -20,7 +20,8 @@ try{
   const meta=await page.evaluate(()=>{
     const m=window.EXPLAINER_META||{};
     return {duration:Number(m.duration)||24,narration:typeof m.narration==='string'?m.narration:'',
-      captions:Array.isArray(m.captions)?m.captions.map(c=>({start:Number(c.start),end:Number(c.end),text:String(c.text||'')})):[]};
+      captions:Array.isArray(m.captions)?m.captions.map(c=>({start:Number(c.start),end:Number(c.end),text:String(c.text||'')})):[],
+      chapters:Array.isArray(m.chapters)?m.chapters.map(c=>({start:Number(c.start),end:Number(c.end),title:String(c.title||''),text:String(c.line||'')})):[]};
   });
   fs.writeFileSync(out,JSON.stringify(meta),'utf8');
 }finally{

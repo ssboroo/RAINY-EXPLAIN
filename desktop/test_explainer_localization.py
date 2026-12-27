@@ -117,3 +117,25 @@ class LocalizationTests(unittest.TestCase):
             self.assertIn("Монгол тайлбар.",sub.read_text("utf-8-sig"))
 
 if __name__=="__main__":unittest.main()
+
+class AuditRegressionTests(unittest.TestCase):
+    def test_vector_font_fallbacks_for_cyrillic(self):
+        from explainer_video import styles, ROOT
+        for style_id in ("macro-cycle-clock","mindset-minimal-ink","rich-vs-broke-cashflow"):
+            with self.subTest(style=style_id):
+                source=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
+                transformed,_=loc.localize_html(source,styles()["explainer:"+style_id])
+                self.assertIn('text=window.RAINY_MN_DISPLAY(text);',transformed)
+                self.assertIn('Math.max(1,m.actualBoundingBoxAscent||80)',transformed)
+
+    def test_chapter_times_are_source_times(self):
+        from explainer_video import ROOT
+        original=(ROOT/"styles/clean-vector-explainer/demo/index.html").read_text("utf8")
+        self.assertIn("chapters: scenes",original)
+        for start,end,en,_ in loc.EXACT_CAPTIONS["clean-vector-explainer"]:
+            self.assertRegex(original,r"\["+str(start)+r",\s*"+str(end)+r",")
+            self.assertIn(en,original)
+
+    def test_sampled_display_queues(self):
+        for style,label in (("api-cost-showdown","Token rates"),("magnates-corkboard","PAYMENT LOG"),("iphone-spatial-reel","PRODUCTION COST"),("clinical-procedure-3d","CESAREAN BIRTH    /    01")):
+            self.assertRegex(loc.AUDITED_DISPLAY[style][label],r"[А-Яа-яӨөҮүЁё]")

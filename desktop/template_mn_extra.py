@@ -656,3 +656,727 @@ for _key,_labels in {
 EXTRA_LABELS.setdefault("cgpgrey-stick-logic",{}).update({
 "Five of us picked someone else!":"Бидний тав нь өөр хүнийг сонгосон!",
 })
+
+# PASS9: exact runtime display queues from the four-shard 133-style audit.
+# Keep technical identifiers and formulas intact; translate their surrounding copy.
+def _display(style, pairs):
+    AUDITED_DISPLAY.setdefault(style, {}).update(
+        row.split("|", 1) for row in pairs.strip().splitlines() if row.strip()
+    )
+
+_display("agent-swarm-orch", """The conductor|Удирдаач
+Murmuration|Сүргийн хөдөлгөөн
+Phase lock|Фазын уялдаа
+One formation|Нэгдсэн цуваа""")
+_display("anatomy-orbit-tutorial", """Rotator|Эргүүлэгч
+Cuff|Ханцуйвч
+Rotator Cuff|Эргүүлэгч ханцуйвч
+ANATOMY|АНАТОМИ
+ATLAS|АТЛАС
+POSTERIOR VIEW|АРЫН ХАРАГДАЦ
+Supraspinatus|Далны дээд булчин
+Infraspinatus|Далны доод булчин
+Teres minor|Жижиг дугуй булчин
+Subscapularis|Далны доорх булчин
+INSERTION|БЭХЛЭГДЭХ ЦЭГ
+ORIGIN|ЭХЛЭХ ЦЭГ
+Greater tubercle|Том товгор
+Lesser tubercle|Жижиг товгор
+Supraspinous fossa|Далны дээд хонхор
+Infraspinous fossa|Далны доод хонхор
+Lateral border of scapula|Далны хажуу ирмэг
+ANTERIOR VIEW|УРД ХАРАГДАЦ
+Subscapular fossa|Далны доорх хонхор
+Four muscles|Дөрвөн булчин
+One joint|Нэг үе""")
+_display("ancient-civ-mapboard", """WHO WERE THE|ХЭН БАЙСАН БЭ
+PHILISTINES?|ФИЛИСТИМЧҮҮД?
+Crete|Крит
+Cyprus|Кипр
+ANATOLIA|АНАТОЛИ
+EGYPT|ЕГИПЕТ
+CANAAN|КАНААН
+Mediterranean Sea|Газар дундын тэнгис
+Possible routes|Боломжит зам
+Late Bronze Age|Хүрэл зэвсгийн хожуу үе
+Early Iron Age|Төмөр зэвсгийн эхэн үе
+c. 1200 BCE|МЭӨ 1200 орчим
+Gaza|Газа
+PHILISTIA|ФИЛИСТИА
+The five cities|Таван хот
+Ashkelon|Ашкелон
+Ashdod|Ашдод
+Ekron|Экрон
+Gath|Гат
+Painted pottery|Хээтэй ваар""")
+_display("api-cost-showdown", """/ M tokens|/ сая токен
+Token rates|Токены үнэ
+Price per million tokens.|Сая токены үнэ.
+The cost of a million at the higher rate.|Өндөр үнээр нэг саяын өртөг.
+The cost of a million at the lower rate.|Бага үнээр нэг саяын өртөг.
+The ratio between the two rates, rounded.|Хоёр үнийн харьцаа, тоймлов.""")
+_display("aviation-blackbox-radar", """FLIGHT RECORDER|НИСЛЭГИЙН БИЧИГЧ
+DO NOT OPEN|НЭЭЖ БОЛОХГҮЙ
+“We’ve Lost You|“Таны дохио
+On Radar”|радараас алга боллоо”
+FLIGHT 721|721-Р НИСЛЭГ
+ATC  /  REPLAY|НИСЛЭГИЙН УДИРДЛАГА / БИЧЛЭГ
+TRANSPONDER|ХАРИУ ДОХИО
+LAST RETURN|СҮҮЛЧИЙН ДОХИО
+Contact Lost|Холбоо тасрав
+FIX  T−36 s|ЦЭГ T−36 сек
+“We’re Leveling Off”|“Бид өндрөө тогтворжуулж байна”
+CVR|БҮХЭЭГИЙН БИЧЛЭГ
+ALTITUDE|ӨНДӨР
+Black Box|Хар хайрцаг
+AIRSPEED|АГААРЫН ХУРД
+RADAR LOST  ·  T−36 s|РАДАР ТАСРАВ · T−36 сек
++21 s RECORDED|+21 сек БИЧИГДЭВ
++27 s RECORDED|+27 сек БИЧИГДЭВ
++33 s RECORDED|+33 сек БИЧИГДЭВ
+ALTITUDE  ·  LEVEL|ӨНДӨР · ТОГТВОРТОЙ
+36 More Seconds|Нэмж 36 секунд
+Of Flight Data|нислэгийн өгөгдөл""")
+_display("battle-map-tactics", """CANNAE|КАННАЙ
+216 BC|МЭӨ 216
+Aufidus|Ауфидус
+Rome masses its infantry beside the Aufidus.|Ромын явган цэрэг Ауфидусын дэргэд төвлөрөв.
+CARTHAGE|КАРФАГЕН
+ROMAN LEGIONS|РОМЫН ЛЕГИОНУУД
+Hannibal gives ground. The legions follow.|Ханнибал ухарч, легионууд дагав.
+African infantry turn in on both flanks.|Африкийн явган цэрэг хоёр талаас эргэв.
+AFRICAN INFANTRY|АФРИКИЙН ЯВГАН ЦЭРЭГ
+Cavalry sweeps behind the legions.|Морин цэрэг легионуудын ард гарчээ.
+CAVALRY|МОРИН ЦЭРЭГ
+The Romans are surrounded.|Ромчууд бүслэгдэв.
+Estimated deaths according to Livy|Ливийн тэмдэглэсэн ойролцоо хохирол
+ROME & ALLIES|РОМ БА ХОЛБООТОН""")
+_display("bazbattles-war-parchment", """5 AD|МЭ 5
+6 AD|МЭ 6""")
+_display("before-after-ux-slider", """A checkout study|Төлбөрийн судалгаа
+One pass|Нэг дамжуулалт
+The optical scanner|Оптик уншигч
+In register|Зэрэгцсэн
+A simpler checkout|Хялбар төлбөр
+A clear path|Тодорхой зам
+One primary action|Нэг үндсэн үйлдэл""")
+_display("bento-keynote", """Under the lid|Тагны доор
+Six components, cut to fit.|Тааруулан хийсэн зургаан эд анги.
+Silicon & light|Цахиур ба гэрэл
+The first three leave their seats.|Эхний гурав байрнаасаа сална.
+Inside the core|Цөмийн дотор
+Three more parts come into view.|Өөр гурван хэсэг харагдана.
+Reassembly|Буцаан угсрах
+Each part returns to its own recess.|Хэсэг бүр байрандаа орно.""")
+_display("bio-cellular-micro", """Pancreas|Нойр булчирхай
+Lobules|Хэсэгцэр
+Acinar cells|Ацинусын эс
+Lumen|Хөндий""")
+_display("blackhole-glsl", """REC|БИЧЛЭГ
+Near side|Ойр тал
+Far side|Хол тал
+Receding gas|Холдон буй хий
+Approaching gas|Ойртон буй хий
+The shadow|Сүүдэр""")
+_display("canon-ship-turntable", """Cargo latch|Ачааны түгжээ
+CLEARANCE|СУЛ ЗАЙ
+1 square = 1 m|1 нүд = 1 м
+POD HEIGHT|ЧИНГЭЛГИЙН ӨНДӨР
+40 cm gap|40 см зай
+Why the|Яагаад
+long legs?|урт хөлтэй вэ?
+GAP|ЗАЙ
+Who needs|Кран
+a crane?|хэрэгтэй юу?""")
+_display("cinema-code-diff", """Eight passes|Найман дамжуулалт
+Strip the bed|Суурийг цэвэрлэх
+Two guides|Хоёр чиглүүлэгч
+4× faster|4 дахин хурдан""")
+_display("civic-infra-exploded", """HOW IT|ХЭРХЭН
+WORKS|АЖИЛЛАДАГ ВЭ
+BURIED|ГАЗАР ДООРХ
+LINES|ШУГАМ
+STEEL|ГАН
+ARMOR|ХАМГААЛАЛТ
+GLASS|ШИЛЭН
+FIBERS|УТАС
+OCEAN|ДАЛАЙ
+CROSSING|ДАМНАН
+LOCAL|ДОТООД
+NETWORK|СҮЛЖЭЭ
+YOUR|ТАНЫ
+SCREEN|ДЭЛГЭЦ""")
+_display("cli-terminal-launch", """doorlessai/explainer-video|doorlessai/explainer-video
+explainer-video|explainer-video
+npm|npm
+npm i -g|npm i -g
+npm i -g exp|npm i -g exp
+npm i -g explaine|npm i -g explaine
+npm i -g explainer-vid|npm i -g explainer-vid
+npm i -g explainer-video|npm i -g explainer-video
+Key in|Бичих
+Return|Оруулах
+Ready|Бэлэн""")
+_display("clinical-procedure-3d", """CESAREAN BIRTH    /    01|КЕСАР ХАГАЛГАА / 01
+CESAREAN BIRTH    /    02|КЕСАР ХАГАЛГАА / 02
+CESAREAN BIRTH    /    03|КЕСАР ХАГАЛГАА / 03
+CESAREAN BIRTH    /    04|КЕСАР ХАГАЛГАА / 04""")
+_display("cosmos-ambient-odyssey", """BEYOND THE|ЦААНА НЬ
+OBSERVABLE|АЖИГЛАГДАХ
+UNIVERSE|ОРЧЛОН""")
+_display("cyberpunk-glitch", """Obsidian|Обсидиан
+A study in seven sections|Долоон хэсэгт судлах нь
+Shear|Шилжилт
+The first displacement|Эхний шилжилт
+Fault line|Хагарлын шугам
+Light inside the stone|Чулуун доторх гэрэл
+Closure|Төгсгөл
+The weight returns|Жин буцаж ирнэ""")
+_display("day30-challenge-tracker", """Day 1|1-р өдөр
+Thirty days of practice|Гучин өдрийн дадлага
+One week in|Нэг долоо хоног
+A row and one more|Нэг мөр дээр нэмээд нэг
+Halfway|Хагас зам
+Fifteen days on the wall|Арван таван өдөр
+Day 30|30-р өдөр
+The final row|Сүүлийн мөр""")
+_display("dopamine-brain-spike", """DOPAMINE|ДОФАМИН
+Reward Pathway|Шагналын зам
+Dopamine|Дофамин
+transporter|зөөвөрлөгч
+Synaptic vesicle|Синапсын цэврүү
+Fusion pore|Нэгдэх нүх
+Dopamine receptor|Дофамины рецептор
+Dopamine transporter|Дофамины зөөвөрлөгч
+Illustrative model|Тайлбар загвар
+Reward|Шагнал
+Baseline|Суурь түвшин
+Time|Хугацаа
+Reward vs. effort|Шагнал ба хүчин чармайлт
+Effort|Хүчин чармайлт""")
+_display("eastory-frontline-map", """1944 JUN–JUL|1944 ОНЫ 6–7 САР
+Week 1|1-р долоо хоног
+Week 2|2-р долоо хоног
+Week 3|3-р долоо хоног""")
+_display("engineering-force-diagram", """UNDERSTANDING|ОЙЛГОХ НЬ
+BERNOULLI’S|БЕРНУЛЛИЙН
+EQUATION|ТЭГШИТГЭЛ
++ ρgh₁ = P₂ +|+ ρgh₁ = P₂ +
++ ρgh₂|+ ρgh₂
+CONTINUITY|ТАСРАЛТГҮЙ УРСГАЛ
+FLOW SPEED|УРСГАЛЫН ХУРД
+40 cm²|40 см²
+20 cm²|20 см²
+STATIC PRESSURE|СТАТИК ДАРАЛТ
+PRESSURE FORCES|ДАРАЛТЫН ХҮЧ
+ELEVATION|ӨНДӨР
+A HIGHER OUTLET|ИЛҮҮ ӨНДӨР ГАРАЛТ
+Water density|Усны нягт
+ρ = 1,000 kg/m³|ρ = 1,000 кг/м³
+PRESSURE DROP|ДАРАЛТЫН БУУРАЛТ
+Speed|Хурд
+Height|Өндөр""")
+_display("exploded-3d", """Inside an AI Superchip|Хиймэл оюуны супер чип
+& Liquid-Cooled Compute Node|ба шингэн хөргөлттэй тооцоолох зангилаа
+Coolant supply|Хөргөлтийн шингэний оролт
+Warm return|Халсан шингэний буцах зам
+Dual blowers|Хос сэнс
+Vapor chamber|Уурын камер
+HBM3e memory|HBM3e санах ой
+Logic board|Логик хавтан
+HBM3e stacks|HBM3e давхарга
+GPU dies|GPU талст
+Найман санах ойн давхарга хоёр GPU-д өгөгдөл дамжуулна.|Найман санах ойн давхарга хоёр GPU-д өгөгдөл дамжуулна.
+Tensor data|Тензор өгөгдөл
+Interposer|Завсрын холбогч
+Aluminum shroud|Хөнгөн цагаан бүрээс
+Copper microfins|Зэс бичил сэрвээ
+Gold microvias|Алтан бичил холбоос
+Inside an AI|Хиймэл оюуны
+Superchip|Супер чип""")
+_display("fern-3d-crime-room", """/  THE VAULT|/ СЕЙФ
+Seven|Долоон
+Seconds|секунд
+in Room B|Б өрөөнд
+DIRECTOR'S CUT|НАЙРУУЛГЫН ХУВИЛБАР
+/  THE THRESHOLD|/ БОСГО
+/  THE CROSSING|/ ГАТЛАХ НЬ
+/  THE RECONSTRUCTION|/ СЭРГЭЭН ДҮРСЛЭЛ
+ELAPSED TIME|ӨНГӨРСӨН ХУГАЦАА
+210 FRAMES  /  30 FPS|210 КАДР / 30 КАДР/СЕК
+Seven Seconds|Долоон секунд""")
+_display("flotilla-track-diagram", """19 JUNE 1944|1944 ОНЫ 6-Р САРЫН 19
+PHILIPPINE SEA|ФИЛИППИНИЙ ТЭНГИС
+2 / 2 SUNK|2 / 2 ЖИВСЭН
+ALBACORE|АЛЬБАКОР
+CAVALLA|КАВАЛЛА
+0 / 2 SUNK|0 / 2 ЖИВСЭН
+1 / 2 SUNK|1 / 2 ЖИВСЭН""")
+_display("founder-mrr-milestone", """First renewal|Эхний сунгалт
+Fieldnote’s subscription story|Fieldnote-ийн захиалгын түүх
+Month by month|Сар сараар
+Recurring revenue|Давтагдах орлого
+Twelve steps|Арван хоёр алхам
+An annual run rate takes shape|Жилийн орлогын төсөөлөл бүрдэнэ
+$100K ARR|$100 мянга жилийн орлого
+The annualized milestone|Жилийн орлогын босго""")
+_display("geo-puzzle-diagram", """UR|УР
+3000 BC|МЭӨ 3000
+RECONSTRUCTION|СЭРГЭЭН ДҮРСЭЛСЭН НЬ
+TODAY|ӨНӨӨДӨР
+PERSIAN GULF|ПЕРСИЙН БУЛАН
+EUPHRATES|ЕВФРАТ
+TIGRIS|ТИГР
+RIVER SILT|ГОЛЫН ЛАГ
+SILT|ЛАГ
+BUILDING A DELTA|АДАГ ҮҮСЭХ НЬ
+DELTA|ГОЛЫН АДАГ
+from the Persian Gulf|Персийн булангаас
+to the city of Ur.|Ур хот хүртэл.
+carried silt downstream.|лагийг урсгалаар зөөв.
+the silt settled.|лаг тунав.
+the delta grew.|голын адаг тэлэв.
+the coast moved.|эрэг шилжив.""")
+_display("github-3d-skyline", """16×7 COMMIT MATRIX · THREE.JS SKYLINE|16×7 КОММИТЫН МАТРИЦ · THREE.JS ХОТ
+Every Commit Builds A Skyline.|Коммит бүр хотыг бүтээнэ.
+PR #412 · ZERO-DEP WEBGL CORE (+4,820)|PR #412 · ХАМААРАЛГҮЙ WEBGL ЦӨМ (+4,820)
+PR #508 · 60FPS HEADLESS AUDIO PIPE|PR #508 · 60 КАДР/СЕК АУДИО ДАМЖУУЛАЛТ
+v3.0 VIRAL RELEASE · #1 GITHUB TRENDING|v3.0 ТҮГЭЛТ · GITHUB ЧИГ ХАНДЛАГЫН #1
+Peak release surge · 100% MIT open source|Түгээлтийн оргил · 100% MIT нээлттэй эх
+v3.0 RELEASE MONOLITH · PEAK SURGE|v3.0 ТҮГЭЭЛТ · ОРГИЛ ӨСӨЛТ
+› 3.0 хувилбар нээлтээ хийхэд GitHub-ийн гучин мянган од давна.|› 3.0 хувилбар нээлтээ хийхэд GitHub-ийн гучин мянган од давна.
+OPEN SOURCE LAUNCH ENGINE · MIT LICENSE|НЭЭЛТТЭЙ ЭХИЙН ТҮГЭЭЛТИЙН ХӨДӨЛГҮҮР · MIT
+Clone. Prompt. Ship Your Launch.|Хуул. Заавар өг. Танилцуулгаа гарга.
+zsh — github-launch|zsh — github-launch
+$ git clone https://github.com/studio/explainer-video|$ git clone https://github.com/studio/explainer-video
+$ npx explainer render github-3d-skyline --aspect both|$ npx explainer render github-3d-skyline --aspect both
+★ 30,000 GitHub Stars|★ 30,000 GitHub од
+v3.0 Release Ready|v3.0 Түгээхэд бэлэн
+$0 Cloud Render|$0 үүлэн рендер
+› MIT лицензтэй санг хуулж, терминалаас студийн танилцуулга гаргаарай.|› MIT лицензтэй санг хуулж, терминалаас студийн танилцуулга гаргаарай.
+v3.0 RELEASE MONOLITH|v3.0 ТҮГЭЭЛТ
+GitHub-ийн гучин мянган од давна.|GitHub-ийн гучин мянган од давна.
+› MIT лицензтэй санг хуулж, терминалаас|› MIT лицензтэй санг хуулж, терминалаас""")
+_display("hoog-3d-monolith", """Low bridge|Нам гүүр
+Lift cables|Өргөх тросс
+Counterweight|Эсрэг жин
+Clear passage|Чөлөөт гарц
+Road reopens|Зам дахин нээгдэнэ""")
+_display("industrial-flow-cutaway", """HOT FEED|ХАЛУУН ОРОЛТ
+360 °C   /   3 bar(g)|360 °C / 3 бар
+VAPOR|УУР
+Sieve tray|Шүүрэн тавцан
+CONDENSATION|КОНДЕНСАЦ
+Cooler trays|Сэрүүн тавцан
+SIDE DRAW|ХАЖУУГИЙН ГАРАЛТ
+Liquid fraction|Шингэн фракц
+How does one tower|Нэг цамхаг хэрхэн
+separate crude oil?|түүхий тосыг ялгадаг вэ?
+Heated crude enters|Халсан түүхий тос
+as a mix of liquid and vapor.|шингэн, уурын холимгоор орно.
+Vapor bubbles|Уур хөөсөрч
+through holes in each tray.|тавцангийн нүхээр өнгөрнө.
+Higher up, the vapor cools|Дээшлэхэд уур хөрч
+and some condenses.|зарим нь шингэрнэ.
+A side pipe draws off|Хажуугийн хоолой
+some of the liquid.|шингэний хэсгийг гаргана.
+Lighter fractions collect|Хөнгөн фракцууд
+higher in the tower.|цамхагийн дээд хэсэгт цуглана.""")
+_display("inflation-basket-shrink", """OATS|ОВЪЁОС
+THE $100|100 ДОЛЛАРЫН
+INFLATION|ИНФЛЯЦЫН
+TEST|ТУРШИЛТ
+JANUARY 1995|1995 ОНЫ 1-Р САР
+U.S. CPI-U   /   150.3|АНУ-ЫН ХҮИ / 150.3
+JANUARY 2026|2026 ОНЫ 1-Р САР
+U.S. CPI-U   /   325.252|АНУ-ЫН ХҮИ / 325.252
+IN 1995 DOLLARS|1995 ОНЫ ДОЛЛАРООР
+SAME PRICE|ИЖИЛ ҮНЭ
+COST PER GRAM|ГРАММЫН ҮНЭ
+U.S. CPI-U   /   JAN 1995 = 100|АНУ-ЫН ХҮИ / 1995.01 = 100
+CPI HEDGE|ИНФЛЯЦААС ХАМГААЛАХ
+CASH|БЭЛЭН МӨНГӨ
+BUYING POWER|ХУДАЛДАН АВАХ ЧАДВАР
+INFLATION TEST|ИНФЛЯЦЫН ТУРШИЛТ
+BUYING|ХУДАЛДАН АВАХ
+POWER|ЧАДВАР""")
+_display("iphone-spatial-reel", """NET AUTOPILOT YIELD|АВТОМАТ ЦЭВЭР ӨГӨӨЖ
+52% T-BILLS|52% ЗАСГИЙН ҮНЭТ ЦААС
+28% FX ROUTE|28% ВАЛЮТЫН ЗАМ
+20% OFFSET|20% НӨХӨН ТООЦОО
+TREASURY VAULT|САНГИЙН ХАДГАЛАМЖ
+AUTO|АВТО
+5.40% Instant APY|5.40% ЖИЛИЙН ӨГӨӨЖ
++$4,120 / mo|+$4,120 / сар
+GLOBAL FX ROUTER|ДЭЛХИЙН ВАЛЮТЫН ДАМЖУУЛАЛТ
+LIVE|ШУУД
+0.00% Cross-Border|0.00% ХИЛ ДАМНАСАН
+Settled in 80ms|80 мс-д тооцоо хийгдэв
+TAX HARVESTER|ТАТВАРЫН ТООЦОО
+VERIFIED|БАТАЛГААЖСАН
+Automated Offset|Автомат нөхөн тооцоо
+$9,840 Saved|$9,840 хэмнэв
+WARM STUDIO PBR · 2× RETINA LIVE UI|ДУЛААН СТУДИ · 2× RETINA ИНТЕРФЕЙС
+Mobile App Reels, Framed in 3D.|Гар утасны аппын 3D бичлэг.
+Nova AI · Rebalancing Vault|Nova AI · Сангийн тэнцвэржүүлэлт
+LIVE VOICE  ·  12ms neural synth|ШУУД ДУУ · 12 мс нийлэгжүүлэлт
+Live 60fps Voice Wave|60 кадр/сек дууны долгион
+12ms neural synth · spring morph|12 мс нийлэгжүүлэлт · уян хувиралт
+SPRING SWIPE CARDS|УЯН ШИЛЖДЭГ КАРТ
+Physics Carousel Deck|Физикт суурилсан эргэх картууд
+2× Retina HTML5 CanvasTexture|2× Retina HTML5 CanvasTexture
+AUTOPILOT RING · +38.4% YIELD|АВТОМАТ ЦАГИРАГ · +38.4% ӨГӨӨЖ
+REVENUE VELOCITY|ОРЛОГЫН ХУРД
+Live ring telemetry|Цагирагийн шууд хэмжилт
+Real-time voice wave|Бодит цагийн дууны долгион
+SCREEN TEXTURE|ДЭЛГЭЦИЙН ТЕКСТУР
+2× RETINA|2× RETINA
+Crisp HTML5 canvas|Тод HTML5 канвас
+PRODUCTION COST|ҮЙЛДВЭРЛЭЛИЙН ЗАРДАЛ
+$0 API|$0 API
+100% deterministic code|100% тогтмол үр дүнтэй код
+APPLE-GRADE MOBILE SHOWREEL|ДЭЭД ТҮВШНИЙ ГАР УТАСНЫ БИЧЛЭГ
+Warm Studio 3D.|Дулаан 3D студи.
+Live 60fps App UI.|60 кадр/сек аппын интерфейс.
+Dynamic Island voice waves, spring cards & dual-aspect export.|Dynamic Island дууны долгион, уян карт, хос харьцааны экспорт.
+Three.js Titanium|Three.js титан
+2× Retina Screen|2× Retina дэлгэц
+MIT Licensed|MIT лицензтэй
+DYNAMIC ISLAND · LIVE VOICE WAVE|DYNAMIC ISLAND · ДУУНЫ ДОЛГИОН
+12ms Neural Synth · 60fps Audio Bars|12 мс нийлэгжүүлэлт · 60 кадр/сек дууны багана
+SPRING SWIPE CARDS · 60FPS CANVAS|УЯН КАРТ · 60 КАДР/СЕК КАНВАС
+Dynamic Island хэсгийг 60 кадртай дууны|Dynamic Island хэсгийг 60 кадртай дууны
+SHIP APP REELS FROM CODE|КОДООС АППЫН БИЧЛЭГ ГАРГА
+Zero Mockup Templates.|Мокап загвар хэрэггүй.
+16:9 Keynote · 9:16 Reels · MIT Open Source|16:9 Танилцуулга · 9:16 Богино бичлэг · MIT нээлттэй эх""")
+_display("kinetic-stomp-drums", """STOP|ЗОГС
+SCROLLING.|ГҮЙЛГЭХЭЭ.
+DON'T BLINK · 100% DETERMINISTIC CODE|АНИВЧИХГҮЙ · 100% ТОГТМОЛ КОД
+WRITE|БИЧ
+ONE PROMPT.|НЭГ ЗААВАР.
+KICK|ИХ БӨМБӨР
+SNARE|БАГА БӨМБӨР
+HI-HAT|ХОС ЦАН
+RENDER|РЕНДЕРЛЭ
+60 FPS.|60 КАДР/СЕК.
+OWN YOUR|ӨӨРИЙН
+STUDIO.|СТУДИТЭЙ БОЛ.
+16:9 + 9:16 · MIT OPEN SOURCE · $0 API|16:9 + 9:16 · MIT НЭЭЛТТЭЙ ЭХ · $0 API
+API-ийн|API-ийн""")
+_display("lemmino-noir-dossier", """7 August 1888|1888 оны 8-р сарын 7
+MARTHA TABRAM|МАРТА ТАБРАМ
+George Yard Buildings|Жорж Ярдын байр
+Whitechapel, London|Уайтчапел, Лондон
+First-floor landing|Нэг давхрын шатны талбай
+WHITECHAPEL|УАЙТЧАПЕЛ
+GEORGE YARD|ЖОРЖ ЯРД
+Alfred Crow|Альфред Кроу
+John Reeves|Жон Рийвз
+“He did not then know|“Тэр тухайн үед
+whether the person was|тэр хүнийг амьд уу,
+alive or dead.”|нас барсан уу гэдгийг мэдээгүй.”
+The Times, 10 August 1888|Таймс, 1888 оны 8-р сарын 10""")
+_display("local-vs-cloud-stack", """0ms · Private|0 мс · Хувийн
+Two routes|Хоёр зам
+A prompt can travel or stay on the desk.|Заавар алсаар явах эсвэл төхөөрөмжид үлдэнэ.
+Off the desk|Төхөөрөмжөөс гадагш
+A remote request needs a network round trip.|Алсын хүсэлтэд сүлжээний хоёр талт зам хэрэгтэй.
+In transit|Дамжиж буй
+The prompt passes beyond the device.|Заавар төхөөрөмжөөс гадагш явна.
+Local inference adds no network round trip.|Дотоод тооцоололд сүлжээний тойрог байхгүй.""")
+_display("machine-cutaway-3d", """Inside a|Дотор бүтэц:
+Bulldozer|Бульдозер
+Lift cylinder|Өргөх цилиндр
+Blade|Түрэгч
+Piston rod|Поршений иш
+Barrel|Цилиндрийн их бие
+Piston|Поршень
+Retract|Татах
+Oil in|Тосны оролт
+Oil out|Тосны гаралт
+Rod pulls in|Иш дотогш татагдана
+Extend|Сунгах
+Rod pushes out|Иш гадагш түлхэгдэнэ""")
+_display("macmave-3d-mystery", """02:17 AM|02:17""")
+_display("magnates-corkboard", """DEPOSIT JOURNAL|ХАДГАЛАМЖИЙН ЖУРНАЛ
+MAIL REGISTER|ШУУДАНГИЙН БҮРТГЭЛ
+SHAREHOLDERS|ХУВЬЦАА ЭЗЭМШИГЧИД
+BANK LEDGER|БАНКНЫ ДЭВТЭР
+PAYMENT LOG|ТӨЛБӨРИЙН БҮРТГЭЛ
+BOX 409|ХАЙРЦАГ 409
+ORIN LTD|ОРИН ХХК
+FILE 02|ФАЙЛ 02
+QUAY INC|КУЭЙ КОМПАНИ
+ATLAS HOLDINGS|АТЛАС ХОЛДИНГ
+ATLAS   /   FINANCIAL STATEMENTS|АТЛАС / САНХҮҮГИЙН ТАЙЛАН
+EX. 02|БАРИМТ 02
+Independent Audit|Хөндлөнгийн аудит
+Cash on deposit|Хадгаламж дахь мөнгө
+Accounts receivable|Авлага
+Total assets|Нийт хөрөнгө
+SIGNATURE OF AUDITOR|АУДИТОРЫН ГАРЫН ҮСЭГ
+WIRE TRANSFER|МӨНГӨН ШИЛЖҮҮЛЭГ
+ORIGINATOR|ИЛГЭЭГЧ
+BENEFICIARY|ХҮЛЭЭН АВАГЧ
+ACCOUNT|ДАНС
+VALUE TIME|ТООЦООНЫ ЦАГ
+00:00:17  UTC|00:00:17 UTC
+USD|USD
+The Financial Record|Санхүүгийн мэдээ
+MORNING EDITION|ӨГЛӨӨНИЙ ДУГААР
+BUSINESS    /    MARKETS|БИЗНЕС / ЗАХ ЗЭЭЛ
+Atlas goes under|Атлас дампуурлаа
+Atlas headquarters before the bankruptcy filing.|Дампуурлын өргөдлийн өмнөх Атласын төв байр.
+P.O. BOX 409|ШУУДАНГИЙН ХАЙРЦАГ 409
+OWNERSHIP REGISTER|ӨМЧЛӨЛИЙН БҮРТГЭЛ
+ATLAS|АТЛАС
+LARCH CO|ЛАРЧ КОМПАНИ
+CLEARING BANK|ТООЦООНЫ БАНК
+BANK COPY|БАНКНЫ ХУУЛБАР
+ATLAS HQ|АТЛАСЫН ТӨВ
+MIDNIGHT LEDGER|ШӨНИЙН ДЭВТЭР
+Offshore Shell|Оффшор халхавч компани
+REPORTED CASH|ТАЙЛАГНАСАН МӨНГӨ
+Phantom Audit|Хуурамч аудит
+UNVERIFIED CASH|БАТАЛГААГҮЙ МӨНГӨ
+Midnight Wire|Шөнийн шилжүүлэг
+AMOUNT WIRED|ШИЛЖҮҮЛСЭН ДҮН
+POSTED|БҮРТГЭВ
+Collapse|Нуралт
+CASH LEFT|ҮЛДСЭН МӨНГӨ""")
+_display("military-toe-cards", """A THIRD|ГУРАВ ДАХЬ
+12 MEDICS|12 ЭМНЭЛГИЙН АЖИЛТАН
+4 MEDICS|4 ЭМНЭЛГИЙН АЖИЛТАН
+1 TRUCK|1 МАШИН
+2 TRUCKS|2 МАШИН
+3 TRUCKS|3 МАШИН""")
+_display("nautical-diagram-cutaway", """WHY|ЯАГААД
+THREE|ГУРВАН
+HULLS?|ИХ БИЕТЭЙ ВЭ?
+TRIMARAN|ТРИМАРАН
+Main hull|Үндсэн их бие
+Side floats|Хажуугийн хөвүүр
+MAIN HULL|ҮНДСЭН ИХ БИЕ
+Waterline|Усны шугам
+Cut here|Энд огтлох
+Engine room|Хөдөлгүүрийн өрөө
+AS IT LEANS|ХАЗАЙХАД
+Weight|Жин
+Buoyancy|Хөвөх хүч
+High side|Өндөр тал
+SAME FORCE|ИЖИЛ ХҮЧ
+Short lever arm|Богино мөр
+Longer lever arm|Урт мөр
+SLIM HULL|НАРИЙН ИХ БИЕ
+WIDE STANCE|ӨРГӨН СУУРЬ
+Starboard float|Баруун хөвүүр
+Port float|Зүүн хөвүүр
+Cross section|Хөндлөн огтлол
+Deeper float|Гүн хөвүүр""")
+_display("naval-convoy-chart", """5 ESCORTS|5 ДАГАЛДАГЧ
+17 AUG 1944|1944 ОНЫ 8-Р САРЫН 17
+2 ESCORTS|2 ДАГАЛДАГЧ
+18 AUG 1944|1944 ОНЫ 8-Р САРЫН 18
+17,537 GRT|17,537 БҮРТГЭЛИЙН ТОНН""")
+_display("old-vs-new-workflow", """Two routes|Хоёр зам
+One edit to deliver|Нэг засварыг хүргэх
+6 Hours|6 цаг
+The manual workflow|Гар ажиллагаатай урсгал
+4 Minutes|4 минут
+The direct workflow|Шууд ажлын урсгал
+5 h 56 min|5 цаг 56 минут
+Time saved per edit|Засвар бүрийн хэмнэсэн хугацаа""")
+_display("ops-room-track", """5 NM|5 далайн миль""")
+_display("organ-physiology-anim", """Red blood cell|Цусны улаан эс
+Transports oxygen|Хүчилтөрөгч зөөвөрлөнө
+from the lungs|уушгиас
+to body tissues.|биеийн эдэд.
+Contents of Blood|Цусны бүрэлдэхүүн
+55% Plasma|55% сийвэн
+45% Red Blood Cells|45% улаан эс
+<1% White Blood Cells|<1% цагаан эс
+and Platelets|ба ялтас
+Saphenous vein|Арьсан доорх вен
+Venous valve|Венийн хавхлага
+Opens as blood flows|Цус урсахад нээгдэнэ
+toward the heart.|зүрхний зүг.
+Closes to prevent|Сэргийлж хаагдана
+backflow.|буцах урсгалаас.
+Carries oxygen from the lungs|Уушгиас хүчилтөрөгчийг
+to the body’s tissues.|биеийн эдэд хүргэнэ.
+Opens for blood|Цусанд нээгдэнэ
+flowing toward|урсах үед
+the heart.|зүрхний зүг.""")
+_display("pharma-moa-whiteboard", """Stomach acid|Ходоодны хүчил
+HOW DOES|ХЭРХЭН
+Famotidine|Фамотидин
+(H2 blocker)|(H2 хориглогч)
+WORK?|ҮЙЛЧИЛДЭГ ВЭ?
++ Pharmacology|+ Эм судлал
+Histamine|Гистамин
+stimulates acid release|хүчил ялгаралтыг өдөөдөг
+Gastric acid|Ходоодны хүчил
+Parietal cell|Париетал эс
+ECL cell|ECL эс
+H2 receptor|H2 рецептор
+cAMP|cAMP
+Proton pump|Протоны шахуурга
+blocks H2 receptors|H2 рецепторыг хориглоно
+Less acid|Бага хүчил
+reduces acid release|хүчил ялгаралтыг бууруулна
+Parietal|Париетал
+cell|эс""")
+_display("pricing-tier-magnet", """Starter|Эхлэл
+Pro ★|Мэргэжлийн ★
+Decoy|Харьцуулах хувилбар
+Three offers|Гурван санал
+The architecture of a choice|Сонголтын бүтэц
+The decoy|Харьцуулах хувилбар
+A point of comparison|Харьцуулах цэг
+Center of pull|Татах төв
+The Pro tier|Мэргэжлийн багц
+Pro wins|Мэргэжлийн багц ялна
+Where the choices collect|Сонголт төвлөрөх газар""")
+_display("product-hunt-teaser", """Launch day|Нээлтийн өдөр
+The first votes click into place.|Эхний саналууд байрандаа орно.
+The climb|Өсөлт
+Brass ballots strike the plinth.|Гуулин санал сууринд бууна.
+Carry the one|Нэгийг шилжүүлэх
+The counter rolls through one hundred.|Тоолуур зууг давна.
+First place|Нэгдүгээр байр
+Product of the day.|Өдрийн шилдэг бүтээгдэхүүн.""")
+_display("prompt-to-profit-loop", """One spark|Нэг оч
+A research idea takes shape.|Судалгааны санаа бүрэлдэнэ.
+Five editions|Таван хувилбар
+One idea, five ways to tell it.|Нэг санаа, таван илэрхийлэл.
+The return|Буцах холбоо
+Reader questions feed the next draft.|Уншигчдын асуулт дараагийн нооргийг тэтгэнэ.
+Momentum|Эрч
+The next turn starts with material in hand.|Дараагийн алхам бэлэн материалаас эхэлнэ.""")
+_display("quantum-fluid-shader", """Loose grains|Сул мөхлөг
+A circular Chladni plate|Дугуй Хладни хавтан
+First contact|Эхний хүрэлт
+The driver sends a tone|Үүсгүүр авиа илгээнэ
+Quiet rings|Нам гүм цагираг
+A radial standing wave|Радиаль зогсонги долгион
+After the tone|Авиа дууссаны дараа
+The pattern stays|Хээ үлдэнэ""")
+_display("quiz-countdown-hook", """Find the gold|Алтыг ол
+Three sealed cubes|Гурван битүү шоо
+One clue|Нэг сэжүүр
+Count the neighbours|Хөршүүдийг тоол
+Five beats|Таван хэмнэл
+Make your choice|Сонголтоо хий
+Cube B|Б шоо
+The middle position|Дунд байрлал""")
+_display("quote-highlighter-reel", """The Margin|Хуудасны зах
+Remembers|Санана
+A FIELD JOURNAL|ТЭМДЭГЛЭЛИЙН ДЭВТЭР
+The Margin Remembers|Хуудасны зах санана
+for the person|чиний болж буй
+you are becoming.|тэр хүний төлөө.
+Mara Vale|Мара Вэйл
+Fictional journal author|Зохиомол тэмдэглэлийн зохиогч
+Pass it on|Цааш хуваалц""")
+_display("receipt-expose-scroll", """RUNNING TOTAL   $400|НИЙТ $400
+RUNNING TOTAL   $448|НИЙТ $448
+RUNNING TOTAL   $568|НИЙТ $568
+RUNNING TOTAL   $908|НИЙТ $908
+$400 STAY + $508 FEES|$400 БУУДАЛ + $508 ХУРААМЖ""")
+_display("saas-spatial-tour", """In register|Зэрэгцсэн
+Three sheets on one optical axis.|Нэг оптик тэнхлэг дээр гурван хуудас.
+Pull apart|Салгах
+A view between the layers.|Давхаргын хоорондох харагдац.
+The core|Цөм
+A prism of cobalt glass.|Кобальт шилэн призм.
+Realign|Дахин тэгшлэх
+Three apertures. One sightline.|Гурван нүх. Нэг харааны шугам.""")
+_display("side-hustle-scoreboard", """The load test|Ачааллын туршилт
+Five businesses face the same sales target.|Таван бизнес ижил борлуулалтын зорилготой.
+Under load|Ачаалалтай үед
+Every sale carries a time cost.|Борлуулалт бүр хугацаа шаарддаг.
+Room to scale|Өргөжүүлэх боломж
+Some models need more work with every order.|Зарим загварт захиалга бүр нэмэлт ажилтай.
+No. 1|№ 1
+Digital templates lead this example.|Энэ жишээнд дижитал загвар тэргүүлэв.""")
+_display("siege-fortress-diagram", """21 YEARS|21 ЖИЛ
+7 BASTIONS|7 БЭХЛЭЛТ""")
+_display("social-thread-viral", """First fold|Эхний нугалаа
+First repost|Эхний дахин түгээлт
+Cascade|Давалгаалсан түгээлт
+36 in flight|36 дамжиж буй""")
+_display("spatial-command-k", """Command K|Command K
+Two keys share a contact.|Хоёр товч нэг контакттай.
+Contact|Контакт
+The last millimetre closes the switch.|Сүүлийн миллиметрт хэлхээ холбогдоно.
+Fan out|Салаалах
+Five paths leave the switch.|Таван зам унтраалтаас сална.
+Release|Суллах
+The springs return to rest.|Пүршнүүд амарсан байрлалдаа орно.""")
+_display("speculative-ship-systems", """WHAT IS IT?|ЭНЭ ЮУ ВЭ?
+Q-CORE|Q ЦӨМ
+COIL A|A ОРООМОГ
+COIL B|B ОРООМОГ
+A  /  IDLE|A / ИДЭВХГҮЙ
+B  /  FIRING|B / ИДЭВХТЭЙ
+A  /  FIRING|A / ИДЭВХТЭЙ
+B  /  IDLE|B / ИДЭВХГҮЙ
+THRUST|ТАТАХ ХҮЧ
+CRUISE|ХЭВИЙН ГОРИМ
+BOOST|ӨСГӨЛТ
+BURN TIME|АЖИЛЛАХ ХУГАЦАА""")
+_display("split-timeline-heist", """NEVER SEEN|ДАХИН
+AGAIN|ХАРАГДААГҮЙ
+10 SECONDS|10 СЕКУНД
+EARLIER|ӨМНӨ""")
+_display("structural-load-sketch", """Backfill|Буцаан дүүргэлт
+Stem|Босоо хана
+Toe|Урд ул
+Heel|Арын ул
+Dry backfill|Хуурай дүүргэлт
+Resultant|Нийлбэр хүч
+Net thrust|Цэвэр түлхэлт
+Depth z|Гүн z
+p = kz|p = kz
+Shear|Хяргах хүч
+V = kz²/2|V = kz²/2
+Moment|Момент
+M = kz³/6|M = kz³/6
+Rebar|Арматур
+Sliding|Гулсалт
+Friction|Үрэлт
+Thrust|Түлхэлт
+Pivot|Тулгуур тэнхлэг
+Heel lift|Арын ул өргөгдөх
+Weight|Жин""")
+_display("token-senate-diagram", """The|Үр тарианы
+Grain|тухай
+Vote|САНАЛ
+Granary|Тарианы агуулах
+Harbor|Боомт
+14 May, Year XII|XII оны 5-р сарын 14
+For|Дэмжсэн
+Against|Эсэргүүцсэн
+Varro|Варро
+The Senate|Сенат
+For  12|Дэмжсэн 12
+Against  12|Эсэргүүцсэн 12
+For  13|Дэмжсэн 13""")
+_display("viral-retention-hook", """The three-second cliff.|Гурван секундийн босго.
+The drop|Уналт
+A pause with no reason to stay.|Үлдэх шалтгаангүй завсарлага.
+The hook|Анхаарал татах хэсэг
+Give the viewer a question.|Үзэгчид асуулт өг.
+The payoff|Үр дүн
+Carry the promise across.|Амласан зүйлээ хүргэ.""")
+_display("wealth-scale-skyscraper", """25 FLOORS|25 ДАВХАР
+$1 BILLION|$1 ТЭРБУМ
+HOW MANY CUBES?|ХЭДЭН ШОО ВЭ?
+$1 MILLION|$1 САЯ
+1 CUBE|1 ШОО
+$10 MILLION|$10 САЯ
+10 CUBES|10 ШОО
+$100 MILLION|$100 САЯ
+100 CUBES|100 ШОО
+40 CUBES PER FLOOR|ДАВХАР БҮРТ 40 ШОО
+1,000 CUBES|1,000 ШОО""")
