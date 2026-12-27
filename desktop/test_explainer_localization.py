@@ -1,0 +1,59 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import template_mn
+import explainer_localization as loc
+
+class LocalizationTests(unittest.TestCase):
+    def test_catalog_complete_and_cyrillic(self):
+        self.assertEqual(len(template_mn.MONGOLIAN_TITLES),133)
+        self.assertEqual(set(template_mn.MONGOLIAN_TAGLINES),set(template_mn.MONGOLIAN_TITLES))
+        for name,demo in template_mn.MONGOLIAN_TITLES.values():
+            self.assertRegex(name,r"[А-Яа-яӨөҮүЁё]")
+            self.assertRegex(demo,r"[А-Яа-яӨөҮүЁё]")
+
+    def test_safe_copy_preserves_source(self):
+        item={"id":"kurzgesagt-cosmos","titleEn":"Flat Vector Science Cosmos",
+              "demoTitleEn":"A Rainbow in a Crystal","duration":24}
+        source='<html lang="en"><head><title>A Rainbow in a Crystal</title></head><script type="module">const text="Can a single crystal make a rainbow?"; const frames=120;</script></html>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"styles"/item["id"]
+            (folder/"demo").mkdir(parents=True)
+            (folder/"style.json").write_text(json.dumps(item),"utf8")
+            (folder/"demo"/"index.html").write_text(source,"utf8")
+            path,report=loc.prepare_localized_demo(root,item["id"],root/"work")
+            self.assertEqual((folder/"demo"/"index.html").read_text("utf8"),source)
+            self.assertIn("const frames=120",path.read_text("utf8"))
+            self.assertIn("Ганц талст солонго үүсгэж чадах уу?",path.read_text("utf8"))
+            self.assertTrue(report["source_transcript_translated"])
+            self.assertFalse(report["all_visible_labels_verified"])
+
+    def test_summary_not_mislabeled_complete(self):
+        cues,exact=loc.narration_cues({"id":"macbook-3d-showcase","duration":24})
+        self.assertFalse(exact)
+        self.assertEqual(len(cues),1)
+        self.assertRegex(cues[0]["text"],r"[А-Яа-яӨөҮүЁё]")
+
+    def test_dub_uses_local_voice_and_exact_frame_duration(self):
+        import wave
+        from explainer_video import timed_mongolian_voice
+        from engine import OFFLINE_VOICE
+        def fake_audio(folder,i,line,voice,*args):
+            self.assertEqual(voice,OFFLINE_VOICE)
+            target=folder/f"line{i}.wav"
+            with wave.open(str(target),"wb") as w:
+                w.setparams((2,2,48000,0,"NONE",""))
+                w.writeframes(b"\x10\x00\x10\x00"*48000)
+            return target
+        with tempfile.TemporaryDirectory() as tmp,patch("engine.audio",side_effect=fake_audio):
+            root=Path(tmp)
+            voice,sub=timed_mongolian_voice({"voice":0,"speed":100},[{"start":.1,"end":.6,"text":"Монгол тайлбар."}],1,root,lambda:None)
+            with wave.open(str(voice),"rb") as w:
+                self.assertEqual(w.getnframes(),48000)
+                self.assertEqual(w.getframerate(),48000)
+            self.assertIn("Монгол тайлбар.",sub.read_text("utf-8-sig"))
+
+if __name__=="__main__":unittest.main()

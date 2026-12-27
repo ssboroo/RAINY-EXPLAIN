@@ -81,7 +81,7 @@ def launch(test=False):
         window.session=session
         window.dirty=False
         window.testing=test
-        window.setWindowTitle('RAINY EXPLAIN 6.0 Commercial')
+        window.setWindowTitle('RAINY EXPLAIN 6.1 · Obsidian Lime')
         if sys.platform=='win32':
             from PySide6.QtWidgets import QFileIconProvider
             from PySide6.QtCore import QFileInfo
@@ -90,7 +90,7 @@ def launch(test=False):
             window.setWindowIcon(app.windowIcon())
             # Native dark caption on supported Windows versions, retaining snap and resize.
             hwnd=ctypes.c_void_p(int(window.winId()))
-            for attr,value in [(20,1),(35,0x18100B),(36,0xD2F071)]:
+            for attr,value in [(20,1),(35,0x171210),(36,0x42F5D5)]:
                 v=ctypes.c_uint(value)
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd,attr,ctypes.byref(v),4)
         window.setContextMenuPolicy(Qt.NoContextMenu)

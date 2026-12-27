@@ -40,4 +40,10 @@ class SkillDirector(unittest.TestCase):
         self.assertIn("only the installed Explainer Video skill",infer.call_args.kwargs["system_prompt"])
         self.assertIn("SKILL STAGE 1",infer.call_args.args[0])
 
+    def test_strict_runtime_rejects_general_chat(self):
+        import local_runtime as rt
+        with patch.object(rt,"STRICT_VIDEO",True):
+            with self.assertRaisesRegex(ValueError,"Explainer Video"):
+                rt.infer("A generic request",{},lambda:None)
+
 if __name__=="__main__":unittest.main()

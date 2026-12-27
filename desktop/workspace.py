@@ -22,14 +22,14 @@ import explainer_video
 VIDEO_MODES=("explainer-video","explainer-demo","auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
 from neural import VOICE_PROFILES
-from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, FORMATS, assemble, check_lines, mix_audio, render
+from engine import RECORD_VOICE, audio, VOICES, DEFAULT_VOICE, OFFLINE_VOICE, FORMATS, assemble, check_lines, mix_audio, render
 from glyphs import MASKS
 from studio import storyboard
 
 ORIGIN = "https://rainy.invalid/"
 AUDIO = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
 def blank():
-    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=DEFAULT_VOICE, speed=100,
+    return dict(title="Шинэ төсөл", size=list(next(iter(FORMATS.values()))), voice=OFFLINE_VOICE, speed=100,
                 volume=14, music="", fade=12, captions=True, pitch=0, profile="neutral", pause=10,
                 voiceSchema=3, scenes=[])
 
@@ -67,6 +67,7 @@ def normalize(doc):
     if tuple(doc["size"]) not in FORMATS.values():
         raise ValueError("Видеоны хэмжээ буруу байна.")
     clean.update(size=doc["size"], captions=bool(doc.get("captions",True)), music=doc.get("music",""))
+    if doc.get("templateMode") in ("localized","custom"):clean["templateMode"]=doc["templateMode"]
     for key in ("template","recipe","mood"):
         value=doc.get(key)
         if isinstance(value,str) and value.strip():
@@ -541,12 +542,14 @@ class Session:
             self.progress=0
             try:
                 from explainer_director import create_project
-                return normalize(await asyncio.to_thread(create_project,args["title"],args["script"],self.check))
+                return normalize(await asyncio.to_thread(create_project,args["title"],args["script"],self.check,args.get("template","")))
             finally:
                 self.busy=False
         if action=="new":
             title,text,_=storyboard(args["title"],args["script"])
-            return fresh(title,text.splitlines())
+            doc=fresh(title,text.splitlines())
+            if args.get("template") in explainer_video.styles():doc.update(template=args["template"],templateMode="custom")
+            return doc
         if self.busy:
             raise ValueError("Боловсруулж байна.")
         if action=="reference":
@@ -728,8 +731,18 @@ async def run_editor(test=False):
                         await page.click('[data-tab="ai"]')
                         await page.click("#advancedEngines summary")
                         await page.wait_for_selector("#engines button:enabled")
-                        assert await page.locator("#engines button:enabled").count()==5+len(MODES)
-                        assert await page.locator("#type option").count()==10+len(MODES)
+                        # Skill-first installed editor: exact entry points, not
+                        # obsolete fixed engine counts from the previous interface.
+                        assert await page.locator('[data-engine="explainer-video"]:enabled').count()==1
+                        assert await page.locator('[data-engine="explainer-demo"]:enabled').count()==1
+                        assert await page.locator('#type option[value="explainer-video"]').count()==1
+                        assert await page.locator('#type option[value="explainer-demo"]').count()==1
+                        await page.click('[data-tab="templates"]')
+                        assert await page.locator("#templateGrid .templateCard").count()==133
+                        assert await page.locator("#templateGrid .templatePreview img").count()==133
+                        assert await page.locator(".logo img").get_attribute("src")=="logo.svg"
+                        assert await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--mint').trim()")=="#D5F542"
+                        await page.click('[data-tab="ai"]')
                         await page.screenshot(path="samples/engines/editor.png")
                         await page.click('[data-tab="script"]')
                         await page.click("#add")

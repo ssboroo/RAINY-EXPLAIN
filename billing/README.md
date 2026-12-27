@@ -41,7 +41,7 @@ docker compose exec billing cat /data/rainy-public.txt
 
 ## 2. Windows багц
 
-[GitHub Actions](https://github.com/ssboroo/RAINY-EXPLAIN/actions/workflows/studio.yml) → Run workflow дээр billing_origin талбарт PUBLIC_ORIGIN, issuer_public талбарт /data/rainy-public.txt доторх нийтийн 64 тэмдэгтийг оруулна. Өөр нууц утга GitHub-д оруулахгүй. Хоёр утгыг main салбарт commercial/billing-origin.txt болон commercial/rainy-public.txt файлуудаар хадгалж бас болно. Угсралт дуусахад RAINY-Explain-6.0-Commercial-Win64 багцыг авна. Туршилтын түр түлхүүртэй суулгацыг түгээдэггүй.
+[GitHub Actions](https://github.com/ssboroo/RAINY-EXPLAIN/actions/workflows/studio.yml) → Run workflow дээр billing_origin талбарт PUBLIC_ORIGIN, issuer_public талбарт /data/rainy-public.txt доторх нийтийн 64 тэмдэгтийг оруулна. Өөр нууц утга GitHub-д оруулахгүй. Хоёр утгыг main салбарт commercial/billing-origin.txt болон commercial/rainy-public.txt файлуудаар хадгалж бас болно. Угсралт дуусахад RAINY-Explain-6.1-Obsidian-Lime-Commercial-Win64 багцыг авна. Туршилтын түр түлхүүртэй суулгацыг түгээдэггүй.
 
 ## 3. Мэдэгдэл
 

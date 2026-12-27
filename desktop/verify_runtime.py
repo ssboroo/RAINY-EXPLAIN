@@ -11,6 +11,7 @@ import explainer_video as ev
 import explainer_director as director
 from workspace import Session,normalize
 from engine import RECORD_VOICE,OFFLINE_VOICE
+from explainer_localization import narration_cues,localize_html
 
 def probe(path):
     return json.loads(subprocess.check_output([str(rt.ROOT/"ffprobe.exe"),"-v","error",
@@ -76,11 +77,26 @@ def verify(output):
             assert all(len(tile)==2304 and max(tile)-min(tile)>30 for tile in tiles)
             assert tiles[0]!=tiles[1]
             report["engines"][name]=streams
-        # Source demo: never substitute a generated scene for the exact template.
-        demo=output/"original-template.mp4"
-        ev.run_render("kurzgesagt-cosmos",demo,[640,360],work,session.check,duration=1)
-        report["engines"]["original-template"]=probe(demo)
-        assert report["engines"]["original-template"][0]["codec_name"]=="h264"
+        # All source HTML copies can be localized, and a fully translated
+        # representative original must export actual Mongolian audio.
+        coverage=[]
+        for key,item in ev.styles().items():
+            text=(ev.ROOT/"styles"/item["id"]/"demo/index.html").read_text("utf8")
+            translated,meta=localize_html(text,item)
+            assert "RAINY_MN_UNTRANSLATED" in translated
+            assert meta["narration"]
+            coverage.append({"id":item["id"],"source_transcript_translated":meta["source_transcript_translated"]})
+        report["localized_templates"]=len(coverage)
+        report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
+        demo=output/"mongolian-template.mp4"
+        template=normalize(ev.demo_project("explainer:kurzgesagt-cosmos"))
+        template["size"]=[640,360]
+        assert narration_cues(ev.styles()[template["template"]])[1]
+        session.export(template,demo,"explainer-demo")
+        report["engines"]["mongolian-template"]=probe(demo)
+        assert [v["codec_name"] for v in report["engines"]["mongolian-template"]]==["h264","aac"]
+        assert demo.with_suffix(".wav").is_file() and demo.with_suffix(".srt").is_file()
+        assert "солонго" in demo.with_suffix(".srt").read_text("utf-8-sig").casefold()
         if rt.FROZEN:
             sample=dict(doc,size=[1920,1080])
             (output/"Rainy-Explainer.rainy").write_text(json.dumps(sample,ensure_ascii=False,indent=2),encoding="utf8")

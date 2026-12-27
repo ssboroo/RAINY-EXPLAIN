@@ -1,10 +1,16 @@
 """Offline Explainer Video adapter. A local LLM selects data, never executable code."""
 import json
+import base64
+import io
+from functools import lru_cache
 import re
 import shutil
 import tempfile
+import wave
+import math
 from pathlib import Path
 import local_runtime as rt
+from template_mn import localized_title,localized_demo_title,localized_tagline
 
 ROOT = rt.ROOT / "explainer-video"
 PREFIX = "explainer:"
@@ -26,10 +32,29 @@ def ready():
             and (ROOT/"node_modules/playwright-core/package.json").is_file()
             and bool(rt.NODE.is_file() or (not rt.FROZEN and shutil.which("node"))))
 
+@lru_cache(maxsize=150)
+def thumbnail(style_id):
+    # Use the first actual frame of the pinned upstream visual rather than an
+    # invented placeholder. Downsample once to keep the offline gallery small.
+    try:
+        from PIL import Image
+        path=ROOT/"docs/cards"/(style_id+".webp")
+        with Image.open(path) as image:
+            image.seek(min(2,getattr(image,"n_frames",1)-1))
+            frame=image.convert("RGB")
+            frame.thumbnail((170,96),Image.Resampling.LANCZOS)
+            out=io.BytesIO()
+            frame.save(out,format="JPEG",quality=78,optimize=True)
+        return "data:image/jpeg;base64,"+base64.b64encode(out.getvalue()).decode("ascii")
+    except (OSError,ValueError,EOFError,ImportError):
+        return ""
+
 def catalog():
-    return [dict(id=key, name=item["titleEn"], category="Explainer · "+CATEGORIES.get(item["station"],item["stationTitleEn"]),
-                 format="16:9 / 9:16 · 1080p", size=[1920,1080], blurb=item["taglineEn"],
-                 scenes=1, recipe="explainer-video", accent=item["palette"][0], license="MIT")
+    from explainer_localization import narration_cues
+    return [dict(id=key,name=localized_title(item),category=CATEGORIES.get(item["station"],"Монгол тайлбар"),
+                 format="16:9 / 9:16 · 1080p",size=[1920,1080],blurb=localized_tagline(item),
+                 scenes=1,recipe="explainer-video",accent=item["palette"][0],license="MIT",
+                 thumbnail=thumbnail(item["id"]),exactNarration=narration_cues(item)[1])
             for key,item in styles().items()]
 
 def choose(doc, check):
@@ -70,9 +95,18 @@ def choose(doc, check):
 
 def demo_project(key):
     from workspace import fresh
+    from explainer_localization import narration_cues
+    from engine import OFFLINE_VOICE
     item=styles()[key]
-    doc=fresh(item["titleEn"][:80], ["Эх загварын бэлэн жишээ."])
-    doc["template"]=key
+    cues,exact=narration_cues(item)
+    lines=[]
+    from studio import storyboard
+    title=localized_demo_title(item)[:80]
+    for cue in cues:
+        _,split,_=storyboard(title,cue["text"])
+        lines.extend(split.splitlines())
+    doc=fresh(title,lines)
+    doc.update(template=key,templateMode="localized",voice=OFFLINE_VOICE)
     return doc
 
 VISUALS = ("orbit","flow","chart","phone","product","route","waves","particles","action","coffee")
@@ -99,13 +133,26 @@ def direct(doc, style, check):
             check()
     return result
 
+def style_family(item):
+    title=(item.get("titleEn","")+" "+" ".join(item.get("tech",[]))).casefold()
+    for key,pattern in (
+        ("map",r"cartograph|map|atlas|topographic"),
+        ("data",r"chart|metric|data poster|scoreboard|bar chart|ranking"),
+        ("editorial",r"paper|halftone|editorial|ink|storybook|dossier"),
+        ("vector",r"flat vector|stick|doodle|whiteboard|vector animation"),
+        ("kinetic",r"kinetic|typography|poster|manifesto"),
+        ("interface",r"terminal|command|code diff|screen|app showcase|bento"),
+    ):
+        if re.search(pattern,title):return key
+    return "physical"
+
 def payload(doc, lengths, style, effects=None, shots=None, repair=0):
     item = styles()[style]
     # The original demo is distinct from a new user-authored film. Custom films
     # use the selected style's palette/category and Rainy's validated narration.
     return dict(title=doc["title"], id=item["id"], palette=item["palette"],
-                station=item["station"], order=item["order"], captions=doc["captions"], repair=repair, tech=item.get("tech",[]),
-                scenes=[dict(title=s["title"], text=s["subtitle"], effect=(effects or [x["effect"] for x in doc["scenes"]])[i], frames=n, shot=shots[i] if shots else None)
+                station=item["station"], order=item["order"], captions=doc["captions"], repair=repair, tech=item.get("tech",[]), family=style_family(item),
+                scenes=[dict(title=s["title"], text=s["subtitle"], metric=s.get("metric",""), effect=(effects or [x["effect"] for x in doc["scenes"]])[i], frames=n, shot=shots[i] if shots else None)
                         for i,(s,n) in enumerate(zip(doc["scenes"],lengths))])
 
 def run_render(target, path, size, work, check, audio=None, duration=None):
@@ -143,12 +190,102 @@ def master_audio(track,lengths,shots,work,check):
     return master
 
 
+def machine_translate_template(choice,work,check):
+    """Attempt complete on-device source-cue translation where curated text is unavailable.
+
+    The fallback never masquerades as a verified exact source translation.
+    """
+    from explainer_director import translate_caption
+    from explainer_localization import narration_cues
+    item=styles()[choice]
+    if narration_cues(item)[1] or not rt.installed_model():return None
+    node=str(rt.NODE) if rt.NODE.is_file() else shutil.which("node")
+    metadata=work/"source-meta.json"
+    inspect=Path(__file__).with_name("web")/"template_meta.mjs"
+    try:
+        rt.execute([node,str(inspect),str(ROOT),item["id"],str(metadata)],work,check,timeout=90,logname="source-meta.log")
+        data=json.loads(metadata.read_text("utf8"))
+        duration=float(data["duration"])
+        cues=[c for c in data["captions"] if c.get("text") and 0<=c["start"]<c["end"]<=duration+.1]
+        overlay=False
+        if not cues and data.get("narration"):
+            chunks=[x.strip() for x in re.split(r"(?<=[.!?])\s+",data["narration"]) if x.strip()]
+            if not chunks or len(chunks)>24:return None
+            words=[max(1,len(t.split())) for t in chunks]
+            total=sum(words)
+            elapsed=0
+            cues=[]
+            for text,w in zip(chunks,words):
+                cues.append({"start":duration*elapsed/total,"end":duration*(elapsed+w)/total,"text":text})
+                elapsed+=w
+            overlay=True
+        if not cues or len(cues)>30:return None
+        result=[]
+        for c in cues:
+            check()
+            source=c["text"]
+            result.append({"start":c["start"],"end":min(duration,c["end"]),
+                           "source":source,"text":translate_caption(source,check)})
+        if len(set(c["text"] for c in result))!=len(set(c["source"] for c in result)):return None
+        return {"cues":result,"overlay":overlay}
+    except InterruptedError:raise
+    except (ValueError,RuntimeError,OSError,KeyError,TypeError,AttributeError):
+        check()
+        return None
+
+
+def timed_mongolian_voice(doc,cues,seconds,work,check):
+    """Fit authored Mongolian narration to original scene timings, with no network TTS."""
+    from engine import audio,encoder,OFFLINE_VOICE,RECORD_VOICE,stamp
+    sample_rate=48000
+    n=round(seconds*sample_rate)
+    result=bytearray(n*4)
+    folder=work/"dub"
+    folder.mkdir()
+    speaker=doc.get("voice",OFFLINE_VOICE)
+    if not OFFLINE_VOICE<=speaker<RECORD_VOICE:speaker=OFFLINE_VOICE
+    subtitles=[]
+    for i,cue in enumerate(cues):
+        check()
+        start=max(0,round(float(cue["start"])*sample_rate))
+        end=min(n,round(float(cue["end"])*sample_rate))
+        if end<=start:continue
+        clip=audio(folder,i,cue["text"],speaker,doc["speed"],"",doc.get("profile","neutral"),doc.get("pitch",0))
+        with wave.open(str(clip),"rb") as src:
+            count=src.getnframes()
+            rate=src.getframerate()
+        target=end-start
+        ratio=max(1.0,(count/rate)/(target/sample_rate))
+        filters=[]
+        while ratio>2:
+            filters.append("atempo=2")
+            ratio/=2
+        if ratio>1.001:filters.append(f"atempo={ratio:.8f}")
+        filters += [f"apad=whole_len={target}",f"atrim=end_sample={target}"]
+        fitted=folder/f"fit{i}.wav"
+        rt.execute([encoder(),"-nostdin","-y","-v","error","-i",str(clip),"-af",",".join(filters),
+                    "-ar","48000","-ac","2","-c:a","pcm_s16le",str(fitted)],work,check,timeout=120,logname=f"dubfit-{i}.log")
+        with wave.open(str(fitted),"rb") as src:
+            data=src.readframes(target)
+        # All authored cues are sequential. Preserve the exact visual duration.
+        result[start*4:start*4+len(data)]=data
+        subtitles.append(f"{len(subtitles)+1}\n{stamp(start/sample_rate)} --> {stamp(end/sample_rate)}\n{cue['text']}\n\n")
+    voice=work/"voice.wav"
+    with wave.open(str(voice),"wb") as dst:
+        dst.setparams((2,2,sample_rate,0,"NONE",""))
+        dst.writeframes(result)
+    captions=work/"captions.srt"
+    captions.write_text("".join(subtitles),encoding="utf-8-sig")
+    return voice,captions
+
+
 def render(doc, path, prepared, check, progress, demo=False):
     from engine import install,mix_audio
     if not ready():raise ValueError("Explainer Video 133 загварын суулгац дутуу байна.")
     from explainer_director import category_and_style, shots as plan_shots, require
     if demo:
-        choice=choose(doc,check)
+        choice=doc.get("template")
+        if choice not in styles():raise ValueError("Монголчилсон 133 загвараас нэгийг сонгоно уу.")
     else:
         require()
         choice=category_and_style(doc["title"]+" "+" ".join(s["subtitle"] for s in doc["scenes"][:3]),check,doc.get("template",""))
@@ -158,8 +295,28 @@ def render(doc, path, prepared, check, progress, demo=False):
         work=Path(tmp)
         output=work/"film.mp4"
         if demo:
-            run_render(choice.removeprefix(PREFIX),output,doc["size"],work,check)
-            files=[]
+            # Never expose the English original. Localize a private copy, so
+            # upstream geometry, camera, timeline and relative assets stay intact.
+            from explainer_localization import prepare_localized_demo
+            dynamic=machine_translate_template(choice,work,check)
+            item=styles()[choice]
+            seconds=round(float(item.get("duration",24))*30)/30
+            node=str(rt.NODE) if rt.NODE.is_file() else shutil.which("node")
+            progress(10)
+            for attempt in range(3):
+                target,coverage=prepare_localized_demo(ROOT,choice,work/f"qa-{attempt}",dynamic=dynamic,repair=attempt)
+                try:
+                    rt.execute([node,str(ROOT/"core/render/readcheck.mjs"),str(target),"--aspect","both"],work,check,timeout=300,logname=f"localized-qa-{attempt}.log")
+                    break
+                except InterruptedError:raise
+                except RuntimeError:
+                    check()
+                    if attempt==2:raise
+            voice,captions=timed_mongolian_voice(doc,coverage["narration"],seconds,work,check)
+            master=master_audio(voice,[round(seconds*30)],[{"foley":"none"}],work,check)
+            progress(35)
+            run_render(target,output,doc["size"],work,check,master,seconds)
+            files=[(voice,path.with_suffix(".wav")),(captions,path.with_suffix(".srt"))]
         else:
             # SKILL steps 3–5: structured visual authoring, dual-aspect visual QA,
             # then frame-accurate Foley and -14 LUFS mastering.

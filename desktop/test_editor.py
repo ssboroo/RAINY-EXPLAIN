@@ -9,6 +9,7 @@ from creative_engine import browser_path
 from workspace import Session, mount
 from director import MODES
 from explainer_video import styles
+from template_mn import localized_demo_title
 
 # Legacy renderers remain available for existing editable projects; the new
 # automatic workflow and default export must use the single Explainer director.
@@ -46,13 +47,18 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     await page.wait_for_selector("#engines button",state="attached")
                     await expect(page.locator("#title")).to_have_value("Шинэ төсөл")
                     await expect(page.locator("#emptyStart")).to_be_visible()
+                    await expect(page.locator(".logo img")).to_have_attribute("src","logo.svg")
+                    self.assertEqual(await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--mint').trim()"),"#D5F542")
+                    self.assertGreater(await page.locator("#monitor").evaluate("e=>e.clientWidth"),await page.locator("#source").evaluate("e=>e.clientWidth"))
+                    self.assertGreater(await page.locator("#timeline").evaluate("e=>e.getBoundingClientRect().top"),await page.locator("#monitor").evaluate("e=>e.getBoundingClientRect().top"))
                     self.assertEqual(await page.evaluate("doc.scenes.length"),0)
                     await page.click('[data-tab="templates"]')
                     await expect(page.locator("#templateGrid .templateCard")).to_have_count(133)
+                    await expect(page.locator("#templateGrid .templatePreview img")).to_have_count(133)
                     template="explainer:kurzgesagt-cosmos"
                     await page.click(f'[data-template="{template}"]')
                     self.assertEqual(await page.evaluate("doc.template"),template)
-                    self.assertEqual(await page.input_value("#title"),styles()[template]["titleEn"][:80])
+                    self.assertEqual(await page.input_value("#title"),localized_demo_title(styles()[template])[:80])
                     await page.click("#export")
                     await expect(page.locator("#type")).to_have_value("explainer-demo")
                     await page.keyboard.press("Escape")
@@ -60,6 +66,7 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     await page.locator("#autoPlan").check()
                     await page.locator("#autoFilm").uncheck()
                     await page.fill("#idea","narny aimag 9:16")
+                    await page.select_option("#templateChoice",template)
                     await page.fill("#scriptBody","Дэлхий нарыг тойрон эргэдэг. Нар бол од.")
                     await page.click("#create")
                     await expect(page.locator("#importBox")).to_be_hidden()
@@ -68,8 +75,8 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(await page.input_value("#line"),"Дэлхий нарыг тойрон эргэдэг.")
                     self.assertEqual(await page.evaluate("doc.size"),[1080,1920])
                     self.assertTrue(await page.evaluate("doc.scenes.every(s=>s.explainerShot.subject==='planet' && s.explainerShot.source===s.subtitle)"))
-                    self.assertTrue(await page.evaluate("doc.template.startsWith('explainer:')"))
-                    self.assertGreaterEqual(decide.call_count,3)
+                    self.assertEqual(await page.evaluate("doc.template"),template)
+                    self.assertGreaterEqual(decide.call_count,2)
                     await page.click("#export")
                     await expect(page.locator("#type")).to_have_value("explainer-video")
                     await page.keyboard.press("Escape")
