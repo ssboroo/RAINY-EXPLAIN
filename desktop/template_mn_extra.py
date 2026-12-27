@@ -255,3 +255,125 @@ EXTRA_LABELS.update({
 "swiss-kinetic":{
 "ZÜRICH   /   TYPOGRAFISCHE STUDIEN":"ЦЮРИХ / ҮСГИЙН ДИЗАЙНЫ СУДАЛГАА","Set the":"ТОР","grid.":"ТОГТОО.","Bend the":"ШУГАМЫГ","rule.":"НУГАЛ.","Find the":"ЗАВСАР","interval.":"ОЛ.","Leave it":"НЭЭЛТТЭЙ","open.":"ОРХИ.","Tilt the":"ТЭНХЛЭГ","axis.":"ХАЗАЙЛГА.","Hold the":"ХҮЧНИЙ","tension.":"ТЭНЦВЭР.","Raster":"Тор","Bogen":"Нум","Abstand":"Завсар","Gegenform":"Эсрэг хэлбэр","Achse":"Тэнхлэг","Balance":"Тэнцвэр"},
 })
+
+# Fourth pass: exact metadata cues and separately tracked chapter-aligned
+# narration when the authored source has no timed caption metadata.
+PASS4_CAPTIONS={
+"macbook-3d-showcase":(
+(.35,4.75,"Meet explainer-video.","Explainer Video-той танилцаарай."),
+(5.35,9.75,"A product film takes shape on the display.","Дэлгэц дээр бүтээгдэхүүний видео бүтэж байна."),
+(10.35,14.75,"Built in the open on GitHub.","GitHub дээр нээлттэй хөгжүүлсэн."),
+(15.35,19.75,"Run one command to make your own.","Нэг команд ажиллуулаад өөрийн видеог хийгээрэй.")),
+"kinetic-data-poster":(
+(0,4,"2023 IN NUMBERS","2023 ОНЫ ТООН ҮЗҮҮЛЭЛТ"),
+(4,9,"Q4 LED THE YEAR","ДӨРӨВДҮГЭЭР УЛИРАЛ ТЭРГҮҮЛЭВ"),
+(9,14,"OF ALL 2023 DELIVERIES","2023 ОНЫ НИЙТ НИЙЛҮҮЛЭЛТЭЭС"),
+(14,19,"IF Q4 REPEATED FOUR TIMES","ДӨРӨВДҮГЭЭР УЛИРАЛ ДӨРӨВ ДАВТАГДВАЛ"),
+(19,24,"ON AVERAGE IN 2023","2023 ОНЫ ДУНДАЖ")),
+"coldfusion-empire":(
+(0,4.4,"How did a chip built for games end up training AI?","Тоглоомд зориулсан чип хэрхэн хиймэл оюун сургадаг болсон бэ?"),
+(4.4,9.2,"Think of a flight simulator. Every turn changes thousands of pixels.","Нислэгийн симуляторыг төсөөлье. Эргэлт бүр мянга мянган пикселийг өөрчилнө."),
+(9.2,14,"A graphics processor can work on many of those pixels at once.","График процессор олон пикселийг зэрэг боловсруулж чадна."),
+(14,19.2,"Learning to recognize a pigeon takes millions of calculations. Many can run in parallel.","Тагтааг таньж сурахад сая сая тооцоо хэрэгтэй. Олон тооцоог зэрэг хийж болно."),
+(19.2,24,"Now entire racks of graphics processors work together to train a single model.","Одоо график процессорын бүхэл тавиурууд нэг загварыг хамт сургадаг.")),
+"ponzi-pyramid-collapse":(
+(0,4,"Double your money? Who pays for that?","Мөнгөө хоёр дахин өсгөх үү? Үүнийг хэн төлөх вэ?"),
+(4,8,"Ben hands the promoter a hundred dollars.","Бен зохион байгуулагчид зуун доллар өгнө."),
+(8,12,"Ada invested first. She gets that cash.","Ада түрүүлж хөрөнгө оруулсан. Тэр уг мөнгийг авна."),
+(12,16,"Ada’s “profit” came straight from Ben.","Адагийн “ашиг” Бенээс шууд ирсэн."),
+(16,20,"Now nobody new is paying in.","Одоо шинээр мөнгө оруулах хүн алга."),
+(20,24,"There’s no cash left to pay Ben.","Бенд төлөх мөнгө үлдээгүй.")),
+"aviation-design-chronicle":(
+(0,5,"Imagine an airliner built to fly straight over the North Pole.","Хойд туйл дээгүүр шууд нисэх зорчигчийн онгоцыг төсөөлье."),
+(5,10,"Aurora needs fourteen rows of seats. With that load, the first design falls short.","Аврорад 14 эгнээ суудал хэрэгтэй. Тийм ачаалалтай эхний загварын нислэгийн зай хүрэлцэхгүй."),
+(10,15,"The designers keep the cabin and add eight metres to the wingspan.","Зохион бүтээгчид бүхээгийг хадгалж, далавчны өргөнийг найман метрээр нэмнэ."),
+(15,20,"Now the route from Alaska to Norway fits inside the range circle.","Одоо Аляскаас Норвеги хүртэлх зам нислэгийн хүрээнд багтана."),
+(20,24,"The same fourteen rows. One fewer stop.","Нөгөө л 14 эгнээ. Нэг зогсолтоор цөөн.")),
+"border-microcartography":(
+(0,3.6,"3 Countries Hidden Inside Other Countries","Бусад улсын дотор орших 3 улс"),
+(3.6,8.4,"Every road out of Lesotho leads into South Africa.","Лесотогоос гарах зам бүр Өмнөд Африк руу орно."),
+(8.4,13.2,"Italy surrounds San Marino on every side.","Итали Сан-Мариног бүх талаас хүрээлнэ."),
+(13.2,18.4,"Vatican City sits entirely inside Rome.","Ватикан хот Ромын дотор бүхэлдээ оршино."),
+(18.4,24,"Lesotho is nearly 500 times the size of San Marino.","Лесото Сан-Мариногоос бараг 500 дахин том.")),
+"nation-animated-chronicle":(
+(0,3.7,"Three powers eye the Polish–Lithuanian Commonwealth.","Гурван их гүрэн Польш-Литвийн хамтын улсыг сонирхоно."),
+(4.5,9.5,"Prussia, Russia and Austria each take a share.","Прусс, Орос, Австри тус бүр хэсгийг авна."),
+(9.5,14,"Prussia and Russia take more land.","Прусс, Орос дахин газар нутгийг авна."),
+(14,19.2,"The Commonwealth disappears from the map.","Хамтын улс газрын зургаас алга болно."),
+(19.2,24,"After 123 years, Poland regains independence.","123 жилийн дараа Польш тусгаар тогтнолоо сэргээнэ.")),
+"sports-telestrator":(
+(0,3.2,"Can a winger create a goal without touching the ball?","Жигүүрийн тоглогч бөмбөгөнд хүрэлгүй гоолын боломж үүсгэж чадах уу?"),
+(3.2,7.2,"Seven stays wide. Five blocks the pass inside.","Долоон дугаарт жигүүрт үлдэнэ. Тав дотогш дамжуулах замыг хаана."),
+(7.2,11.4,"Watch what happens if five follows the winger.","Тав жигүүрийн тоглогчийг дагахад юу болохыг хараарай."),
+(11.4,15.6,"As five moves across, ten can slip the ball through to nine.","Тав хажуу тийш шилжихэд арав бөмбөгийг ес рүү нэвтрүүлж чадна."),
+(15.6,20.4,"The keeper steps out. Nine picks the far corner.","Хаалгач урагш гарна. Ес алсын буланг сонгоно."),
+(20.4,24,"Seven made the goal without a touch.","Долоон дугаарт бөмбөгөнд хүрэлгүй гоолыг бүтээлээ.")),
+"geopolitics-chokepoint":(
+(.28,2.47,"Follow a tanker out of the Persian Gulf.","Персийн булангаас гарах нефть тээвэрлэгчийг дагая."),
+(2.55,5.16,"There’s only one way to the open sea.","Нээлттэй далай руу гарах ганц зам бий."),
+(5.35,8.32,"At Hormuz, ships travel in two lanes.","Ормузын хоолойд хөлгүүд хоёр урсгалаар явна."),
+(8.45,11.4,"Each is just two miles wide.","Тус бүр хоёр милийн өргөнтэй."),
+(11.65,14.26,"Look at the gap between Iran and Oman.","Иран ба Оманы хоорондох зайг харна уу."),
+(14.27,17.36,"At its narrowest, it’s just 21 miles.","Хамгийн нарийн хэсэг нь ердөө 21 миль."),
+(17.60,20.86,"In 2024, a fifth of the world’s oil passed through.","2024 онд дэлхийн нефтийн тавны нэг нь эндээр дамжжээ."),
+(21.02,23.90,"If tankers stall here, Asia feels the impact.","Тээвэрлэгчид энд саатвал Азид нөлөөлнө.")),
+}
+PASS4_UNTIMED={
+"casually-minimal-doodle":(
+(0,4,"We have too many meetings.","Бид хэт олон хурал хийдэг."),
+(4,8.5,"Let's meet about that.","Тэгвэл энэ талаар хуралдъя."),
+(8.5,14,"Most of the hour is spent waiting for Dave.","Нэг цагийн ихэнхийг Дэйвийг хүлээж өнгөрөөдөг."),
+(14,19.5,"In six meetings we made one decision. Same time next week?","Зургаан хурлаар ганц шийдвэр гаргалаа. Ирэх долоо хоногт энэ цагтаа юу?"),
+(19.5,24,"Sorry I'm late. I was in a meeting.","Хоцорсонд уучлаарай. Хуралтай байсан юм.")),
+"infographics-flat-motion":(
+(0,4.6,"This hundred-dollar bond pays four dollars a year.","Энэ 100 долларын бонд жилд дөрвөн доллар төлнө."),
+(4.6,9.2,"Could its current yield double from four percent to eight?","Одоогийн өгөөж нь 4 хувиас 8 хувь болж хоёр дахин өсөж болох уу?"),
+(9.2,14,"Imagine sellers outnumber buyers and the price falls.","Худалдагчид худалдан авагчдаас олон болж, үнэ буурлаа гэж төсөөлье."),
+(14,19,"At fifty dollars, the buyer still gets the same four dollars.","Үнэ 50 доллар болсон ч худалдан авагч нөгөө дөрвөн доллараа авна."),
+(19,24,"Four divided by fifty gives a current yield of eight percent.","Дөрвийг тавьд хуваавал одоогийн өгөөж 8 хувь.")),
+"system-arch-iso":(
+(0,4,"What happens when you open a profile twice?","Профайлыг хоёр удаа нээвэл юу болох вэ?"),
+(4,9,"NGINX sends the first request to the second API server.","NGINX эхний хүсэлтийг хоёр дахь API сервер рүү илгээнэ."),
+(9,14,"Redis has no copy yet, so the server reads the profile from PostgreSQL.","Redis-д хуулбар байхгүй тул сервер профайлыг PostgreSQL-ээс уншина."),
+(14,19,"The server caches the profile under the same user ID.","Сервер профайлыг ижил хэрэглэгчийн ID-аар кэшэд хадгална."),
+(19,24,"Open the profile again and Redis returns it without another database read.","Профайлыг дахин нээхэд Redis өгөгдлийн сангаас дахин уншилгүй буцаана.")),
+"wealth-compounding":(
+(0,3.2,"How much can one piece of a paycheck grow?","Цалингийн нэг хэсэг хэр их өсөж болох вэ?"),
+(3.2,7.2,"From a thousand dollars, spend eight hundred and set aside two hundred.","Мянган доллараас 800-г зарцуулж, 200-г хадгалъя."),
+(7.2,11.6,"Suppose it earns eight percent a year. Even the interest earns interest.","Жилд 8 хувийн хүү олдог гэж үзье. Хүү нь хүртэл дахин хүү олно."),
+(11.6,16.2,"In year ten, the interest alone overtakes the original deposit.","Арав дахь жилд зөвхөн хүү нь анхны хадгаламжаас давна."),
+(16.2,20.8,"With no new deposits, each decade more than doubles the balance.","Шинэ орлого нэмэлгүйгээр арван жил тутам үлдэгдэл хоёр дахинаас илүү өснө."),
+(20.8,24,"After forty years, that two hundred becomes about four thousand three hundred forty-five dollars.","40 жилийн дараа тэр 200 доллар ойролцоогоор 4,345 доллар болно.")),
+"vox-halftone":(
+(0,4.6,"Water and mountains hem in Vancouver.","Ванкуверыг ус, уулс хүрээлнэ."),
+(4.6,9,"A park takes up the tip of its downtown peninsula.","Хотын төвийн хойгийн үзүүрт цэцэрлэгт хүрээлэн бий."),
+(9,13.5,"Look at how the city fits homes along the water.","Хот усны эрэг дагуу орон сууцаа хэрхэн багтаасныг харъя."),
+(13.5,18.7,"Slim towers rise from low podiums lined with shops and homes.","Дэлгүүр, орон сууц бүхий намхан сууринаас нарийхан өндөр барилгууд сүндэрлэнэ."),
+(18.7,24,"One influence on Vancouver’s skyline came from across the Pacific, in Hong Kong.","Ванкуверын өндөр барилгын төрхөд Номхон далайн цаадах Хонконг нөлөөлжээ.")),
+"llm-transformer-3d":(
+(0,4,"How does a language model finish a sentence?","Хэлний загвар өгүүлбэрийг хэрхэн гүйцээдэг вэ?"),
+(4,8,"Each token starts with a vector of numbers.","Токен бүр тоон вектороор эхэлнэ."),
+(8,12.5,"Attention lets the word its draw on river for context.","Анхаарлын механизм англи хэлний its үгийг river үгтэй холбон нөхцөлийг ойлгуулна."),
+(12.5,17,"Layer after layer, the model updates these vectors.","Загвар давхарга бүрээр эдгээр векторыг шинэчилнэ."),
+(17,21.5,"Softmax turns the final scores into probabilities.","Softmax эцсийн оноонуудыг магадлал болгон хувиргана."),
+(21.5,24,"Here, the most likely next word is banks.","Энд хамгийн магадлалтай дараагийн үг нь banks буюу эрэг.")),
+}
+EXTRA_CAPTIONS.update(PASS4_CAPTIONS)
+EXTRA_UNTIMED.update(PASS4_UNTIMED)
+EXTRA_LABELS.update({
+"macbook-3d-showcase":{"3D product films from code.":"Кодоор хийсэн 3D бүтээгдэхүүний видео.","GitHub Stars":"GitHub од","Open Source":"Нээлттэй эх","Product film":"Бүтээгдэхүүний видео"},
+"kinetic-data-poster":{"The rise of Tesla":"Tesla-гийн өсөлт","Quarterly deliveries":"Улирлын нийлүүлэлт","Model mix":"Загварын эзлэх хувь","Annualized pace":"Жилийн төсөөлөл","The daily rhythm":"Өдрийн дундаж","TESLA DELIVERIES":"TESLA-ГИЙН НИЙЛҮҮЛЭЛТ","2023 BY QUARTER":"2023 ОН УЛИРЛААР","MODEL 3 AND Y":"MODEL 3 БА Y","ANNUAL PACE":"ЖИЛИЙН ТӨСӨӨЛӨЛ","2 MILLION VEHICLES":"2 САЯ АВТОМАШИН"},
+"coldfusion-empire":{"PC graphics":"Компьютерийн график","Parallel processing":"Зэрэгцээ боловсруулалт","Image recognition":"Зураг таних","The data center":"Өгөгдлийн төв","1990s":"1990-ЭЭД ОН","Pigeon":"Тагтаа"},
+"ponzi-pyramid-collapse":{"Ponzi":"Понзи"," in a Nutshell":" товчхондоо","Ben":"Бен"," puts in $100":" 100 доллар өгнө","Ada":"Ада"," gets paid":" мөнгө авна","Whose":"Хэний"," money?":" мөнгө вэ?","Deposits":"Орлого"," stop":" зогсоно","The ":"Системийн ","collapse":"нуран уналт"},
+"aviation-design-chronicle":{"Over the North Pole":"Хойд туйл дээгүүр","Inside Aurora":"Аврорагийн дотор","A longer wing":"Илүү урт далавч","The polar route":"Туйлын зам","Aurora II":"Аврора II","A U R O R A":"А В Р О Р А","14 ROWS":"14 ЭГНЭЭ","PASSENGER CABIN":"ЗОРЧИГЧИЙН БҮХЭЭГ","ALASKA":"АЛЯСКА","NORWAY":"НОРВЕГИ","NORTH POLE":"ХОЙД ТУЙЛ","NONSTOP RANGE":"ЗОГСОЛТГҮЙ НИСЛЭГИЙН ЗАЙ"},
+"border-microcartography":{"3 Countries":"3 УЛС","Hidden Inside":"ДОТОР ОРШИХ","Other Countries":"БУСАД УЛСЫН","Every road out of Lesotho":"Лесотогийн гарах зам бүр","leads into South Africa.":"Өмнөд Африк руу орно.","Italy surrounds San Marino":"Итали Сан-Мариног","on every side.":"бүх талаас хүрээлнэ.","Vatican City sits entirely":"Ватикан хот бүхэлдээ","inside Rome.":"Ромд оршино.","Lesotho is nearly 500 times":"Лесото бараг 500 дахин","the size of San Marino.":"Сан-Мариногоос том.","Lesotho":"Лесото","San Marino":"Сан-Марино","Vatican City":"Ватикан хот","South Africa":"Өмнөд Африк","Italy":"Итали","Rome":"Ром","30,355 km²":"30,355 км²","61 km²":"61 км²"},
+"nation-animated-chronicle":{"Poland":"Польш","First Partition":"Эхний хуваалт","Second Partition":"Хоёр дахь хуваалт","Third Partition":"Гурав дахь хуваалт","Poland returns":"Польш эргэн ирэв","Three powers eye":"Гурван их гүрэн сонирхоно","the Polish–Lithuanian Commonwealth.":"Польш-Литвийн хамтын улсыг.","Prussia, Russia and Austria":"Прусс, Орос, Австри","each take a share.":"тус бүр хэсгийг авна.","Prussia and Russia":"Прусс, Орос","take more land.":"дахин газар авна.","The Commonwealth":"Хамтын улс","disappears from the map.":"газрын зургаас алга болно.","After 123 years,":"123 жилийн дараа,","Poland regains independence.":"Польш тусгаар тогтнолоо сэргээнэ."},
+"sports-telestrator":{"POSITIONAL PLAY":"БАЙРЛАЛЫН ТОГЛОЛТ","HOLD THE WIDTH":"ӨРГӨН БАЙРЛАХ","DRAW THE MARKER":"ХАМГААЛАГЧИЙГ ТАТАХ","OPEN THE LANE":"ЗАМ НЭЭХ","THE FINISH":"ТӨГСГӨЛИЙН ЦОХИЛТ","THE DECOY RUN":"ХУУРМАГ ГҮЙЛТ","POSITIONAL":"БАЙРЛАЛЫН","PLAY":"ТОГЛОЛТ"},
+"geopolitics-chokepoint":{"The Strait of Hormuz":"Ормузын хоолой","Two lanes":"Хоёр урсгал","The narrowest point":"Хамгийн нарийн хэсэг","The ripple effect":"Дам нөлөө","Persian Gulf":"Персийн булан","Iran":"Иран","Oman":"Оман","Hormuz":"Ормуз","Asia":"Ази"},
+"casually-minimal-doodle":{"The problem":"Асуудал","The solution":"Шийдэл","The agenda":"Хэлэлцэх зүйл","The results":"Үр дүн","Dave":"Дэйв","May":"Тавдугаар сар","Time":"Цаг","Meetings":"Хурал","Decisions":"Шийдвэр","“We have":"“Бид","too many meetings.”":"хэт олон хурал хийдэг.”","“We have too many meetings.”":"“Бид хэт олон хурал хийдэг.”","“Let’s meet":"“Тэгвэл хуралдъя","about that.”":"энэ талаар.”","“Let’s meet about that.”":"“Тэгвэл энэ талаар хуралдъя.”","“Same time":"“Энэ цагтаа","next week?”":"ирэх долоо хоногт уу?”","“Same time next week?”":"“Ирэх долоо хоногт энэ цагтаа юу?”","In use":"Ашиглаж байна"},
+"infographics-flat-motion":{"The coupon":"Купон","The question":"Асуулт","The market":"Зах зээл","Half price":"Хагас үнэ","Current yield":"Одоогийн өгөөж","PER YEAR":"ЖИЛД","CURRENT YIELD":"ОДООГИЙН ӨГӨӨЖ","BOND PRICE":"БОНДЫН ҮНЭ"},
+"system-arch-iso":{"System Design Interview":"Системийн дизайны ярилцлага","Step by Step Guide":"Алхамчилсан заавар","The load balancer":"Ачаалал хуваарилагч","picks a server":"сервер сонгоно","A cache miss":"Кэшэд байхгүй","means a database read":"бол сангаас уншина","The server saves":"Сервер хадгална","a copy in Redis":"Redis-д хуулбарыг","A cache hit":"Кэшэд байвал","skips the database":"өгөгдлийн санг алгасна","Load Balancer":"Ачаалал хуваарилагч","Server pool":"Серверийн бүлэг","Cache":"Кэш","Database":"Өгөгдлийн сан","Skipped":"Алгассан","Client App":"Хэрэглэгчийн апп","Cached":"Кэшилсэн"},
+"wealth-compounding":{"The deposit":"Хадгаламж","The split":"Хуваарилалт","Interest on interest":"Хүүгийн хүү","Crossover":"Давж гарах нь","Four decades":"Дөрвөн арван жил","The result":"Үр дүн","HOW TO":"ХЭРХЭН","ACTUALLY":"БОДИТОЙ","BUILD":"БҮТЭЭХ","WEALTH":"ХӨРӨНГӨ","HOW TO ACTUALLY":"ХЭРХЭН БОДИТОЙ","BUILD WEALTH":"ХӨРӨНГӨ БҮТЭЭХ","ONE PAYCHECK":"НЭГ ЦАЛИН","INTEREST EARNS INTEREST":"ХҮҮ ДАХИН ХҮҮ ОЛНО","INTEREST":"ХҮҮ","EARNS INTEREST":"ХҮҮ ОЛНО","AT 8% A YEAR":"ЖИЛД 8%","NO NEW DEPOSITS":"ШИНЭ ХАДГАЛАМЖГҮЙ","8% A YEAR":"ЖИЛД 8%","YEAR ":"ОН ","ONE $200 DEPOSIT":"НЭГ 200 ДОЛЛАРЫН ХАДГАЛАМЖ","$200 DEPOSIT":"200 ДОЛЛАРЫН ХАДГАЛАМЖ","WHEN INTEREST":"ХҮҮ НЬ","PASSES $200":"200 ДОЛЛАР ДАВАХАД","WHEN INTEREST PASSES $200":"ХҮҮ 200 ДОЛЛАР ДАВАХАД"},
+"vox-halftone":{"The coast":"Эрэг","The peninsula":"Хойг","The waterfront":"Усны эрэг","The street":"Гудамж","The Pacific":"Номхон далай","Vancouver":"Ванкувер","Photograph by Rob Holland":"Зургийг Роб Холланд","Across the":"Номхон далайн","Pacific":"цаана","Hong Kong":"Хонконг"},
+"llm-transformer-3d":{"Inside an LLM":"Хэлний загварын дотор","Token embeddings":"Токены вектор","Self-attention":"Өөртөө анхаарах механизм","Transformer layers":"Трансформерын давхарга","The next token":"Дараагийн токен"},
+})

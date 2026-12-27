@@ -100,7 +100,7 @@ def translation_map(item:dict)->dict[str,str]:
 
 def narration_cues(item:dict)->tuple[list[dict],bool]:
     """Return original timed translated captions if exact map exists.
-    Other 130 templates return the translated source synopsis (not transcript).
+    Uncurated templates return the translated source synopsis (not transcript).
     """
     exact=EXACT_CAPTIONS.get(item["id"])
     if exact:

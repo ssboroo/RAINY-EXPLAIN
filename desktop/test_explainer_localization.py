@@ -32,16 +32,17 @@ class LocalizationTests(unittest.TestCase):
             self.assertFalse(report["all_visible_labels_verified"])
 
     def test_summary_not_mislabeled_complete(self):
-        cues,exact=loc.narration_cues({"id":"macbook-3d-showcase","duration":24})
+        cues,exact=loc.narration_cues({"id":"satire-punch-explainer","duration":24})
         self.assertFalse(exact)
         self.assertEqual(len(cues),1)
         self.assertRegex(cues[0]["text"],r"[А-Яа-яӨөҮүЁё]")
 
     def test_new_curated_batch_matches_source_and_has_ordered_timings(self):
         from explainer_video import styles,ROOT
-        from template_mn_extra import PASS3_CAPTIONS
-        self.assertGreaterEqual(len(PASS3_CAPTIONS),10)
-        for style_id,rows in PASS3_CAPTIONS.items():
+        from template_mn_extra import PASS3_CAPTIONS, PASS4_CAPTIONS, PASS4_UNTIMED
+        batch={**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED}
+        self.assertGreaterEqual(len(batch),25)
+        for style_id,rows in batch.items():
             with self.subTest(style=style_id):
                 item=styles()["explainer:"+style_id]
                 original=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
@@ -58,7 +59,7 @@ class LocalizationTests(unittest.TestCase):
                     previous=end
                 _,report=loc.localize_html(original,item)
                 self.assertTrue(report["source_transcript_translated"])
-                self.assertTrue(report["source_caption_timing_exact"])
+                self.assertEqual(report["source_caption_timing_exact"],style_id not in PASS4_UNTIMED)
                 self.assertEqual(len(report["narration"]),len(rows))
                 self.assertGreater(report["literal_replacements"],0)
                 self.assertFalse(report["all_visible_labels_verified"])

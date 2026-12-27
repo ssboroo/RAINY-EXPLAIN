@@ -108,18 +108,41 @@ def verify(output):
         # Compare the newly curated cues with the real upstream browser
         # metadata, not just text literals or the style catalog.
         if not rt.FROZEN:
-            from template_mn_extra import PASS3_CAPTIONS
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED
             inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
-            for style_id,cues in PASS3_CAPTIONS.items():
+            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED}.items():
                 meta=work/(style_id+"-source-meta.json")
                 rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
                            timeout=90,logname=style_id+"-metadata.log")
-                authored=json.loads(meta.read_text("utf8"))["captions"]
-                assert len(authored)==len(cues),(style_id,len(authored),len(cues))
-                for original,(start,end,source_text,translation) in zip(authored,cues):
-                    assert (abs(original["start"]-start)<.001 and abs(original["end"]-end)<.001
-                            and original["text"]==source_text),(style_id,original,source_text)
+                metadata=json.loads(meta.read_text("utf8"))
+                if style_id in PASS4_UNTIMED:
+                    # Complete narration text, not a claim of exact timestamps.
+                    assert metadata["narration"]==" ".join(c[2] for c in cues),(style_id,metadata["narration"])
+                else:
+                    authored=metadata["captions"]
+                    assert len(authored)==len(cues),(style_id,len(authored),len(cues))
+                    for original,(start,end,source_text,translation) in zip(authored,cues):
+                        assert (abs(original["start"]-start)<.001 and abs(original["end"]-end)<.001
+                                and original["text"]==source_text),(style_id,original,source_text)
                 print("Verified source cue metadata",style_id,len(cues),flush=True)
+            # Collect actual suppressed text at 12 key samples in BOTH ratios.
+            # This is a diagnostic queue, not a claim of full frame coverage.
+            from explainer_localization import prepare_localized_demo
+            audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
+            queues={}
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED}:
+                dest=work/("labels-"+style_id)
+                target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
+                out=work/(style_id+"-labels.json")
+                try:
+                    rt.execute([node,str(audit),str(ev.ROOT),str(target),str(out)],work,session.check,
+                               timeout=90,logname=style_id+"-labels.log")
+                    queues[style_id]=json.loads(out.read_text("utf8"))
+                except InterruptedError:raise
+                except (RuntimeError,TimeoutError,OSError,ValueError) as error:
+                    queues[style_id]={"audit_error":str(error)[:500]}
+                print("Mongolian display audit",style_id,json.dumps(queues[style_id],ensure_ascii=False),flush=True)
+            (output/"localization-audit.json").write_text(json.dumps(queues,ensure_ascii=False,indent=2),"utf8")
         report["localized_templates"]=len(coverage)
         report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
         demo=output/"mongolian-template.mp4"
