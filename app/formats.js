@@ -48,12 +48,22 @@ function planText(t){
   });
   return {desc:'Таны эхээр үүсгэв',rows};
 }
+function splitImported(text,kind,title,duration){
+  const copy=String(text).trim();
+  if(copy.length<=550)return [item(copy,kind,title,duration)];
+  const parts=[];
+  for(const v of chunks(copy,400)){
+    if(parts.length&&parts.at(-1).length+v.length+1<=500)parts[parts.length-1]+=' '+v;
+    else parts.push(v);
+  }
+  return parts.map((v,i)=>item(v,kind,title?title+' · '+(i+1):shortTitle(v),duration?duration*v.length/copy.length:0))
+}
 function fromData(d){
   if(Array.isArray(d?.stories)){
-    return d.stories.map(s=>item([s.narration||s.facts||s.highlights||s.deck||s.headline||s.topic].flat().join(' '),'motion',s.headline||s.topic));
+    return d.stories.flatMap(s=>splitImported([s.narration||s.facts||s.highlights||s.deck||s.headline||s.topic].flat().join(' '),'motion',s.headline||s.topic));
   }
   if(!Array.isArray(d?.scenes))throw Error('Үзэгдлийн жагсаалт олдсонгүй.');
-  return d.scenes.map((s,i)=>{
+  return d.scenes.flatMap((s,i)=>{
     if(d.rainy===2){
       const it=item(s.text,s.kind,s.title,s.duration,s.id,s.photo);
       if(Array.isArray(s.part)&&s.part.length===2&&s.part.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&s.part[0]<s.part[1])it.part=s.part;
@@ -66,7 +76,7 @@ function fromData(d){
     }
     let t=s.beats?.map(b=>b.say).filter(Boolean).join(' ')||s.lines?.map(l=>l.text).join(' ')||s.narration||s.text;
     if(!t)throw Error('Унших тайлбаргүй үзэгдэл байна · '+(i+1));
-    return item(String(t).replace(/[|*]/g,' ').replace(/\s+/g,' '),s.beats?'science':s.shots?'stick':'lesson',s.title||s.shots?.find(x=>x.text)?.text||s.chapter,s.duration);
+    return splitImported(String(t).replace(/[|*]/g,' ').replace(/\s+/g,' '),s.beats?'science':s.shots?'stick':'lesson',s.title||s.shots?.find(x=>x.text)?.text||s.chapter,s.duration);
   });
 }
 async function readFile(file){

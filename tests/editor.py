@@ -1,3 +1,4 @@
+from wait_ui import until
 import sys,shutil,os,base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -29,18 +30,18 @@ with sync_playwright() as p:
         page.screenshot(path='checks/home.png')
         page.locator('#prompt').fill("Яагаад гаригууд нарыг тойрон эргэдэг вэ?")
         page.locator('#generate').click()
-        page.wait_for_function("scenes.length===4 && scenes[0].id===96 && !!asset")
+        until(page,"scenes.length===4 && scenes[0].id===96 && !!asset")
         page.locator('#prompt').fill('Хар нүхний гэрэл')
         page.locator('#generate').click()
-        page.wait_for_function("scenes[0].id===85 && !!asset")
+        until(page,"scenes[0].id===85 && !!asset")
         page.locator('#tall').click()
-        page.wait_for_function("screenCanvas.width===1080 && !!asset")
+        until(page,"screenCanvas.width===1080 && !!asset")
         page.screenshot(path='checks/portrait.png')
         page.locator('#wide').click()
-        page.wait_for_function('screenCanvas.width===1920 && !!asset')
+        until(page,'screenCanvas.width===1920 && !!asset')
         page.locator('#example').click()
         page.locator('#generate').click()
-        page.wait_for_function("scenes.length===4 && scenes[0].kind==='stick'")
+        until(page,"scenes.length===4 && scenes[0].kind==='stick'")
         page.locator('#copy').click()
         assert page.locator('#reel button').count()==5
         page.locator('#undo').click()

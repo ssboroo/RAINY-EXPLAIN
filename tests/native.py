@@ -1,3 +1,4 @@
+from wait_ui import until
 import os,json,sys,time,subprocess,shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -23,17 +24,17 @@ try:
         page.screenshot(path='Validation/start.png')
         page.locator('#prompt').fill('Нэг. Хоёр. Гурав.')
         page.locator('#generate').click()
-        page.wait_for_function('scenes.length===3 && !!asset')
+        until(page,'scenes.length===3 && !!asset')
         page.locator('#tall').click()
         page.locator('#size').select_option('720p')
         page.evaluate('async()=>{scenes[0].kind="stick";scenes[1].kind="science";await go(0,true)}')
         page.locator('#listen').click()
-        page.wait_for_function('!!previewAudio && !busy',timeout=80000)
+        until(page,'!!previewAudio && !busy',timeout=80000)
         page.wait_for_timeout(450)
         page.evaluate('stop()')
         page.screenshot(path='Validation/studio.png')
         page.locator('#export').click()
-        page.wait_for_function('!busy',timeout=180000)
+        until(page,'!busy',timeout=180000)
         print('Output status',page.locator('#note').inner_text())
         assert page.locator('#folder').is_visible()
         path=next((dest/'Videos').glob('*.mp4'))
@@ -43,7 +44,7 @@ try:
         page.locator('#export:enabled').wait_for(timeout=40000)
         assert page.evaluate('scenes.length===3 && aspect==="9:16"')
         page.locator('#file').set_input_files({'name':'storyboard.yaml','mimeType':'text/plain','buffer':'scenes:\n  - id: demo\n    beats:\n      - say: "Гэрлийн хурд."'.encode()})
-        page.wait_for_function("scenes.length===1 && scenes[0].text==='Гэрлийн хурд.'")
+        until(page,"scenes.length===1 && scenes[0].text==='Гэрлийн хурд.'")
         browser.close()
         print('Packaged Windows UI, draft, YAML, speech preview and portrait MP4 OK')
 finally:

@@ -125,6 +125,7 @@ function stop(){
 async function go(i,changed=false,focus=true){
   if(!scenes[i]||busy)return;
   stop();if(changed){invalidate();persist()}
+  if(pos!==i)dirty=false;
   pos=i;panel(focus);
   const p=timing(),c=p.clips[pos];
   await paint(c.start+Math.min(1.7,c.dur*.23),p);
@@ -170,7 +171,7 @@ async function visual(s){
   if(asset&&asset.id===id&&asset.aspect===aspect&&asset.light===light)return asset;
   const key=cycleMedia();
   let now={id,aspect,light};
-  if(s.kind==='template'&&!light&&glOk){
+  if(s.kind==='template'&&!light&&HTMLScriptElement.supports?.('importmap')&&(glOk||!/WebGLRenderer|createPhysicalWorld|createThreeScene|getContext[(]['"]webgl/.test(data.scenes[row.id]))){
     status('Загвар нээж байна…');
     const frame=document.createElement('iframe');frame.tabIndex=-1;
     let init='('+installMongolian.toString()+')('+JSON.stringify({text:row.text,title:row.title})+','+JSON.stringify(aspect)+');';
@@ -217,6 +218,11 @@ function drawAt(t,p){
     }catch(e){asset.stage=null;asset.lightMode=true;st=null;console.warn(e)}
   }
   if(!st)paintGraphic(s,tau,asset?.img,k);
+  if(s.kind==='template'&&s.title&&s.title!==data.catalog[s.id-1]?.title){
+    const by=s.id===119&&sceneTime>=4&&sceneTime<8.5?h*.25:h*.054;
+    box(w*.1,by,w*.8,h*.11,15,'#0c1023da');
+    typeBlock(s.title,w*.5,by+h*.055,w*.75,h*.1,Math.min(w,h)*.053,'#ffffff');
+  }
   subtitle(subt.text);
   if(!busy){
     if(k!==pos){pos=k;panel();dirty=false}
@@ -312,7 +318,7 @@ async function boot(){
   importMap=JSON.stringify({imports});
   let test=document.createElement('canvas').getContext('webgl2');
   glOk=!!test&&HTMLScriptElement.supports?.('importmap');test?.getExtension('WEBGL_lose_context')?.loseContext();
-  $('simple').checked=!glOk;
+  $('simple').checked=false;
   cats.forEach((s,i)=>$('cat').add(new Option(s,i)));
   $('cat').onchange=gallery;$('search').oninput=gallery;
   $('wide').onclick=$('tall').onclick=e=>{
