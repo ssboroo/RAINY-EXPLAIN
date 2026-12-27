@@ -4,6 +4,7 @@ on:
     paths:
       - 'desktop/**'
       - 'commercial/rainy-public.txt'
+      - 'commercial/owner-test-public.txt'
       - 'commercial/billing-origin.txt'
       - 'commercial/serial6.py'
       - 'commercial/stage6.py'
@@ -158,7 +159,7 @@ jobs:
           python commercial/stage6.py smoke "$env:LOCALAPPDATA\Programs\RainyVideoStudio\RAINY-Video-Studio.exe"
           if ($LASTEXITCODE) {throw 'Activation gate failed'}
       - name: Verify installed Explainer Video skill and Mongolian exports without external network
-        if: steps.license.outputs.mode == 'test'
+        if: steps.license.outputs.mode == 'test' || steps.license.outputs.mode == 'owner-test'
         timeout-minutes: 20
         run: |
           $homeDir="$env:LOCALAPPDATA\Programs\RainyVideoStudio"
@@ -190,7 +191,7 @@ jobs:
             }
           }
       - name: Open installed editor and render MP4 with Mongolian audio
-        if: steps.license.outputs.mode == 'test'
+        if: steps.license.outputs.mode == 'test' || steps.license.outputs.mode == 'owner-test'
         timeout-minutes: 20
         run: |
           Remove-Item sample.mp4,sample.srt -ErrorAction SilentlyContinue
@@ -232,7 +233,18 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: steps.license.outputs.mode == 'test'
+        if: steps.license.outputs.mode == 'owner-test'
+        with:
+          name: RAINY-Explain-6.1-Obsidian-Lime-Owner-Test-Win64
+          compression-level: 0
+          path: |
+            release/*.exe
+            release/SHA256.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.mode == 'test' || steps.license.outputs.mode == 'owner-test'
         with:
           name: Rainy-Studio-Preview
           path: samples/

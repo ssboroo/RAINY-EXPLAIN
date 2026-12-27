@@ -14,7 +14,13 @@ def stage():
     if origin and not re.fullmatch(r'https://[a-z0-9.-]+(?::\d{1,5})?',origin):raise ValueError('Expected HTTPS billing origin')
     pinned=ROOT/'commercial/rainy-public.txt'
     if not seller and pinned.is_file():seller=pinned.read_text().strip()
-    if seller:
+    owner_file=ROOT/'commercial/owner-test-public.txt'
+    owner=owner_file.read_text().strip() if owner_file.is_file() else ''
+    if owner:
+        if seller or origin:raise ValueError('Owner test and commercial configuration must be separate')
+        if not re.fullmatch('[0-9a-f]{64}',owner) or len(set(owner))<8:raise ValueError('Invalid owner-test public key')
+        seller=owner
+    elif seller:
         if not origin:raise ValueError('Set RAINY_BILLING_ORIGIN')
         if not re.fullmatch('[0-9a-f]{64}',seller) or len(set(seller))<8:raise ValueError('Expected rainy-public.txt contents only')
     else:
@@ -25,7 +31,7 @@ def stage():
             (ROOT/'test-activation.tmp').write_text(order['serial'],encoding='ascii')
     (ROOT/'desktop/trust6.py').write_text('PUBLIC=bytes.fromhex("'+seller+'")\nORIGIN='+repr(origin)+'\n',encoding='ascii')
     (ROOT/'dist/EULA.txt').write_text((ROOT/'commercial/EULA.mn.txt').read_text('utf8'),encoding='utf-8-sig')
-    with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('mode='+('test' if (ROOT/'test-activation.tmp').exists() else 'seller'),file=out)
+    with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('mode='+('owner-test' if owner else 'test' if (ROOT/'test-activation.tmp').exists() else 'seller'),file=out)
 
 def expire_trial():
     import time
@@ -57,6 +63,22 @@ def smoke(app):
         data.write_bytes(original)
         probe(0)
         print('Tested trial, valid and invalid license on installed app.')
+    elif (ROOT/'commercial/owner-test-public.txt').is_file():
+        # This CI-only test validates both active and expired trial on the
+        # owner-key package, then restores the original active trial for
+        # offline renderer tests. User licenses are signed outside CI.
+        import trial6
+        device=pc()
+        folder=lic.directory()
+        original=trial6.read(folder,device,PUBLIC)
+        assert original is not None
+        try:
+            expire_trial()
+            probe(6)
+        finally:
+            trial6.write(folder,original,device,PUBLIC)
+        probe(0)
+        print('Verified owner test package gate; device-bound owner serial signed separately.')
     else:
         expire_trial()
         probe(6)
