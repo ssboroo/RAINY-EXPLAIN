@@ -117,6 +117,7 @@ function reel(){
 function panel(focus=true){
   const s=scenes[pos];selected=s.kind==='template'?data.catalog[s.id-1]:null;
   $('name').textContent=s.title||modes[s.kind];$('group').textContent=selected?String(selected.i).padStart(3,'0')+'   /   '+cats[selected.cat]:modes[s.kind];
+  if(film.solo){$('group').textContent='Олон замт эвлүүлэг';$('name').textContent=$('projectName').value}
   $('sceneNo').textContent='Үзэгдэл '+pad(pos+1);
   $('script').value=s.text;$('title').value=s.title;$('duration').value=+s.duration.toFixed(2);$('kind').value=s.kind;
   $('length').textContent=s.text.length+' / 650';$('original').hidden=!selected;$('attach').hidden=s.kind!=='photo';
@@ -293,7 +294,7 @@ async function toggle(sound=false){
       panel();lock(false);notice('Монгол дуу бэлэн боллоо.');
     }
     const p=timing();
-    if(clock>=p.duration-.01||$('play').dataset.first==='1'||sound&&!film.clips.length)clock=sound?0:p.clips[pos].start;
+    if(clock>=p.duration-.01||$('play').dataset.first==='1'||sound&&!film.clips.length)clock=sound||film.solo?0:p.clips[pos].start;
     delete $('play').dataset.first;
     const token=++runId;playing=true;$('play').textContent='Ⅱ';$('play').ariaLabel='Зогсоох';
     const audio=sound?previewAudio:null;

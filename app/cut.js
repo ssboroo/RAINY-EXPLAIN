@@ -243,6 +243,7 @@ function syncClip(){
   const c=focusClip();$('clipProps').hidden=!c;$('clipEmpty').hidden=!!c;
   $('clipTitle').textContent=c?clipLabel(c):'Клип сонгоно уу';
   if(!c)return;
+  if($('clipPane').dataset.selected!==c.id){$('clipPane').scrollTop=0;$('clipPane').dataset.selected=c.id}
   let type=clipType(c),aud=c.lane<0;
   $('cvVisual').hidden=aud;$('cvMedia').hidden=type==='text';$('cvText').hidden=type!=='text';
   for(let e of document.querySelectorAll('.cvTime'))e.hidden=!['audio','video'].includes(type)||c.still!=null;
@@ -326,7 +327,7 @@ function filmRows(p){
         drag(e,(dx,dy,event)=>{
           if(!moved){if(Math.hypot(dx,dy)<3)return;remember();moved=true}
           if(left||right){
-            let u=left?bound(snap(a+dx/k),Math.max(0,a-(c.reverse?900:initial.off/initial.speed)),end-1/30):a;
+            let u=left?bound(snap(a+dx/k),Math.max(0,a-(!['video','audio'].includes(clipType(c))||c.reverse?900:initial.off/initial.speed)),end-1/30):a;
             let v=right?bound(snap(end+dx/k),a+1/30,c.reverse?end+initial.off/c.speed:900):end;
             Object.assign(c,sliceClip(initial,u-a,v-a));
           }else{
@@ -507,6 +508,7 @@ function bindFilm(){
   $('readSrt').onclick=()=>$('srtFile').click();
   $('srtFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f&&f.size<1e6)addSubtitles(await f.text())};
   $('mic').onclick=microphone;
+  $('projectName').addEventListener('input',()=>{if(film.solo)$('name').textContent=$('projectName').value});
   $('addVideo').onclick=()=>{selectBin(true);$('bringInput').click()};
   const localImage=$('addImage').onclick;
   $('addImage').onclick=()=>{if(film.solo){selectBin(true);$('bringInput').click()}else localImage()};
