@@ -29,7 +29,7 @@ function mp4(samples,config,w,h,fps){
 async function encode(canvas,duration,draw,progress,aborted){
   const w=canvas.width,h=canvas.height,fps=30,n=Math.round(duration*fps),samples=[];
   let config,error;
-  const opts={codec:'avc1.420028',width:w,height:h,framerate:fps,bitrate:8000000,latencyMode:'realtime',avc:{format:'avc'}};
+  const opts={codec:'avc1.420028',width:w,height:h,framerate:fps,bitrate:8000000,latencyMode:'quality',avc:{format:'avc'}};
   if(!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(opts)).supported)throw Error('MP4 кодлогч олдсонгүй. Windows хувилбарыг ашиглана уу.');
   const enc=new VideoEncoder({output(chunk,meta){
     config=meta.decoderConfig?.description||config;
@@ -41,7 +41,7 @@ async function encode(canvas,duration,draw,progress,aborted){
     for(let i=0;i<n;i++){
       if(aborted())return;
       if(error)throw error;
-      draw(i/fps);
+      await draw(i/fps);
       const frame=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps)});
       enc.encode(frame,{keyFrame:i%60===0});frame.close();
       if(i%4===0||enc.encodeQueueSize>5){progress(i/n); do{await new Promise(r=>setTimeout(r,4))}while(enc.encodeQueueSize>5&&!error&&!aborted())}

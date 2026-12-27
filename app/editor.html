@@ -3,14 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: blob:; img-src data: blob:; style-src 'unsafe-inline'; frame-src 'self' data: blob:; media-src blob: data:; connect-src blob: data:; worker-src blob:;">
-<title>Rainy Explain</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: blob:; img-src data: blob:; style-src 'unsafe-inline'; frame-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src blob:;">
+<title>Rainy Explain Studio</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header>
  <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b></div>
- <span class="local"><i></i> Дотоод горим</span>
+
+ <span class="local"><i></i><span id="localLabel">Офлайн студи</span></span>
+ <button id="open" class="minor">Нээх</button>
+ <input hidden id="file" type="file" accept=".json,.rainy,.yaml,.yml,.txt,.md">
+ <button id="project" class="minor">Төсөл хадгалах</button>
+ <select id="format" aria-label="Нэмэлт формат"><option value="">Бусад формат</option><option value="srt">Хадмал · SRT</option><option value="open">OpenVibeCut · JSON</option><option value="gve">GVE · TSX</option><option value="cue">CueStudio · JSON</option><option value="blen">Blen · MD</option></select>
+ <select id="size" aria-label="Нягтрал"><option>1080p</option><option>720p</option></select>
  <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
 </header>
 <main>
@@ -25,13 +31,32 @@
   <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div></div>
   <div id="stage"><canvas width="1920" height="1080" id="screen" aria-label="Хөдөлгөөнт видеоны урьдчилсан дүрслэл"></canvas><div id="message" role="status">Загвар ачаалж байна…</div></div>
   <div class="controls"><button id="play" aria-label="Тоглуулах" disabled>▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span></div>
-  <div class="writer">
-   <div class="row"><label for="script">Монгол тайлбар</label><button id="original">Жишээг сэргээх</button></div>
-   <textarea id="script" maxlength="480" rows="3" spellcheck="false" placeholder="Энд тайлбараа бичнэ үү."></textarea>
-   <div class="row end"><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 3 2.3 6.8L19 12l-6.7 2.2L10 21l-2.3-6.8L1 12l6.7-2.2ZM19 2v6m-3-3h6"/></svg>AI-аар загвар сонгох</button><label id="voiceWrap" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label><span id="length"></span></div>
+
+  <div class="row reelhead"><strong id="totalScenes">Үзэгдлүүд</strong><button id="add">＋ Нэмэх</button>
+   <button id="copy">Хувилах</button><button id="back" title="Зүүн тийш зөөх">←</button><button id="forward" title="Баруун тийш зөөх">→</button>
+   <button id="remove">Хасах</button><button id="undo">↶ Буцаах</button><button id="redo" aria-label="Дахин хийх">↷</button>
   </div>
-  <div id="note" role="status"></div>
+  <nav id="reel" aria-label="Үзэгдлийн дараалал"></nav>
+  <div class="row foot"><span id="note" role="status"></span><button id="folder" hidden>Хавтас нээх</button></div>
  </article>
+ <section id="panel">
+   <div class="row"><h2>Зохиол</h2><button id="example">Жишээ</button></div>
+   <textarea id="prompt" maxlength="5000" rows="4" placeholder="Сэдэв эсвэл эхээ бичээрэй. Жишээ нь, Нарны аймгийн гарагууд"></textarea>
+   <button id="generate" class="primary">✧  Үзэгдэл үүсгэх</button>
+   <div class="hint">Сэдвээр жишээ олох эсвэл эхээ өгүүлбэрээр нь хуваана.</div>
+   <div class="row sect"><h2 id="sceneNo">Үзэгдэл 01</h2><button id="original">Жишээг сэргээх</button></div>
+   <label for="kind">Дүрслэл</label>
+   <select id="kind"><option value="template">Сангийн загвар</option><option value="motion">Хөдөлгөөнт гарчиг</option><option value="lesson">Хичээлийн самбар</option><option value="science">Шинжлэх ухаан</option><option value="stick">Хүүхэлдэйн хөтлөгч</option><option value="chart">Тоон үзүүлэлт</option><option value="photo">Миний зураг</option></select>
+   <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   <button id="attach" class="minor" hidden>Зураг сонгох</button>
+   <label for="title">Гарчиг</label><input id="title" maxlength="88" class="input">
+   <div class="row"><label for="script">Монгол тайлбар</label><span id="length"></span></div>
+   <textarea id="script" maxlength="650" rows="4" spellcheck="false"></textarea>
+   <div class="row"><button id="ai">Загвар тааруулах</button><label class="seconds"><input id="duration" type="number" min="1" max="90" step=".5"> сек</label></div>
+   <div class="row toggles"><label><input type="checkbox" id="captions" checked> Хадмал</label><label id="voiceWrap" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label></div>
+   <div class="row"><label><input id="simple" type="checkbox"> Хөнгөн горим</label><button id="listen" hidden>▷ Сонсох</button></div>
+   <div class="hint" id="mode"></div>
+ </section>
 </main>
 <div id="sandbox" aria-hidden="true"></div>
 <script type="text/plain" id="notices">@LICENSE@</script>

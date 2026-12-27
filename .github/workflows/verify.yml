@@ -1,4 +1,4 @@
-name: Rainy Explain · 133
+name: Rainy Explain Studio · Windows
 on:
   push:
     branches: [rainy-explain-mn-133, main]
@@ -134,27 +134,57 @@ jobs:
           path: voice
       - name: Prepare offline dependencies
         run: |
-          pip install --disable-pip-version-check --prefer-binary pywebview==5.4 pyinstaller==6.14.2 numpy==1.26.4 onnxruntime==1.22.1 imageio-ffmpeg==0.6.0
+          pip install --disable-pip-version-check --prefer-binary pyyaml==6.0.2 playwright==1.55.0 pyinstaller==6.14.2 numpy==1.26.4 onnxruntime==1.22.1 imageio-ffmpeg==0.6.0
           python -c "import imageio_ffmpeg,shutil;shutil.copyfile(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
-      - name: Verify Mongolian voice and MP4
-        run: |
-          $env:PATH="$pwd;$env:PATH"
-          python tests/native.py --voice
       - name: Build portable editor
         run: |
           pyinstaller --noconfirm --clean --windowed --onedir --name Rainy-Explain --collect-all onnxruntime --add-data "out/Rainy-Explain-MN.html;out" --add-binary "ffmpeg.exe;." rainy.py
           Copy-Item voice dist/Rainy-Explain/voice -Recurse
-          Copy-Item README.md dist/Rainy-Explain/
-      - name: Check packaged WebView2 and export bridge
-        timeout-minutes: 3
-        run: |
-          $p = Start-Process "dist/Rainy-Explain/Rainy-Explain.exe" -ArgumentList "--self-test" -PassThru -Wait
-          if ($p.ExitCode -ne 0 -or !(Test-Path "rainy-verified.txt")) { throw "Window failed its smoke test" }
-          Get-Content rainy-verified.txt
+          Copy-Item README.md,THIRD_PARTY.md dist/Rainy-Explain/
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: Windows-host
           path: dist/Rainy-Explain/
           compression-level: 3
           retention-days: 2
+      - run: python -u tests/native.py dist/Rainy-Explain/Rainy-Explain.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-QA
+          path: |
+            Validation/*.png
+            Validation/Videos/*.mp4
+  setup:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Rainy-Explain-133-Windows-x64
+          path: package
+      - name: Create installer and test installed app
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler tools/setup.iss
+          if ($LASTEXITCODE) { throw "Compiler failed" }
+          $p=Start-Process release/Rainy-Explain-Studio-2.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed" }
+          pip install playwright==1.55.0
+          python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio\Rainy-Explain.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rainy-Setup
+          path: release/*.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Installed-QA
+          path: |
+            Validation/*.png
+            Validation/Videos/*.mp4

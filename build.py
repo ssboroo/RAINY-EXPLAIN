@@ -93,7 +93,7 @@ for line in (A/'mn.txt').read_text(encoding='utf8').splitlines():
     scene=imports(scene,'/'+p.relative_to(E).as_posix())
     assert 'from "/core/' not in scene and 'from "three"' not in scene
     scenes[sid]=localize(i,scene)
-    preview=Path('stats')/f'{i:03}.webp'
+    preview=Path('verified-previews')/f'{i:03}.webp'
     rows.append(dict(i=i,id=sid,title=title,text=txt,tags=tags,cat=int(o['station'][:2]),duration=o['duration'],colors=o['palette'],image=previews.get(str(i)) or (b64(preview.read_bytes()) if preview.exists() else '')))
 assert len(scenes)==len(rows)==len(metadata)==133
 model=train(rows)
@@ -103,9 +103,9 @@ glossary=dict(line.split('=',1) for line in (A/'glossary.txt').read_text(encodin
 payload=pack(dict(glossary=glossary,catalog=rows,modules=modules,scenes=scenes,model=model,latin=LATIN_WORDS))
 html=(A/'editor.html').read_text(encoding='utf8')
 html=html.replace('/*STYLE*/',(A/'style.css').read_text(encoding='utf8'))
-js='\n'.join((A/f).read_text(encoding='utf8') for f in ('labels.js','movie.js','editor.js'))
+js='\n'.join((A/f).read_text(encoding='utf8') for f in ('motion.js','labels.js','movie.js','formats.js','draw.js','editor.js'))
 html=html.replace('/*APP*/',js.replace('</script>','<\\/script>')).replace('@PAYLOAD@',payload)
-html=html.replace('@LICENSE@','\n'.join(p.read_text(encoding='utf8') for p in (E/'LICENSE',three/'LICENSE')))
+html=html.replace('@LICENSE@','\n'.join(p.read_text(encoding='utf8') for p in (E/'LICENSE',three/'LICENSE',Path('THIRD_PARTY.md'))))
 dest=out/'Rainy-Explain-MN.html'
 dest.write_text(html,encoding='utf8')
 print('Templates:',len(rows),'Previews:',sum(bool(x['image']) for x in rows),'Features:',len(model),'Size:',dest.stat().st_size)

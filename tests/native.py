@@ -1,21 +1,52 @@
-import base64, sys, tempfile, subprocess
+import os,json,sys,time,subprocess,shutil
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from rainy import Export,encoder
-from narration import spoken
-assert "гурав" in spoken("3")
-with tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'Бичлэг.mp4'
-    jpg=subprocess.check_output([encoder(),'-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','-'])
-    e=Export()
-    r=e._start(path,1,['Өнөөдөр үүлтэй.'] if '--voice' in sys.argv else [])
-    assert 'frames' in r,r
-    for _ in range(r['frames']): assert e.frame(base64.b64encode(jpg))
-    assert e.finish(True)
-    cmd=[encoder(),'-loglevel','error','-i',str(path),'-map','0:v']
-    if '--voice' in sys.argv:cmd+=['-map','0:a']
-    subprocess.check_call(cmd+['-f','null','-'])
-    saved=path.read_bytes()
-    e._start(path,1,[])
-    assert not e.finish(True) and path.read_bytes()==saved
-    print('MP4 OK',len(saved))
+from playwright.sync_api import sync_playwright
+dest=Path('Validation')
+dest.mkdir(exist_ok=True)
+urlfile=dest/'test-url'
+urlfile.unlink(missing_ok=True)
+exe=Path(sys.argv[1]).resolve()
+proc=subprocess.Popen([str(exe),'--test'])
+try:
+    for _ in range(100):
+        if urlfile.exists() and urlfile.stat().st_size>15:break
+        if proc.poll() is not None:raise ValueError('start failed')
+        time.sleep(.4)
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
+        page=browser.new_page(viewport={'width':1366,'height':800})
+        page.on('pageerror',lambda e:print('ERROR',str(e)[:320]))
+        page.on('console',lambda m:print('ERROR',m.text[:180]) if m.type=='error' else None)
+        page.goto(urlfile.read_text())
+        page.locator('#export:enabled').wait_for(timeout=45000)
+        assert page.locator('#voice').is_checked() and page.locator('#listen').is_visible() and page.locator('.card').count()==133
+        page.screenshot(path='Validation/start.png')
+        page.locator('#prompt').fill('Нэг. Хоёр. Гурав.')
+        page.locator('#generate').click()
+        page.wait_for_function('scenes.length===3 && !!asset')
+        page.locator('#tall').click()
+        page.locator('#size').select_option('720p')
+        page.evaluate('async()=>{scenes[0].kind="stick";scenes[1].kind="science";await go(0,true)}')
+        page.locator('#listen').click()
+        page.wait_for_function('!!previewAudio && !busy',timeout=80000)
+        page.wait_for_timeout(450)
+        page.evaluate('stop()')
+        page.screenshot(path='Validation/studio.png')
+        page.locator('#export').click()
+        page.wait_for_function('!busy',timeout=180000)
+        print('Output status',page.locator('#note').inner_text())
+        assert page.locator('#folder').is_visible()
+        path=next((dest/'Videos').glob('*.mp4'))
+        cmd=[str(exe.parent/'_internal'/'ffmpeg.exe'),'-v','error','-i',str(path),'-map','0:v','-map','0:a','-f','null','-']
+        subprocess.check_call(cmd)
+        page.reload()
+        page.locator('#export:enabled').wait_for(timeout=40000)
+        assert page.evaluate('scenes.length===3 && aspect==="9:16"')
+        page.locator('#file').set_input_files({'name':'storyboard.yaml','mimeType':'text/plain','buffer':'scenes:\n  - id: demo\n    beats:\n      - say: "Гэрлийн хурд."'.encode()})
+        page.wait_for_function("scenes.length===1 && scenes[0].text==='Гэрлийн хурд.'")
+        browser.close()
+        print('Packaged Windows UI, draft, YAML, speech preview and portrait MP4 OK')
+finally:
+    proc.terminate()
+    log=dest/'studio.log'
+    if log.exists():print(log.read_text(encoding='utf8')[-1800:])
