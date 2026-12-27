@@ -53,14 +53,14 @@ async function api(route,body=null,extra={}){
   try{r=await fetch(route,{method:'POST',body:typeof body==='string'||body instanceof Blob||body instanceof Uint8Array?body:body==null?null:JSON.stringify(body),headers:{'X-Rainy':'1',...extra}})}
   catch{throw Error('Дотоод програмтай холбогдсонгүй. Rainy Explain-ийг дахин нээнэ үү.')}
   if(!r.ok){let msg=await r.json().catch(()=>({}));throw Error(msg.error||'Дотоод ажиллагаа амжилтгүй боллоо.')}
-  return route==='preview'?r:await r.json();
+  return ['samples','preview'].includes(route)?r:await r.json();
 }
 function report(e){console.error(e);notice(/[а-яөү]/i.test(e.message)?e.message:'Файлаа шалгаад дахин оролдоно уу.')}
 function dimensions(){let s=$('size').value==='720p'?[1280,720]:[1920,1080];return aspect==='9:16'?s.reverse():s}
 function project(){
   const opts={};
   for(let [k,d] of Object.entries(options))opts[k]=typeof d==='boolean'?$(k).checked:typeof d==='number'?+$(k).value:$(k).value;
-  return {rainy:3,aspect,prompt:$('prompt').value,scenes,captions:$('captions').checked,pos,options:opts,manual,picks,media:usedMedia(scenes,bed,media),bed};
+  return {rainy:4,film,aspect,prompt:$('prompt').value,scenes,captions:$('captions').checked,pos,options:opts,manual,picks,media:usedMedia(scenes,bed,media),bed};
 }
 function persist(){
   clearTimeout(saveTimer);
@@ -77,6 +77,10 @@ function remember(){
 function timing(){
   const clips=[],rows=[];
   let f=0;
+  if(film.solo){
+    let frames=Math.max(1,Math.round((filmEnd()||5)*30)),duration=frames/30;
+    return {frames,duration,clips:[{start:0,end:duration,dur:duration,cues:[0]}],rows:[{index:0,text:'',frames,start:0,end:duration}]};
+  }
   scenes.forEach((s,i)=>{
     const start=f,lines=chunks(s.text,aspect==='16:9'?76:51);if(!lines.length)lines.push('');
     const count=Math.max(lines.length,Math.round(s.duration*30)),cues=[];
@@ -87,25 +91,27 @@ function timing(){
     });
     clips.push({start:start/30,end:f/30,dur:(f-start)/30,cues});
   });
+  const n=Math.round(filmEnd()*30);
+  if(n>f){rows.push({index:scenes.length-1,text:'',frames:n-f,start:f/30,end:n/30});f=n}
   return {rows,clips,frames:f,duration:f/30};
 }
 function reel(){
   const nav=$('reel'),p=timing();
-  $('totalScenes').textContent='Үзэгдэл · '+scenes.length;
+  $('totalScenes').textContent=film.solo?'Клип · '+film.clips.length:'Үзэгдэл · '+scenes.length;
   const old=nav.scrollLeft;nav.replaceChildren();
   scenes.forEach((s,i)=>{
     let b=document.createElement('button');b.setAttribute('aria-pressed',i===pos);b.draggable=true;
     const img=s.kind==='photo'?s.photo:s.kind==='template'&&data.catalog[s.id-1]?.image?'data:image/webp;base64,'+data.catalog[s.id-1].image:'';
     if(img){let a=new Image();a.src=img;b.append(a)}
     const no=document.createElement('span'),l=document.createElement('b');l.textContent=s.title||modes[s.kind];no.textContent=pad(i+1)+'  ·  '+Number(p.clips[i].dur.toFixed(1))+' сек';
-    b.append(no,l);b.onclick=()=>go(i);
+    b.append(no,l);b.onclick=()=>{focusId='';pane('scene');go(i)};
     b.ondragstart=e=>e.dataTransfer.setData('application/x-rainy',String(i));
     b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();let k=e.dataTransfer.getData('application/x-rainy');if(/^\d+$/.test(k))move(+k,i)};
     nav.append(b);
   });
   nav.scrollLeft=old;tracks(p);
   $('seek').max=p.duration;$('total').textContent=fmt(p.duration);
-  $('back').disabled=pos===0;$('forward').disabled=pos===scenes.length-1;$('remove').disabled=scenes.length<2;
+  $('back').disabled=pos===0;$('forward').disabled=pos===scenes.length-1;$('remove').disabled=scenes.length<2&&!focusClip();$('add').disabled=film.solo;
   $('undo').disabled=!historyList.length;$('redo').disabled=!future.length;
 }
 function panel(focus=true){
@@ -117,7 +123,7 @@ function panel(focus=true){
   $('wide').setAttribute('aria-pressed',aspect==='16:9');$('tall').setAttribute('aria-pressed',aspect==='9:16');
   for(let b of document.querySelectorAll('.card'))b.setAttribute('aria-pressed',+b.dataset.id===selected?.i);
   syncPanel();reel();
-  if(focus)$('reel').children[pos]?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(focus&&!film.solo&&tab!=='clip')$('reel').children[pos]?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function invalidate(){
   voiceTimes=null;
@@ -134,12 +140,12 @@ async function go(i,changed=false,focus=true){
   if(pos!==i||changed){dirty=false;chosen=-1}
   pos=i;panel(focus);
   const p=timing(),c=p.clips[pos];
-  await paint(c.start+Math.min(1.7,c.dur*.23),p);
+  try{await paint(film.solo?0:c.start+Math.min(1.7,c.dur*.23),p)}catch(e){report(e);status('');$('export').disabled=false}
   $('play').dataset.first='1';
 }
 async function choose(row,keep=!!scenes[pos].custom||dirty||scenes[pos].kind!=='template'||!!scenes[pos].layers?.length){
   if(busy)return;
-  remember();let old=scenes[pos];
+  remember();if(film.solo){film.solo=false;pane('scene')}let old=scenes[pos];
   if(keep){
     let hit=rankParts(old.text).find(x=>x.r.i===row.i);
     const first=!old.custom;
@@ -152,7 +158,7 @@ async function choose(row,keep=!!scenes[pos].custom||dirty||scenes[pos].kind!=='
 }
 function changeSet(rows,index=0){
   if(!rows.length||rows.length>limit)throw Error('1–40 үзэгдэл оруулна уу. Том эхийг хэсэгчилнэ үү.');
-  remember();scenes=rows;dirty=false;chosen=-1;pane('scene');return go(index,true);
+  remember();film.solo=false;focusId='';scenes=rows;dirty=false;chosen=-1;pane('scene');return go(index,true);
 }
 function move(i,to){
   if(busy||!scenes[i]||!scenes[to])return;
@@ -160,9 +166,11 @@ function move(i,to){
 }
 function restore(d){
   let files=usedMedia(d.scenes,d.bed,d.media||{});
+  const restored=parseFilm(d.film);
+  clearFilmCache();film=restored;selectBin(film.solo);syncClip();
   cache.clear();audioCache=null;bed=d.bed?.src?d.bed:null;media=files;
   manual=!!d.manual;picks=Array.isArray(d.picks)?d.picks.filter(i=>Number.isInteger(i)&&data.catalog[i-1]).slice(0,limit):[];
-  fields(readFields(d.options,options),options);chosen=-1;pane('scene');setPicks();
+  fields(readFields(d.options,options),options);chosen=-1;pane(film.solo?'clip':'scene');setPicks();
   scenes=d.scenes;aspect=d.aspect==='9:16'?'9:16':'16:9';
   $('prompt').value=d.prompt||'';$('captions').checked=d.captions!==false;
   dirty=false;return go(scenes[d.pos]?d.pos:0,true);
@@ -224,7 +232,12 @@ function drawAt(t,p){
   sceneTime=(part[0]+(part[1]-part[0])*r)*(data.catalog[s.id-1]?.duration||clip.dur);
   const [w,h]=dimensions();
   if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
+  const mediaOnly=film.solo||clock>clip.end+.0001;
   let st=asset?.stage;
+  if(mediaOnly){
+    ctx.fillStyle='#090a10';ctx.fillRect(0,0,w,h);composeFilm(clock,w,h);
+    if(film.solo)for(let l of s.layers||[])drawLayer(l,tau,w,h);
+  }else{
   baseStart(s,w,h);
   if(st){
     try{
@@ -240,11 +253,14 @@ function drawAt(t,p){
     else paintGraphic(s,tau,asset?.img,k);
   }
   finishFrame(s,tau,clip,w,h,subt);
+  }
   if(!busy){
     if(k!==pos){pos=k;chosen=-1;panel();dirty=false}
-    $('playhead').style.left=clock*pixels+'px';
+    const screenX=clipOffset()+clock*pixels;
+    $('playhead').style.left=screenX+'px';
+    if(playing&&screenX>$('tracks').scrollLeft+$('tracks').clientWidth-12)$('tracks').scrollLeft=Math.max(0,screenX-$('tracks').clientWidth*.25);
     syncHandles();syncLabels();
-    $('current').textContent=fmt(clock);$('seek').value=clock;
+    $('current').textContent=fmt(clock)+'.'+pad(Math.floor((clock+.000001)*30)%30);$('seek').value=clock;
     $('mode').textContent=asset?.lightMode?'Хөнгөн горим · загварын зураг, хөдөлгөөнт хугацаа, хадмал.':!glOk?'3D ашиглах боломжгүй. 2D горим идэвхтэй.':'';
   }
 }
@@ -254,7 +270,7 @@ async function paint(t,p=timing()){
   let token=++paintToken;
   const a=await visual(s);
   if(!a||a!==asset||token!==paintToken)return false;
-  await prepareVisuals(s,t-p.clips[k<0?scenes.length-1:k].start);
+  await Promise.all([prepareVisuals(s,t-p.clips[k<0?scenes.length-1:k].start),seekFilm(t)]);
   if(token!==paintToken||a!==asset)return false;
   drawAt(t,p);$('play').disabled=false;$('seek').disabled=busy;$('export').disabled=false;return true;
 }
@@ -277,11 +293,11 @@ async function toggle(sound=false){
       panel();lock(false);notice('Монгол дуу бэлэн боллоо.');
     }
     const p=timing();
-    if(clock>=p.duration-.01||$('play').dataset.first==='1'||sound)clock=sound?0:p.clips[pos].start;
+    if(clock>=p.duration-.01||$('play').dataset.first==='1'||sound&&!film.clips.length)clock=sound?0:p.clips[pos].start;
     delete $('play').dataset.first;
     const token=++runId;playing=true;$('play').textContent='Ⅱ';$('play').ariaLabel='Зогсоох';
     const audio=sound?previewAudio:null;
-    if(audio){audio.currentTime=0;$('listen').textContent='Ⅱ Зогсоох';await audio.play()}
+    if(audio){audio.currentTime=clock;$('listen').textContent='Ⅱ Зогсоох';await audio.play()}
     const start=performance.now()/1000-clock;
     async function tick(){
       if(token!==runId)return;
@@ -301,6 +317,7 @@ async function save(){
   let job=null;
   try{
     let p=timing();
+    if(mediaBusy||recording?.state==='recording')throw Error('Медиа оруулж эсвэл дуу бичиж дууссаны дараа хадгална уу.');
     if(p.rows.length>160||p.duration>900)throw Error('160 хэсэг, 15 минут хүртэлх видео хадгална.');
     if(native){
       notice($('voice').checked?'Монгол дуу үүсгэж байна…':'Видео бэлдэж байна…');
@@ -447,11 +464,11 @@ async function boot(){
       remember();await restore({...d,scenes:d.rows});notice('Уншлаа · '+d.rows.length+' үзэгдэл');
     }catch(e){report(e)}
   };
-  bindStudio();
+  bindStudio();bindFilm();
   let draft;
   try{
     const d=native?await api('draft'):JSON.parse(localStorage.getItem('rainy-draft-2')||'{}');
-    if([2,3].includes(d.rainy)&&d.scenes?.length&&d.scenes.length<=limit)draft={...d,scenes:fromData(d)};
+    if([2,3,4].includes(d.rainy)&&d.scenes?.length&&d.scenes.length<=limit)draft={...d,scenes:fromData(d)};
   }catch{notice('Хадгалсан төсөл уншигдсангүй. Шинэ төсөл нээлээ.')}
   gallery();
   if(draft){await restore(draft);notice('Сүүлчийн төслийг сэргээв.')}

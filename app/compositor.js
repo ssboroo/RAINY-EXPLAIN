@@ -163,6 +163,7 @@ function baseStart(s,w,h){
 }
 function finishFrame(s,t,clip,w,h,subt){
   ctx.restore();
+  composeFilm(clock,w,h);
   const lead=(s.layers||[]).find(l=>l.role==='copy');
   if(!lead&&s.kind==='template'&&s.title&&s.title!==data.catalog[s.id-1]?.title&&(!s.autoTitle||!$('captions').checked)){
     const layer=createLayer('text',clip.dur,{layerText:s.title,ly:12,lw:83,lh:15,plate:true,fontSize:54,anim:'slide'});

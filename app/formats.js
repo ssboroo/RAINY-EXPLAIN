@@ -55,10 +55,10 @@ function fromData(d){
   }
   if(!Array.isArray(d?.scenes))throw Error('Үзэгдлийн жагсаалт олдсонгүй.');
   return d.scenes.flatMap((s,i)=>{
-    if([2,3].includes(d.rainy)){
+    if([2,3,4].includes(d.rainy)){
       const it=item(s.text,s.kind,s.title,s.duration,s.id,s.photo);
       if(Array.isArray(s.part)&&s.part.length===2&&s.part.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&s.part[0]<s.part[1])it.part=s.part;
-      return d.rainy===3?readExtras(it,s):it;
+      return d.rainy>=3?readExtras(it,s):it;
     }
     if(Array.isArray(s.layers)){
       const words=s.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>l.text);
@@ -75,7 +75,7 @@ async function readFile(file){
   const src=await file.text(),name=file.name.toLowerCase();
   if(/\.(json|rainy)$/.test(name)){
     const d=JSON.parse(src);
-    return {...(d.rainy===3?d:{}),rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:[2,3].includes(d.rainy)?String(d.prompt||''):'',captions:d.captions!==false};
+    return {...(d.rainy>=3?d:{}),rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:[2,3,4].includes(d.rainy)?String(d.prompt||''):'',captions:d.captions!==false};
   }
   if(/\.ya?ml$/.test(name)){
     if(!native)throw Error('YAML зохиолыг Windows програмаас нээнэ үү.');

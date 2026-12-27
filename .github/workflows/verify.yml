@@ -176,7 +176,7 @@ jobs:
           if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
           & $compiler tools/setup.iss
           if ($LASTEXITCODE) { throw "Compiler failed" }
-          $p=Start-Process release/Rainy-Explain-Studio-3.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          $p=Start-Process release/Rainy-Explain-Studio-4.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed" }
           pip install playwright==1.55.0
           python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio\Rainy-Explain.exe"

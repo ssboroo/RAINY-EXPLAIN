@@ -103,7 +103,7 @@ glossary=dict(line.split('=',1) for line in (A/'glossary.txt').read_text(encodin
 payload=pack(dict(glossary=glossary,catalog=rows,modules=modules,scenes=scenes,model=model,latin=LATIN_WORDS))
 html=(A/'editor.html').read_text(encoding='utf8')
 html=html.replace('/*STYLE*/',(A/'style.css').read_text(encoding='utf8'))
-js='\n'.join((A/f).read_text(encoding='utf8') for f in ('motion.js','labels.js','movie.js','formats.js','draw.js','planner.js','compositor.js','studio.js','editor.js'))
+js='\n'.join((A/f).read_text(encoding='utf8') for f in ('motion.js','labels.js','movie.js','formats.js','draw.js','planner.js','compositor.js','studio.js','cut.js','editor.js'))
 html=html.replace('/*APP*/',js.replace('</script>','<\\/script>')).replace('@PAYLOAD@',payload)
 html=html.replace('@LICENSE@','\n'.join(p.read_text(encoding='utf8') for p in (E/'LICENSE',three/'LICENSE',Path('THIRD_PARTY.md'))))
 dest=out/'Rainy-Explain-MN.html'

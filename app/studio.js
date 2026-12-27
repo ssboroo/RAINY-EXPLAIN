@@ -7,11 +7,11 @@ function jump(time){
 }
 function update(reset=false){
   stop();if(reset)invalidate();reel();persist();
-  const c=timing().clips[pos];jump(bound(clock,c.start,c.end-.001));
+  const p=timing(),c=p.clips[pos];jump(bound(clock,c.start,tab==='clip'?p.duration:c.end-.001));
 }
 function pane(name){
   tab=name;
-  for(let k of ['scene','layer','sound']){
+  for(let k of ['scene','layer','sound','clip']){
     $(k+'Tab').setAttribute('aria-pressed',name===k);$(k+'Pane').hidden=name!==k;
   }syncHandles();
 }
@@ -100,6 +100,7 @@ function rectangle(){
   return {w,h,x:(r.width-w)/2,y:(r.height-h)/2,r};
 }
 function syncHandles(){
+  syncFilmHandles();
   let el=$('handles'),l=currentLayer();
   if(!l||busy||playing||tab!=='layer'||l.hidden||localTime()<l.lin||localTime()>=l.lout){el.hidden=true;return}
   let p=pose(l,localTime()),{x,y,w,h}=rectangle();el.hidden=false;
@@ -146,8 +147,8 @@ function stretch(s,duration){
 }
 function tracks(p){
   let strip=$('strip'),ruler=$('ruler'),lanes=$('lanes');
-  pixels=Math.max(+$('zoom').value,($('tracks').clientWidth-2)/p.duration);
-  strip.style.width=p.duration*pixels+'px';ruler.replaceChildren();lanes.replaceChildren();
+  pixels=Math.max(+$('zoom').value,($('tracks').clientWidth-2-clipOffset())/p.duration);
+  strip.style.width=(clipOffset()+p.duration*pixels)+'px';ruler.replaceChildren();lanes.replaceChildren();
   let step=pixels<17?5:pixels<48?2:1;
   for(let t=0;t<p.duration;t+=step){let el=document.createElement('span');el.textContent=fmt(t);el.style.left=t*pixels+'px';ruler.append(el)}
   ruler.onpointerdown=e=>{
@@ -189,7 +190,7 @@ function tracks(p){
     });
   });
   if(bed){let a=+$('audioStart').value;bar(lane('sound'),a,a+ +$('audioLength').value,bed.name,()=>pane('sound'))}
-  $('playhead').style.left=clock*pixels+'px';
+  filmRows(p);$('playhead').style.left=(clipOffset()+clock*pixels)+'px';
 }
 function split(){
   let s=scenes[pos],f=localTime()/timing().clips[pos].dur,d=roundTime(f*s.duration);
@@ -220,6 +221,7 @@ async function decodeBed(){
   let buffer=await ac.decodeAudioData(raw);audioCache={src:bed.src,buffer};return buffer;
 }
 async function soundPlan(p){
+  let base=null;
   if(bed){
     let decoded=await decodeBed(),start=Math.round(+$('audioStart').value*22050),trim=Math.round(+$('audioTrim').value*22050);
     const n=Math.min(decoded.length-trim,Math.round(+$('audioLength').value*22050),900*22050-start);
@@ -230,9 +232,11 @@ async function soundPlan(p){
       let value=0;for(let a of channels)value+=a[i+trim];
       pcm[i+start]=Math.round(32767*bound(value*volume*Math.min(1,i/4000,(n-i)/6000),-1,1));
     }
-    await api('sound',new Uint8Array(pcm.buffer));
+    base=pcm;
   }
-  return {rows:p.rows,voice:$('voice').checked,rate:+$('rate').value,voiceVol:+$('voiceVol').value,bed:!!bed,size:dimensions()};
+  let soundtrack=await mixFilm(p,base);
+  if(soundtrack)await api('sound',new Uint8Array(soundtrack.buffer));
+  return {rows:p.rows,voice:$('voice').checked,rate:+$('rate').value,voiceVol:+$('voiceVol').value,bed:!!soundtrack,size:dimensions()};
 }
 function fileData(file){
   return new Promise((ok,fail)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=fail;r.readAsDataURL(file)});

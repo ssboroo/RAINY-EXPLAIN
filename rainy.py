@@ -19,7 +19,7 @@ def validate(plan):
     rows=plan.get('rows')
     if not isinstance(rows,list) or not 1<=len(rows)<=160:raise ValueError('1–160 хэсэг оруулна уу.')
     if not all(isinstance(r,dict) and isinstance(r.get('text'),str) and len(r['text'])<=250 and
-               type(r.get('frames')) is int and 1<=r['frames']<=2700 for r in rows):raise ValueError('Хэсгийн тайлбар эсвэл хугацаа буруу байна.')
+               type(r.get('frames')) is int and 1<=r['frames']<=27000 for r in rows):raise ValueError('Хэсгийн тайлбар эсвэл хугацаа буруу байна.')
     if sum(len(r['text']) for r in rows)>10000 or sum(r['frames'] for r in rows)>27000:raise ValueError('Нэг удаад 15 минут хүртэл хадгална.')
     return rows
 def speak(folder,rows,plan,bed=b''):
@@ -130,6 +130,12 @@ def decode_yaml(raw):
     if not isinstance(doc,dict) or not isinstance(doc.get('scenes'),list):raise ValueError('Зохиолын scenes жагсаалт олдсонгүй.')
     return doc
 
+# Large source clips live in the per-user media folder. The editor only sees server-issued IDs.
+MEDIA_TYPES={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','image/png':'png','image/jpeg':'jpg','image/webp':'webp','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a','audio/webm':'weba','audio/ogg':'ogg','audio/flac':'flac','audio/aac':'aac'}
+def source_path(key):
+    if not re.fullmatch(r'[0-9a-f]{32}\.(mp4|webm|mov|png|jpg|webp|mp3|wav|m4a|weba|ogg|flac|aac)',key):raise ValueError('Медиа файл танигдсангүй.')
+    return HOME/'Media'/key
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     timeout=60
@@ -147,8 +153,44 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
     def allowed(self):
         return self.headers.get('Host')==self.server.host and self.path.startswith(self.server.prefix)
+    def send_media(self,key):
+        try:p=source_path(key)
+        except ValueError:return self.reply(b'',code=404)
+        if not p.is_file():return self.reply(b'',code=404)
+        total=p.stat().st_size
+        start,end=0,total-1
+        r=self.headers.get('Range','')
+        if r:
+            m=re.fullmatch(r'bytes=(\d*)-(\d*)',r)
+            if not m or not any(m.groups()):return self.reply(b'',code=416)
+            if m[1]:
+                start=int(m[1])
+                if m[2]:end=min(end,int(m[2]))
+            else:start=max(0,total-int(m[2]))
+            if not 0<=start<=end:return self.reply(b'',code=416)
+        mime=next(k for k,v in MEDIA_TYPES.items() if key.endswith('.'+v))
+        self.send_response(206 if r else 200)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(end-start+1))
+        self.send_header('Accept-Ranges','bytes')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Cross-Origin-Resource-Policy','same-origin')
+        if r:self.send_header('Content-Range',f'bytes {start}-{end}/{total}')
+        self.end_headers()
+        try:
+            with p.open('rb') as f:
+                f.seek(start)
+                left=end-start+1
+                while left>0:
+                    b=f.read(min(524288,left))
+                    if not b:break
+                    self.wfile.write(b);left-=len(b)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):self.close_connection=True
     def do_GET(self):
-        if not self.allowed() or self.path!=self.server.prefix:return self.reply(b'',code=404)
+        if not self.allowed():return self.reply(b'',code=404)
+        op=self.path[len(self.server.prefix):]
+        if op.startswith('media/'):return self.send_media(op[6:])
+        if op:return self.reply(b'',code=404)
         self.server.last=time.monotonic()
         self.reply(HTML.read_bytes(),'text/html; charset=utf-8')
     def do_POST(self):
@@ -163,8 +205,33 @@ class Handler(BaseHTTPRequestHandler):
                 srv.last=time.monotonic()-145
                 return self.reply(b'{}')
             n=int(self.headers.get('Content-Length','0'))
+            if op=='store':
+                mime=self.headers.get('Content-Type','').split(';')[0].strip()
+                if mime not in MEDIA_TYPES or not 0<n<=2_000_000_000:
+                    self.close_connection=True
+                    return self.reply(dumps({'error':'2 ГБ хүртэлх дэмжигдсэн файл сонгоно уу.'}),code=413)
+                key=secrets.token_hex(16)+'.'+MEDIA_TYPES[mime]
+                p=source_path(key)
+                p.parent.mkdir(parents=True,exist_ok=True)
+                try:
+                    with p.open('xb') as f:
+                        while n:
+                            b=self.rfile.read(min(n,524288))
+                            if not b:raise ValueError('Дутуу файл.')
+                            f.write(b);n-=len(b)
+                except Exception:
+                    p.unlink(missing_ok=True)
+                    raise
+                return self.reply(dumps({'file':key}))
             if n<0 or n>dict(draft=86_000_000,sound=40_000_000).get(op,24_000_000):return self.reply(b'{}',code=413)
             raw=self.rfile.read(n)
+            if op=='samples':
+                p=source_path(json.loads(raw)['file'])
+                if not p.is_file():return self.reply(b'',code=404)
+                # Accept only self-contained local media. No network, playlist or subtitle inputs.
+                cmd=[encoder(),'-v','error','-nostdin','-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,mp3,wav,ogg,flac,aac','-i',str(p),'-map','0:a:0','-vn','-t','900','-ac','1','-ar','22050','-f','s16le','pipe:1']
+                result=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=180,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                return self.reply(result.stdout if not result.returncode else b'','application/octet-stream')
             if op=='yaml':return self.reply(dumps(decode_yaml(raw)))
             if op=='draft':
                 path=HOME/'draft.json'
