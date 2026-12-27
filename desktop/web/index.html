@@ -56,7 +56,7 @@
     </div>
     <div class="pane" id="templates" hidden>
       <div class="row"><strong>Бэлэн загвар</strong><small class="end" id="templateCount"></small></div>
-      <small>Сонгосон загвар гарчиг, яриа, харьцаа, өнгө, дүрслэлийг нэг дор солино. Дараа нь чөлөөтэй засаж болно.</small>
+      <small>133 эх Explainer загварын нэгийг сонгох эсвэл Qwen-д сонгуулна. Өөрийн зохиолыг хадгалж шинэ дүрслэл үүсгэнэ.</small>
       <div id="templateFilters" class="chips" role="toolbar" aria-label="Загварын ангилал"></div>
       <div id="templateGrid"></div>
     </div>
@@ -119,13 +119,14 @@
         <label>Нөөц сериал<textarea id="token6" rows="4" placeholder="RE6-…"></textarea></label>
         <button class="primary" id="renew6">Лиценз сунгах</button>
       </details>
-      <strong>Дотоод AI найруулагч</strong>
+      <strong>Explainer Video · Дотоод AI найруулагч</strong>
+      <small>1. Санаа ба стиль · 2. Монгол зохиол · 3. Дүрслэл · 4. Хоёр харьцааны QA · 5. MP4 экспорт</small>
       <button id="mcpConfig">MCP · Тохиргоо ба төслүүд</button>
       <p id="model"></p>
-      <button id="pull" hidden>Qwen3 татах · 2.5 ГБ</button>
-      <label class="agree"><input id="useArt" type="checkbox">Текстээс шинэ зураг үүсгэх</label>
-      <button id="makeAllArt">Зураггүй үзэгдлүүдийг зурах</button>
-      <button id="plan" class="primary" data-i="stars">AI найруулга · бүх үзэгдэл</button>
+      <button id="pull" hidden>Qwen3 0.6B татах</button>
+      <label class="agree" hidden><input id="useArt" type="checkbox">Текстээс шинэ зураг үүсгэх</label>
+      <button id="makeAllArt" hidden>Зураггүй үзэгдлүүдийг зурах</button>
+      <button id="plan" class="primary" data-i="stars">Explainer skill · бүх үзэгдэл</button>
       <details class="aiTools" id="advancedEngines"><summary>Хөдөлгүүрийг гараар сонгох</summary>
       <label>Энэ үзэгдлийн хөдөлгүүр<select id="renderer"><option value="">AI · Автомат</option></select></label>
       <button id="auto" data-i="reset">Автомат сонголт сэргээх</button>
@@ -206,11 +207,11 @@
     <button type="button" data-idea="Фотосинтез хэрхэн явагддаг вэ" data-script="Ургамал нарны гэрлийг навчныхаа эсэд шингээнэ. Эхлээд ус, нүүрсхүчлийн хий навчинд орж ирнэ. Дараа нь гэрлийн энергиэр глюкоз үүснэ. Эцэст нь хүчилтөрөгч агаарт ялгарна.">Шинжлэх ухаан</button>
   </div>
   <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
-  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
-  <label class="row"><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
-  <label class="row"><input type="checkbox" id="autoGeometry" checked>Үзэгдэл бүрд засварлах 3D биет үүсгэх · удаж болно</label>
+  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>Qwen 0.6B · Explainer skill · зохиол, стиль, 3D найруулга</label>
+  <label class="row" hidden><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
+  <label class="row" hidden><input type="checkbox" id="autoGeometry">Үзэгдэл бүрд засварлах 3D биет үүсгэх</label>
   <label class="row"><input type="checkbox" id="autoFilm" checked>Дуу, хадмалтай видео урьдчилж үзэх</label>
-  <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Зохиол үүсгэх</button></div>
+  <div class="row"><button data-close>Буцах</button><button class="end primary" id="create">Видео зохиох</button></div>
 </dialog>
 <dialog id="exportBox">
   <strong>Экспорт</strong>

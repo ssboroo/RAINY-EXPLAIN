@@ -73,6 +73,11 @@ def normalize(doc):
             clean[key]=value.strip()[:80]
     for i, scene in enumerate(plan):
         scene["subtitle"] = lines[i]
+        if scenes[i].get("explainerShot"):
+            from explainer_director import validate_shot
+            shot=scenes[i]["explainerShot"]
+            if isinstance(shot,dict) and shot.get("source")==lines[i] and shot.get("style")==clean.get("template"):
+                scene["explainerShot"]={**validate_shot(shot,lines[i]),"style":shot["style"]}
         for field in ("visualPrompt","aiReading"):
             value=scenes[i].get(field,"")
             if not isinstance(value,str) or len(value)>500:
@@ -377,7 +382,9 @@ class Session:
             creative.export_canvas_html(path,doc["title"],lines,scenes,lengths=lengths,**opts)
         else:
             prepared = self.prepare(doc,False)
-            if kind=="auto-film":
+            if kind=="auto-film" and doc.get("template","").startswith(explainer_video.PREFIX):
+                explainer_video.render(doc,path,prepared,self.check,progress)
+            elif kind=="auto-film":
                 for scene in scenes:
                     if not scene.get("renderer"):scene["renderer"]=orchestration.route(scene)
                 modes={s["renderer"] for s in scenes}
@@ -478,7 +485,7 @@ class Session:
             result=licensing6.check(args['serial'])
             return display(result['expires'])
         # Never lock unsaved edits or recovery when a subscription expires.
-        if action in ('listen','plan','generateMedia','prepare','preview','glb','svg58','sculpt','vector58','model3d') or (action=='export' and args.get('kind')!='rainy'):
+        if action in ('listen','plan','explainerPlan','generateMedia','prepare','preview','glb','svg58','sculpt','vector58','model3d') or (action=='export' and args.get('kind')!='rainy'):
             licensing6.enforce()
         if action in ("saveStyle","loadStyle"):
             path=pro.home()/"style.json"
@@ -507,7 +514,7 @@ class Session:
             from templates import catalog
             return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
                         recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
-                        templates=catalog()+explainer_video.catalog())
+                        templates=explainer_video.catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
         if action=="progress":
@@ -519,21 +526,22 @@ class Session:
             return creative.heuristic_plan(args["title"],args["lines"])
         if action=="templates":
             from templates import catalog
-            return catalog()+explainer_video.catalog()
+            return explainer_video.catalog()
         if action=="template":
             from templates import apply
             key=args if isinstance(args,str) else args.get("id","")
             if key.startswith(explainer_video.PREFIX):
                 return normalize(explainer_video.demo_project(key))
             return normalize(apply(key))
-        if action=="new" and args.get("auto") and not args["script"].strip():
+        if action=="new" and args.get("auto"):
+            licensing6.enforce()
             if self.busy:raise ValueError("Боловсруулж байна.")
             self.busy=True
             self.stop.clear()
             self.progress=0
             try:
-                lines=await asyncio.to_thread(autodirect.narrate,args["title"],self.check)
-                return normalize(fresh(" ".join(args["title"].split())[:80].strip(),lines))
+                from explainer_director import create_project
+                return normalize(await asyncio.to_thread(create_project,args["title"],args["script"],self.check))
             finally:
                 self.busy=False
         if action=="new":
@@ -583,6 +591,13 @@ class Session:
             if action=="pull":
                 return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
             doc = self.validate(args["doc"])
+            if action=="explainerPlan":
+                from explainer_director import category_and_style,shots,require
+                require()
+                style=await asyncio.to_thread(category_and_style,doc["title"]+" "+" ".join(s["subtitle"] for s in doc["scenes"][:3]),self.check,doc.get("template",""))
+                # Keep all existing narration and editable media. Only add validated shot data.
+                directed=await asyncio.to_thread(shots,doc,style,self.check)
+                return {"template":style,"shots":[{**shot,"style":style} for shot in directed]}
             if action=="plan":
                 if "index" in args:
                     i=args["index"]

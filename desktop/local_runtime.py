@@ -110,11 +110,12 @@ def _decision(path):
         raise ValueError("Qwen хариу буцаасангүй.")
     return json.JSONDecoder().raw_decode(result[result.index("{"):])[0]
 
-def infer(prompt, schema, check, tokens=512,writing=False):
+def infer(prompt, schema, check, tokens=512,writing=False,system_prompt=None):
     """CPU-only llama.cpp completion with schema-constrained output and no server."""
     system=("Return only one valid JSON object. Match scene order. Do not invent text. "
             "Understand Mongolian Cyrillic and common Latinized Mongolian.")
     if writing:system="Compose original Mongolian Cyrillic narration. Return only one valid JSON object."
+    if system_prompt:system=system_prompt
     text=(f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n"
           +prompt.replace("<|","< |")+" /no_think<|im_end|>\n<|im_start|>assistant\n")
     last_error=None
@@ -125,7 +126,7 @@ def infer(prompt, schema, check, tokens=512,writing=False):
         command=[str(LLAMA),"-m",str(selected_model()),"-f","prompt.txt","-jf","schema.json",
                  "-n",str(tokens),"-c","4096","-t",str(max(1,min(6,(os.cpu_count() or 2)-1))),
                  "--no-conversation","--no-display-prompt","--no-warmup","--no-escape",
-                 "--simple-io","--temp","0","--seed","42"]
+                 "--simple-io","--temp","0.2" if writing else "0","--seed","42"]
         timeout=360 if selected_model()==GGUF else 600
         for attempt in range(2):
             crashed=None

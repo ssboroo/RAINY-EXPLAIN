@@ -754,20 +754,19 @@ function bind(){
       const auto=!$('useModel').hidden && $('autoPlan').checked;
       const script=$('scriptBody').value;
       const title=$('idea').value.trim();
-      data=await work('Монгол зохиол бичиж байна…','new',{title:script.trim()?title.slice(0,80):title,script,auto});
+      data=await work('Explainer skill · зохиол, стиль, үзэгдэл төлөвлөж байна…','new',{title,script,auto});
     }catch(e){
       const field=$('idea').value.trim() ? $('scriptBody') : $('idea');
       field.setCustomValidity(e.message);field.reportValidity();field.setCustomValidity('');
       return;
     }
     if(!leave())return;
-    data.voice=doc.voice===cfg.recordVoice?data.voice:doc.voice;for(const key of ['speed','size','pitch','profile','pause'])data[key]=doc[key];
+    data.voice=doc.voice===cfg.recordVoice?data.voice:doc.voice;for(const key of ['speed','pitch','profile','pause'])data[key]=doc[key];
+    if(!/9\s*[:x]\s*16|16\s*[:x]\s*9|шорт|shorts|reels/i.test($('idea').value))data.size=doc.size;
     $('importBox').close();await replace(data);tab('script');
     info('Шинэ төсөл үүсгэлээ.');
     if(!$('useModel').hidden && $('autoPlan').checked){
-      const result=await suggest(true,true);
-      if(result?.failed)alert(result.failed+' үзэгдлийн 3D үүсээгүй тул орлуулах дүрслэл ашиглав.');
-      if($('autoFilm').checked)await watch('auto-film',null);
+      if($('autoFilm').checked)await watch('explainer-video',null);
     }
   });
   for(const id of ['open','code2'])on(id,async()=>{pause();if(leave()){await replace(await api(id),true);tab('script')}});
@@ -790,10 +789,10 @@ function bind(){
       $('useModel').hidden=false;$('plan').disabled=false;
     }
   });
-  on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
+  on('plan',()=>skillPlan());on('auto',()=>skillPlan());on('applyAuto',()=>skillPlan());
   on('save',async()=>{pause();const name=await api('export',{doc,kind:'rainy'});if(name){saved=snap();dirty();info('Хадгаллаа · '+name)}});
   for(const id of ['external','export'])on(id,()=>{
-    pause();$('type').value=id==='external'?'zip':doc.template?.startsWith('explainer:')?(doc.scenes.length===1&&doc.scenes[0].subtitle==='Эх загварын бэлэн жишээ.'?'explainer-demo':'explainer-video'):'auto-film';$('type').onchange();$('exportBox').showModal();
+    pause();$('type').value=id==='external'?'zip':doc.template?.startsWith('explainer:')?(doc.scenes.length===1&&doc.scenes[0].subtitle==='Эх загварын бэлэн жишээ.'?'explainer-demo':'explainer-video'):'explainer-video';$('type').onchange();$('exportBox').showModal();
   });
   $('type').onchange=()=>{
     $('tryVideo').hidden=['html','zip','wav'].includes($('type').value);
@@ -814,6 +813,14 @@ function bind(){
     $('exportBox').close();
     return exportFile($('type').value);
   });
+}
+async function skillPlan(){
+  if(!doc.scenes.length){info('Эхлээд Монгол зохиолоо оруулна уу.');return;}
+  const result=await work('Explainer skill · 3D үзэгдэл төлөвлөж байна…','explainerPlan',{doc});
+  if(!result)return;
+  mark();doc.template=result.template;
+  result.shots.forEach((shot,i)=>{doc.scenes[i].explainerShot=shot;doc.scenes[i].effect=shot.effect});
+  refresh(true);info('Explainer skill · '+result.shots.length+' үзэгдэл бэлэн');
 }
 async function main(){
   cfg=await api('init');
@@ -847,7 +854,7 @@ async function main(){
   $('useModel').hidden=!status.local_qwen;
   $('plan').disabled=!status.local_qwen;
   $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.bundled_qwen?'523 МБ · Qwen3 0.6B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+  $('model').textContent=status.bundled_qwen?'523 МБ · Qwen3 0.6B · Explainer skill local найруулагч':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
 }
 let templateFilter='Бүгд';
 function engineLabel(recipe){
@@ -945,8 +952,8 @@ function bindCinema(){
   const options=(id,data)=>Object.entries(data).forEach(([k,v])=>$(id).add(new Option(v,k)));
   options('solid',{box:'Хайрцаг',sphere:'Бөмбөрцөг',cylinder:'Цилиндр',cone:'Конус',torus:'Цагираг',capsule:'Капсул',diamond:'Талст',tube:'Хоолой',profile:'Эргэлтийн биет'});
   options('material',{soil:'Хөрс',meadow:'Зүлэг',slate:'Хад',ochre:'Шаргал',green:'Шилмүүс',rose:'Ягаан',mint:'Ногоон',gold:'Алт',pearl:'Сувд',navy:'Хөх',coral:'Улаан',steel:'Ган',blue:'Цэнхэр',glass:'Шил'});
-  on('oneAI',()=>suggest(false,true));
-  on('oneWatch',()=>watch('auto-film',idx));
+  on('oneAI',()=>skillPlan());
+  on('oneWatch',()=>watch('explainer-video',idx));
   on('thisShot',()=>watch(lastKind,idx));on('allShots',()=>watch(lastKind,null));
   on('tryVideo',()=>watch($('type').value,null));
   on('saveFilm',()=>{$('watchBox').close();return exportFile(lastKind)});

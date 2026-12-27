@@ -99,13 +99,13 @@ def direct(doc, style, check):
             check()
     return result
 
-def payload(doc, lengths, style, effects=None):
+def payload(doc, lengths, style, effects=None, shots=None, repair=0):
     item = styles()[style]
     # The original demo is distinct from a new user-authored film. Custom films
     # use the selected style's palette/category and Rainy's validated narration.
     return dict(title=doc["title"], id=item["id"], palette=item["palette"],
-                station=item["station"], order=item["order"], captions=doc["captions"],
-                scenes=[dict(title=s["title"], text=s["subtitle"], effect=(effects or [x["effect"] for x in doc["scenes"]])[i], frames=n)
+                station=item["station"], order=item["order"], captions=doc["captions"], repair=repair, tech=item.get("tech",[]),
+                scenes=[dict(title=s["title"], text=s["subtitle"], effect=(effects or [x["effect"] for x in doc["scenes"]])[i], frames=n, shot=shots[i] if shots else None)
                         for i,(s,n) in enumerate(zip(doc["scenes"],lengths))])
 
 def run_render(target, path, size, work, check, audio=None, duration=None):
@@ -117,10 +117,41 @@ def run_render(target, path, size, work, check, audio=None, duration=None):
     if duration is not None:cmd+=["--duration",str(duration)]
     rt.execute(cmd,work,check,timeout=3600,logname="explainer-render.log")
 
+def master_audio(track,lengths,shots,work,check):
+    import sys
+    from engine import encoder
+    python=str(rt.PYTHON) if rt.PYTHON.is_file() else sys.executable
+    elapsed=0
+    events=[]
+    for count,shot in zip(lengths,shots):
+        if shot["foley"]!="none":
+            events.append({"t":elapsed/30,"sfx":shot["foley"],"gain":0.10})
+        elapsed+=count
+    seconds=sum(lengths)/30
+    eventfile=work/"events.json"
+    eventfile.write_text(json.dumps(events),encoding="utf8")
+    raw=work/"master-raw.wav"
+    master=work/"master.wav"
+    script=ROOT/"core/audio/mix_master.py"
+    # Embedded Windows Python uses an isolated ._pth; explicitly mount only the
+    # trusted sibling directory so mix_master can import synth_audio.
+    runner="import runpy,sys,pathlib; script=sys.argv[1]; sys.path.insert(0,str(pathlib.Path(script).parent)); sys.argv=sys.argv[1:]; runpy.run_path(script,run_name='__main__')"
+    rt.execute([python,"-c",runner,str(script),"--duration",str(seconds),
+                "--bgm","none","--voice",str(track),"--voice-offset","0",
+                "--events-json",str(eventfile),"--out",str(raw)],work,check,timeout=300,logname="master.log")
+    rt.execute([encoder(),"-y","-v","error","-i",str(raw),"-af",f"atrim=end_sample={sum(lengths)*1600},apad=whole_len={sum(lengths)*1600}","-ar","48000","-ac","2",str(master)],work,check,timeout=120,logname="master-trim.log")
+    return master
+
+
 def render(doc, path, prepared, check, progress, demo=False):
     from engine import install,mix_audio
     if not ready():raise ValueError("Explainer Video 133 загварын суулгац дутуу байна.")
-    choice=choose(doc,check)
+    from explainer_director import category_and_style, shots as plan_shots, require
+    if demo:
+        choice=choose(doc,check)
+    else:
+        require()
+        choice=category_and_style(doc["title"]+" "+" ".join(s["subtitle"] for s in doc["scenes"][:3]),check,doc.get("template",""))
     folder,lengths=prepared if prepared else (None,None)
     path=Path(path).resolve()
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
@@ -130,15 +161,26 @@ def render(doc, path, prepared, check, progress, demo=False):
             run_render(choice.removeprefix(PREFIX),output,doc["size"],work,check)
             files=[]
         else:
-            data=json.dumps(payload(doc,lengths,choice,direct(doc,choice,check)),ensure_ascii=False).replace("<","\\u003c")
+            # SKILL steps 3–5: structured visual authoring, dual-aspect visual QA,
+            # then frame-accurate Foley and -14 LUFS mastering.
+            plan=plan_shots(doc,choice,check)
             source=Path(__file__).with_name("web")/"explainer_scene.html"
             target=work/"index.html"
-            target.write_text(source.read_text("utf8").replace("/*RAINY_PAYLOAD*/",data),encoding="utf8")
             node=str(rt.NODE) if rt.NODE.is_file() else shutil.which("node")
-            rt.execute([node,str(ROOT/"core/render/readcheck.mjs"),str(target),"--aspect","both"],work,check,timeout=300,logname="explainer-qa.log")
-            track=mix_audio(folder,lengths,doc["music"],doc["volume"])
+            for attempt in range(3):
+                data=json.dumps(payload(doc,lengths,choice,[v["effect"] for v in plan],shots=plan,repair=attempt),ensure_ascii=False).replace("<","\\u003c")
+                target.write_text(source.read_text("utf8").replace("/*RAINY_PAYLOAD*/",data),encoding="utf8")
+                try:
+                    rt.execute([node,str(ROOT/"core/render/readcheck.mjs"),str(target),"--aspect","both"],work,check,timeout=300,logname=f"explainer-qa-{attempt}.log")
+                    break
+                except InterruptedError:raise
+                except RuntimeError:
+                    check()
+                    if attempt==2:raise
             progress(30)
-            run_render(target,output,doc["size"],work,check,track,sum(lengths)/30)
+            track=mix_audio(folder,lengths,doc["music"],doc["volume"])
+            master=master_audio(track,lengths,plan,work,check)
+            run_render(target,output,doc["size"],work,check,master,sum(lengths)/30)
             # Provide the original narration and subtitle alongside the MP4.
             shutil.copyfile(folder/"dub.wav",work/"voice.wav")
             shutil.copyfile(folder/"dub.srt",work/"captions.srt")
