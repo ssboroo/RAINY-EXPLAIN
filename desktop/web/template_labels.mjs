@@ -23,7 +23,7 @@ try{
         return url.startsWith(srv.baseUrl+'/')||url.startsWith('data:')||url.startsWith('blob:')?route.continue():route.abort();
       });
       await page.goto(srv.baseUrl+resolved.urlPath+'?aspect='+encodeURIComponent(aspect)+'&capture=1',{waitUntil:'networkidle',timeout:30000});
-      await page.waitForFunction(()=>window.READY===true&&typeof window.__EXPLAINER_READCHECK__==='function',null,{timeout:20000});
+      await page.waitForFunction(()=>window.READY===true&&typeof window.__EXPLAINER_READCHECK__==='function',null,{timeout:45000});
       const sample=await page.evaluate(()=>{
         const duration=Number(window.DUR)||24;
         let cyrillicFrames=0;

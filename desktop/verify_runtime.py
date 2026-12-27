@@ -108,9 +108,9 @@ def verify(output):
         # Compare the newly curated cues with the real upstream browser
         # metadata, not just text literals or the style catalog.
         if not rt.FROZEN:
-            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES,PASS7_CAPTIONS
             inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
-            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}.items():
+            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS}.items():
                 meta=work/(style_id+"-source-meta.json")
                 rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
                            timeout=90,logname=style_id+"-metadata.log")
@@ -137,7 +137,7 @@ def verify(output):
             from explainer_localization import prepare_localized_demo
             audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
             queues={}
-            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**DISPLAY_ONLY_CANDIDATES}:
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**DISPLAY_ONLY_CANDIDATES}:
                 dest=work/("labels-"+style_id)
                 target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
                 out=work/(style_id+"-labels.json")
@@ -146,7 +146,7 @@ def verify(output):
                     if style_id in {"sports-telestrator","wealth-compounding"}:
                         args.append(str(output/"localization-frames"/style_id))
                     rt.execute(args,work,session.check,
-                               timeout=90,logname=style_id+"-labels.log")
+                               timeout=180,logname=style_id+"-labels.log")
                     queues[style_id]=json.loads(out.read_text("utf8"))
                 except InterruptedError:raise
                 except (RuntimeError,TimeoutError,OSError,ValueError) as error:

@@ -482,3 +482,75 @@ for _key,_labels in DISPLAY_ONLY_CANDIDATES.items():
 # authored display text rather than semantic identifiers.
 for _key in ("heritage-architecture-walk","evolution-agent-blobs","glb-3d-showcase"):
     EXTRA_LABELS.setdefault(_key,{}).update(DISPLAY_ONLY_CANDIDATES[_key])
+
+# Second display-only batch. Keep titles and labels separate from program
+# identifiers; browser metadata and label queues will be verified in CI.
+PASS7_DISPLAY_ONLY={
+"satire-punch-explainer":{
+"Simple":"Энгийн","The noise":"Чимээ","The fix":"Шийдэл","Chain reaction":"Гинжин урвал","Heat":"Халалт","Throttling":"Хурд буурах","Shutdown":"Унтрах","The damage":"Гэмтэл","Silence":"Чимээгүй","But hey...":"Гэхдээ...","Laptop too":"Зөөврийн компьютер ч","Dead silent.":"Нам гүм.","No noise.":"Чимээгүй.","Genius.":"Мундаг аа.","OFF":"УНТРААЛТТАЙ","ON":"АСААЛТТАЙ","Fan off.":"Сэнс унтарсан.","Fan on.":"Сэнс асаалттай.","One switch.":"Нэг товч.","Three problems.":"Гурван асуудал.","No airflow.":"Агаарын урсгалгүй.","Heat builds.":"Халалт нэмэгдэнэ.","To cool off,":"Хөрөхийн тулд,","Still hot?":"Халуун хэвээр үү?","It shuts down.":"Компьютер унтарна.","Uh oh...":"Өө үгүй...","Hot.":"Халуун.","Slow.":"Удаан.","Dead.":"Ажиллахгүй."},
+"algorithm-manim-canvas":{"A river crossing":"Гол гатлах","Two search rules":"Хайлтын хоёр дүрэм","The far bank":"Нөгөө эрэг","One shortest path":"Нэг хамгийн богино зам","DIJKSTRA":"ДИЙКСТРА","Watching":"Ажиглах нь","Search Waves Collide":"Хайлтын долгионы огтлолцол","Watching Search Waves Collide":"Хайлтын долгионы огтлолцлыг ажиглая","Dijkstra":"Дийкстра","Dijkstra ranks nodes by cost so far.":"Дийкстра зангилааг өнөөг хүртэлх өртгөөр эрэмбэлнэ.","Dijkstra keeps exploring the far bank.":"Дийкстра нөгөө эргийг үргэлжлүүлэн судална.","Dijkstra reaches the goal in ":"Дийкстра зорилгод хүрсэн алхам: ","Same route":"Ижил зам","Path cost":"Замын өртөг"},
+"billion-dark-cinema":{"Quiet":"Нам гүм","Discipline":"Сахилга бат","The Silent Wealth Curve":"Хөрөнгө өсөх нам гүм муруй","Start":"Эхэл","Small":"Багаар","Set aside a single dollar.":"Нэг доллар хадгал.","Give It":"Өг","Time":"Хугацаа","Imagine that dollar doubles.":"Тэр доллар хоёр дахин өссөн гэж төсөөлье.","Reinvest":"Дахин хөрөнгө оруул","The Gain":"Олсон ашгаа","Now both dollars can earn.":"Одоо хоёр доллар хоёулаа өсөж чадна.","The Silent":"Нам гүм","Curve":"Муруй","Four doublings turn $1 into $16.":"Дөрвөн удаа хоёр дахин өсөхөд $1 нь $16 болно."},
+"metro-line-growth":{"The waterfront":"Усны эрэг","Under the river":"Голын доогуур","The second bank":"Нөгөө эрэг","Airport link":"Нисэх буудлын холбоос","One network":"Нэг сүлжээ","Bay City survey":"Бэй хотын судалгаа","West End":"Баруун зах","Market":"Зах","Central":"Төв","Bank":"Эрэг","Eastport":"Зүүн боомт","BAY CITY METRO":"БЭЙ ХОТЫН МЕТРО"},
+"finance-diorama-3d":{"Bombay, 1992":"Бомбей, 1992","The rally":"Өсөлт","After hours":"Ажлын дараа","The receipt":"Баримт","The board":"Самбар","BSE":"BSE","BANK RECEIPT":"БАНКНЫ БАРИМТ","VOID":"ХҮЧИНГҮЙ","Where are the securities?":"Үнэт цаас хаана байна вэ?"},
+"polymatter-vector-econ":{"One bag, two prices":"Нэг уут, хоёр үнэ","The listing":"Барааны жагсаалт","Side by side":"Зэрэгцүүлэн","The last mile":"Хүргэлтийн эцсийн шат","The difference":"Зөрүү","The markup":"Үнийн нэмэгдэл","Maíz":"Маиз","LIME":"ЛАЙМ","Maíz Tortilla Chips":"Маиз тортилья чипс","7 oz":"7 унц","Add to cart":"Сагсанд хийх","Added":"Нэмэгдлээ","DELIVERY PRICE":"ХҮРГЭЛТИЙН ҮНЭ","IN-STORE PRICE":"ДЭЛГҮҮРИЙН ҮНЭ","SAME BAG":"ИЖИЛ УУТ","ABOVE THE STORE PRICE":"ДЭЛГҮҮРИЙН ҮНЭЭС ИЛҮҮ"},
+"realdata-3d-columns":{"Human scale":"Хүний өндөр","Across the plaza":"Талбайгаар","The hundred-metre line":"100 метрийн шугам","Above the clouds":"Үүлнээс дээш","Highest in the line":"Хамгийн өндөр нь","Laykyun Sekkya":"Лайкюн Секкя","Myanmar":"Мьянмар","MM":"MM","Guanyin of Nanshan":"Наньшаний Гуаньинь","China":"Хятад","CN":"CN","Ushiku Daibutsu":"Үшику Дайбуцү","Japan":"Япон","JP":"JP","Statue of Liberty":"Эрх чөлөөний хөшөө","USA":"АНУ","US":"US","Confucius":"Күнз","Amitabha Buddha":"Амитаба Будда","Vietnam":"Вьетнам","VN":"VN","Average human":"Дундаж хүн","176 cm":"176 см","WORLD’S":"ДЭЛХИЙН","TALLEST":"ХАМГИЙН ӨНДӨР","STATUES":"ХӨШӨӨД","METERS":"МЕТР"},
+"rise-fall-map-essay":{"An offer from Russia":"Оросын санал","A trading post in Alaska":"Аляскийн худалдааны цэг","What would it cost?":"Хэр үнэтэй вэ?","The agreed price":"Тохирсон үнэ","The transfer":"Шилжүүлэлт","$7.2 million":"7.2 сая доллар","Alaska":"Аляска"},
+"geohistory-map-chronicle":{"The Monday Demonstrations":"Даваа гаргийн жагсаал","9 October 1989":"1989.10.09","The Fall of the Berlin Wall":"Берлиний хана нурсан нь","9 November 1989":"1989.11.09","Monetary Union":"Мөнгөний нэгдэл","1 July 1990":"1990.07.01","The Two Plus Four Treaty":"Хоёр нэмэх дөрөв гэрээ","12 September 1990":"1990.09.12","German Reunification":"Герман дахин нэгдсэн нь","3 October 1990":"1990.10.03","Berlin":"Берлин","Germany":"Герман","East Germany":"Зүүн Герман","West Germany":"Баруун Герман","MARK":"МАРК","Bonn":"Бонн","Leipzig":"Лайпциг","Hanover":"Ханновер","Frankfurt":"Франкфурт"},
+"oversimplified-history-stage":{"The last carrot":"Сүүлчийн лууван","Mobilisation":"Дайчилгаа","The standoff":"Тулгаралт","An intervention":"Хөндлөнгөөс оролцох нь","The victor":"Ялагч","The War of the Last Carrot":"Сүүлчийн луувангийн дайн","The last carrot, sir.":"Сүүлчийн лууван шүү, ноёнтон.","Guard it!":"Хамгаал!","Britain":"Британи","France":"Франц","That’s ours!":"Тэр манайх!","Come and get it.":"Ирээд ав.","Oh.":"Өө.","CRUNCH!":"ШАРХ!","Who won?":"Хэн ялав?","The cavalry.":"Морин цэрэг."},
+"motorsport-crash-replay":{"Turn 4 apex":"4-р эргэлтийн оргил","Slipstream":"Агаарын сүүдэр","Inside line":"Дотор шугам","Convergence":"Ойртолт","Wheel contact":"Дугуйн хүрэлт","Runoff":"Аюулгүй бүс","VELOCE":"VELOCE","APEX":"APEX","AERO":"AERO","PAUSE":"ТҮР ЗОГСООХ","REPLAY":"ДАХИН ҮЗЭХ","3D RECONSTRUCTION":"3D СЭРГЭЭН ДҮРСЛЭЛ","TURN 4 APEX":"4-Р ЭРГЭЛТИЙН ОРГИЛ","SLIPSTREAM":"АГААРЫН СҮҮДЭР","INSIDE LINE":"ДОТОР ШУГАМ","CLOSING IN":"ОЙРТОЖ БУЙ","27 LEFT FRONT   /   08 RIGHT REAR":"27 ЗҮҮН УРД   /   08 БАРУУН ХОЙД","WHEEL CONTACT":"ДУГУЙН ХҮРЭЛТ","TURN 4 EXIT":"4-Р ЭРГЭЛТИЙН ГАРЦ","OVER THE KERB":"ХАШЛАГА ДАВАХ","GRAVEL TRAP":"ХАЙРГАН БҮС","KM/H":"КМ/Ц","APPROACH":"ОЙРТОЛТ","IMPACT":"МӨРГӨЛДӨӨН"},
+"crash-physics-3d":{"Glancing Blow":"Шүргэлцээ","Outside lane":"Гадна эгнээ","Pursuit":"Дагах","Tunnel":"Хонгил","Deflection":"Хазайлт","Ground level":"Газрын түвшин"},
+"desktop-stickman-studio":{"Cursor Rebellion: Animation vs Code":"Курсорын бослого: хөдөлгөөн ба код","Selected":"Сонгосон","Escape":"Зугтах","The stolen tool":"Авсан хэрэгсэл","Across the gap":"Завсрыг давах","Reversal":"Эргэлт","Truce":"Эвлэрэл","Rebel.anim":"Rebel.anim","JavaScript":"JavaScript"},
+"stick-qa-history":{"Why did France sell Louisiana?":"Франц яагаад Луизианаг зарсан бэ?","The question":"Асуулт","One port":"Нэг боомт","The Caribbean":"Карибын тэнгис","Britain":"Британи","The offer":"Санал","The price":"Үнэ","WHY DID":"ЯАГААД","FRANCE SELL":"ФРАНЦ ЗАРСАН БЭ","LOUISIANA?":"ЛУИЗИАНАГ?","THE U.S. WANTED":"АНУ АВАХЫГ ХҮССЭН","NEW ORLEANS":"ШИНЭ ОРЛЕАН","HAITIAN":"ГАИТИЙН","REVOLUTION":"ХУВЬСГАЛ","HAITIAN REVOLUTION":"ГАИТИЙН ХУВЬСГАЛ","France was losing control.":"Франц хяналтаа алдаж байлаа.","WAR WITH":"ДАЙН ХИЙХ ҮҮ","BRITAIN?":"БРИТАНИТАЙ?","WAR WITH BRITAIN?":"БРИТАНИТАЙ ДАЙН ХИЙХ ҮҮ?","France needed cash.":"Францад мөнгө хэрэгтэй байв.","THE WHOLE":"БҮХЭЛ","TERRITORY?!":"НУТАГ УУ?!","THE WHOLE TERRITORY?!":"БҮХЭЛ НУТАГ УУ?!","$15 MILLION":"15 САЯ ДОЛЛАР","SOLD IN 1803":"1803 ОНД ЗАРСАН"},
+"illustrated-civilization-story":{"Can You Read This Seal?":"Энэ тамгыг уншиж чадах уу?","The challenge":"Сорилт","The volunteers":"Сайн дурынхан","The impression":"Дардас","The easy part":"Хялбар хэсэг","The inscription":"Бичээс","BCE":"МЭӨ","INDUS VALLEY":"ИНД МӨРНИЙ ХӨНДИЙ","You first.":"Чи эхэл.","Stone seal":"Чулуун тамга","Clay":"Шавар","That’s a bull.":"Тэр бол бух.","Still undeciphered.":"Одоо ч тайлагдаагүй.","THE SCRIPT":"БИЧИГ"},
+"domain-knowledge-poster":{"The Map of Physics":"Физикийн газрын зураг","The map":"Газрын зураг","Classical physics":"Сонгодог физик","Relativity":"Харьцангуй онол","Quantum physics":"Квантын физик","The whole field":"Бүх салбар","CLASSICAL PHYSICS":"СОНГОДОГ ФИЗИК","F = ma":"F = ma","MOTION":"ХӨДӨЛГӨӨН","WAVES":"ДОЛГИОН","OPTICS":"ОПТИК","MAGNETISM":"СОРОНЗОН","RELATIVITY":"ХАРЬЦАНГУЙ ОНОЛ","E = mc²":"E = mc²","TIME DILATION":"ЦАГ ХУГАЦААНЫ СУНАЛТ","LIGHT CONE":"ГЭРЛИЙН КОНУС","BLACK HOLES":"ХАР НҮХ","SPACE TRAVEL":"САНСРЫН АЯЛАЛ","QUANTUM PHYSICS":"КВАНТЫН ФИЗИК","E = hf":"E = hf","SPIN":"СПИН","PHOTONS":"ФОТОН","ENERGY LEVELS":"ЭНЕРГИЙН ТҮВШИН","QUARKS":"КВАРК","GRAVITY":"ТАТАЛЦАЛ","HEAT":"ДУЛААН","FLUIDS":"ШИНГЭН","CHAOS":"ХАОС","LENSES":"ЛИНЗ","SOUND":"ДУУ","OSCILLATION":"ХЭЛБЭЛЗЭЛ","FIELDS":"ОРОН","MOONS":"ДАГУУЛ","REALITY":"БОДИТ БАЙДАЛ","KNOWLEDGE":"МЭДЛЭГ","DARK MATTER":"ХАРАНХУЙ МАТЕРИ","DARK ENERGY":"ХАРАНХУЙ ЭНЕРГИ","INTERFERENCE":"ИНТЕРФЕРЕНЦ","ASTRONOMY":"ОДОН ОРОН","PHILOSOPHY":"ФИЛОСОФИ","THE FUTURE":"ИРЭЭДҮЙ","SEA OF":"ДАЛАЙ","IGNORANCE":"ҮЛ МЭДЭХҮЙН","THE":" ","MAP":"ГАЗРЫН ЗУРАГ","OF":" ","PHYSICS":"ФИЗИКИЙН","THE MAP":"ГАЗРЫН ЗУРАГ"},
+"cgpgrey-stick-logic":{"The vacancy":"Сул орон тоо","Nine pirates":"Есөн далайн дээрэмчин","The count":"Тооллого","The objection":"Эсэргүүцэл","The captain":"Ахмад","Who Gets the Hat?":"Малгай хэнд очих вэ?","Who gets the hat?":"Малгай хэнд очих вэ?","One pirate, one vote.":"Нэг дээрэмчин, нэг санал.","Five of us picked someone else!":"Бидний тав нь өөр хүнийг сонгосон!","Now row.":"Одоо сэлүүрд.","Four picked me.":"Дөрөв нь намайг сонгосон."},
+"schooloflife-vintage-collage":{"Why them?":"Яагаад тэд гэж?","Silence":"Чимээгүй","A familiar feeling":"Танил мэдрэмж","The same old tune":"Нөгөө хуучин аялгуу","On the shelf":"Тавиур дээр","A different ending":"Өөр төгсгөл","LEO, 29":"ЛЕО, 29","JIN, 25":"ЖИН, 25","PETE, 37":"ПИТ, 37","JIM, 32":"ЖИМ, 32","MAY, 30":"МЭЙ, 30","EVA, 27":"ЭВА, 27","Why":"Яагаад","“I missed you.”":"“Чамайг санасан.”","We sit in silence.":"Бид чимээгүй сууна.","The same":"Нөгөө л"},
+}
+DISPLAY_ONLY_CANDIDATES.update(PASS7_DISPLAY_ONLY)
+for _key,_labels in PASS7_DISPLAY_ONLY.items():
+    AUDITED_DISPLAY.setdefault(_key,{}).update(_labels)
+
+# Final sampled PASS6 label fixes; preserve real technical identifiers.
+AUDITED_DISPLAY["branch-hardware-3d"].update({
+"64-BIT PROCESSOR":"64 БИТИЙН ПРОЦЕССОР","8C / 16T     3.60 GHz":"8 ЦӨМ / 16 УРСГАЛ     3.60 ГГц","Li-ion  +    −":"Лити-ион  +    −","3.8 V   16 Wh":"3.8 В   16 Вт·ц","SoC":"SoC",
+})
+AUDITED_DISPLAY["glb-3d-showcase"].update({s:s for s in (
+"GLTFLoader ба DRACOLoader локал","THREE.AnimationMixer тайзны","Моделийн дэлгэц дэх Box3 хязгаарыг",
+"GLTFLoader ба DRACOLoader локал моделийг ачаалж тайзны","THREE.AnimationMixer тайзны абсолют t хугацаатай холбогдсон","Моделийн дэлгэц дэх Box3 хязгаарыг шалгаж, шошго давхцахаас",
+)})
+PASS7_DISPLAY_ONLY["domain-knowledge-poster"].update({
+"THE":"ФИЗИКИЙН","MAP":"МЭДЛЭГИЙН","OF":"ГАЗРЫН","PHYSICS":"ЗУРАГ","THE MAP":"ФИЗИКИЙН",
+})
+AUDITED_DISPLAY["domain-knowledge-poster"].update(PASS7_DISPLAY_ONLY["domain-knowledge-poster"])
+
+# Original programmatically assembled source cues, verified against browser
+# metadata rather than claiming that the assembled text is a source literal.
+PASS7_CAPTIONS={
+"stat-chart-race":((0,24,"How do people die?","Хүмүүс ямар шалтгаанаар нас бардаг вэ?"),),
+"polity-year-morph":tuple(((year-632)*8/30,(year-632)*8/30+1.56,
+    f"{year} CE   ·   {en}",f"{year} МЭ   ·   {mn}") for year,en,mn in (
+        (636,"The Battle of Yarmuk","Ярмукийн тулалдаан"),
+        (642,"Alexandria falls","Александриа эзлэгдэв"),
+        (651,"The Sasanian Empire ends","Сасанидын эзэнт гүрэн төгсөв"),
+        (661,"Damascus becomes the Umayyad capital","Дамаск Умайядын нийслэл болов"),
+        (670,"Kairouan is founded","Кайруан байгуулагдав"),
+        (698,"Carthage falls","Карфаген эзлэгдэв"),
+        (711,"The crossing into Iberia","Иберид нэвтрэв"))),
+"empire-rank-timeline":(
+    (2,5.8,"Umayyad Caliphate   661–750","Умайядын Халифт улс   661–750"),
+    (5.8,10.2,"Mongol Empire   1206–1368","Монголын эзэнт гүрэн   1206–1368"),
+    (10.2,14.6,"Qing dynasty   1636–1912","Чин улс   1636–1912"),
+    (14.6,19.2,"Russian Empire   1721–1917","Оросын эзэнт гүрэн   1721–1917"),
+    (19.2,24,"British Empire   1583–1997","Британийн эзэнт гүрэн   1583–1997"),
+),
+}
+EXTRA_CAPTIONS.update(PASS7_CAPTIONS)
+EXTRA_LABELS.setdefault("polity-year-morph",{}).update({" CE   ·   ":" МЭ   ·   ",**{en.split(" CE   ·   ")[1]:mn.split(" МЭ   ·   ")[1] for _,_,en,mn in PASS7_CAPTIONS["polity-year-morph"]}})
+EXTRA_LABELS.setdefault("empire-rank-timeline",{}).update({en.split("   ")[0]:mn.split("   ")[0] for _,_,en,mn in PASS7_CAPTIONS["empire-rank-timeline"]})
+AUDITED_DISPLAY["stat-chart-race"]={
+"How do":"Ямар","people":"шалтгаанаар","die?":"нас бардаг вэ?","Simulated data":"Зохиомол өгөгдөл",
+"Flu":"Томуу","Famine":"Өлсгөлөн","Heart disease":"Зүрхний өвчин","Smallpox":"Цэцэг өвчин","Malaria":"Хумхаа","Tuberculosis":"Сүрьеэ","Stroke":"Тархины харвалт","Pneumonia":"Уушгины хатгалгаа","Cancer":"Хорт хавдар","Diabetes":"Чихрийн шижин",
+}
+AUDITED_DISPLAY["empire-rank-timeline"]={
+"Damascus":"Дамаск","Karakorum":"Хархорум",**{en.split("   ")[0].upper():mn.split("   ")[0].upper() for _,_,en,mn in PASS7_CAPTIONS["empire-rank-timeline"]},
+}

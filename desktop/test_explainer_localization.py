@@ -39,8 +39,8 @@ class LocalizationTests(unittest.TestCase):
 
     def test_new_curated_batch_matches_source_and_has_ordered_timings(self):
         from explainer_video import styles,ROOT
-        from template_mn_extra import PASS3_CAPTIONS, PASS4_CAPTIONS, PASS4_UNTIMED, PASS5_UNTIMED
-        batch={**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}
+        from template_mn_extra import PASS3_CAPTIONS, PASS4_CAPTIONS, PASS4_UNTIMED, PASS5_UNTIMED, PASS7_CAPTIONS
+        batch={**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS}
         self.assertGreaterEqual(len(batch),32)
         for style_id,rows in batch.items():
             with self.subTest(style=style_id):
@@ -54,7 +54,16 @@ class LocalizationTests(unittest.TestCase):
                     self.assertGreaterEqual(start,previous)
                     self.assertGreater(end,start)
                     self.assertLessEqual(end,float(item["duration"])+.001)
-                    self.assertIn(en,joined)
+                    if style_id=="polity-year-morph":
+                        year,phrase=en.split(" CE   ·   ")
+                        self.assertIn(year,original)
+                        self.assertIn(phrase,original)
+                    elif style_id=="empire-rank-timeline":
+                        name,span=en.split("   ")
+                        self.assertIn(name,original)
+                        self.assertIn(span,original)
+                    else:
+                        self.assertIn(en,joined)
                     self.assertRegex(mn,r"[А-Яа-яӨөҮүЁё]")
                     previous=end
                 _,report=loc.localize_html(original,item)
@@ -67,7 +76,7 @@ class LocalizationTests(unittest.TestCase):
     def test_display_only_is_not_mislabeled_transcript(self):
         from template_mn_extra import DISPLAY_ONLY_CANDIDATES
         from explainer_video import styles,ROOT
-        self.assertEqual(len(DISPLAY_ONLY_CANDIDATES),12)
+        self.assertEqual(len(DISPLAY_ONLY_CANDIDATES),30)
         for style_id,labels in DISPLAY_ONLY_CANDIDATES.items():
             source=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
             item=styles()["explainer:"+style_id]
