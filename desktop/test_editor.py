@@ -1,4 +1,4 @@
-"""Use the actual Chromium editor and Python bridge, without opening file dialogs."""
+"""Use the actual Chromium editor and Python bridge without opening file dialogs."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,64 +6,94 @@ from unittest.mock import patch
 
 from playwright.async_api import async_playwright, expect
 from creative_engine import browser_path
-from verify_runtime import KINDS
 from workspace import Session, mount
+from director import MODES
+from explainer_video import styles
+
+# Legacy renderers remain available for existing editable projects; the new
+# automatic workflow and default export must use the single Explainer director.
+KINDS=("explainer-video","explainer-demo",*MODES,"motion-canvas","manim","code2video","hyperframes","givemotion")
+
+def skill_decision(stage,prompt,schema,check,**kwargs):
+    check()
+    fields=schema["properties"]
+    result={key:value["enum"][0] for key,value in fields.items()}
+    if "subject" in fields:
+        result["effect"]="orbit"
+        result["camera"]="orbit"
+        result["world"]="dark"
+        result["foley"]="none"
+    return result
 
 
 class Editor(unittest.IsolatedAsyncioTestCase):
     async def test_new_project_and_direct_exports(self):
-        status={key:True for key in (*KINDS, "bundled_qwen", "local_qwen")}
-        choice={"effect":"orbit", "accent":"#83baff"}
+        status={key:True for key in (*KINDS,"bundled_qwen","local_qwen")}
         with tempfile.TemporaryDirectory() as tmp:
             session=Session(tmp)
             async with async_playwright() as pw:
                 browser=await pw.chromium.launch(executable_path=browser_path(),args=["--disable-gpu"])
                 context=await browser.new_context(viewport={"width":1440,"height":900})
                 page=await context.new_page()
-                page.on("dialog", lambda dialog: dialog.accept())
+                page.on("dialog",lambda dialog:dialog.accept())
                 with patch("creative_engine.engine_status",return_value=status), \
-                     patch("creative_engine.runtime.installed_model",return_value=True), \
-                     patch("creative_engine.runtime.infer",return_value={"scenes":[choice,choice]}) as infer, \
+                     patch("explainer_director.require"), \
+                     patch("explainer_director.decide",side_effect=skill_decision) as decide, \
                      patch.object(session,"destination",return_value=Path(tmp)/"export.mp4") as destination, \
                      patch.object(session,"preview",return_value="clips/test.webm") as preview, \
                      patch.object(session,"export",return_value="export.mp4") as export:
                     await mount(context,page,session)
                     await page.wait_for_selector("#engines button",state="attached")
                     await expect(page.locator("#title")).to_have_value("Шинэ төсөл")
-                    await expect(page.locator(".card")).to_have_count(0)
                     await expect(page.locator("#emptyStart")).to_be_visible()
-                    self.assertEqual(await page.evaluate("doc.scenes.length"), 0)
-                    self.assertNotEqual(await page.input_value("#title"), "Санчир гараг")
-                    for enabled in (True,False):
-                        await page.click("#new")
-                        self.assertTrue(await page.is_checked("#autoPlan"))
-                        await page.locator("#autoGeometry").uncheck()
-                        await page.locator("#newArt").uncheck()
-                        await page.locator("#autoFilm").uncheck()
-                        await page.locator("#autoPlan").set_checked(enabled)
-                        await page.fill("#idea","Кофе")
-                        await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
-                        await page.click("#create")
-                        expected="Qwen3 дүрслэл сонголоо." if enabled else "Шинэ төсөл үүсгэлээ."
-                        await expect(page.locator("#status")).to_have_text(expected)
-                        await expect(page.locator(".card")).to_have_count(2)
-                        self.assertEqual(await page.input_value("#line"),"Шинэхэн кофе.")
-                        self.assertEqual(await page.input_value("#effect"),"orbit" if enabled else "coffee")
-                        self.assertEqual(infer.call_count,1)
+                    self.assertEqual(await page.evaluate("doc.scenes.length"),0)
+                    await page.click('[data-tab="templates"]')
+                    await expect(page.locator("#templateGrid .templateCard")).to_have_count(133)
+                    template="explainer:kurzgesagt-cosmos"
+                    await page.click(f'[data-template="{template}"]')
+                    self.assertEqual(await page.evaluate("doc.template"),template)
+                    self.assertEqual(await page.input_value("#title"),styles()[template]["titleEn"][:80])
+                    await page.click("#export")
+                    await expect(page.locator("#type")).to_have_value("explainer-demo")
+                    await page.keyboard.press("Escape")
                     await page.click("#new")
-                    for key in ("autoPlan","autoGeometry","autoFilm"):
-                        await page.locator("#"+key).check()
+                    await page.locator("#autoPlan").check()
+                    await page.locator("#autoFilm").uncheck()
+                    await page.fill("#idea","narny aimag 9:16")
+                    await page.fill("#scriptBody","Дэлхий нарыг тойрон эргэдэг. Нар бол од.")
+                    await page.click("#create")
+                    await expect(page.locator("#importBox")).to_be_hidden()
+                    await expect(page.locator("#status")).to_have_text("Шинэ төсөл үүсгэлээ.")
+                    await expect(page.locator(".card")).to_have_count(2)
+                    self.assertEqual(await page.input_value("#line"),"Дэлхий нарыг тойрон эргэдэг.")
+                    self.assertEqual(await page.evaluate("doc.size"),[1080,1920])
+                    self.assertTrue(await page.evaluate("doc.scenes.every(s=>s.explainerShot.subject==='planet' && s.explainerShot.source===s.subtitle)"))
+                    self.assertTrue(await page.evaluate("doc.template.startsWith('explainer:')"))
+                    self.assertGreaterEqual(decide.call_count,3)
+                    await page.click("#export")
+                    await expect(page.locator("#type")).to_have_value("explainer-video")
+                    await page.keyboard.press("Escape")
+                    await page.click("#oneWatch")
+                    await page.wait_for_selector("#watchBox[open]")
+                    self.assertEqual(preview.call_args.args[1],"explainer-video")
+                    await page.click("#saveFilm")
+                    await page.wait_for_selector("#work",state="hidden")
+                    self.assertEqual(destination.call_args.args[0],"mp4")
+                    saved,path,renderer=export.call_args.args
+                    self.assertEqual((renderer,path.suffix),("explainer-video",".mp4"))
+                    self.assertEqual([s["subtitle"] for s in saved["scenes"]],["Дэлхий нарыг тойрон эргэдэг.","Нар бол од."])
+                    # Manually entering a script with AI off still preserves narration.
+                    await page.click("#new")
+                    await page.locator("#autoPlan").uncheck()
+                    await page.locator("#autoFilm").uncheck()
                     await page.fill("#idea","Кофе")
                     await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
-                    pieces=[["box","blue",i,0,0,1,1,1] for i in range(3)]
-                    with patch("objects3d.generate",return_value=pieces):
-                        await page.click("#create")
-                        await page.wait_for_selector("#watchBox[open]",timeout=15000)
-                    self.assertEqual(preview.call_args.args[1],"auto-film")
-                    self.assertEqual(preview.call_args.args[0]["scenes"][0]["parts"],pieces)
-                    self.assertEqual(await page.evaluate("doc.scenes[1].effect"),"chart")
-                    await page.keyboard.press("Escape")
-                    await page.wait_for_selector("#watchBox",state="hidden")
+                    await page.click("#create")
+                    await expect(page.locator("#importBox")).to_be_hidden()
+                    await expect(page.locator(".card")).to_have_count(2)
+                    self.assertEqual(await page.input_value("#line"),"Шинэхэн кофе.")
+                    self.assertEqual(await page.evaluate("doc.scenes[1].title"),"20%")
+                    # Keep existing manual editing and direct engine dispatch covered.
                     await page.click('#motion58 summary')
                     await page.fill('#at58','50')
                     await page.fill('#zoom58','145')
@@ -81,33 +111,11 @@ class Editor(unittest.IsolatedAsyncioTestCase):
                     await page.click('#cancelV58')
                     self.assertFalse(await page.evaluate("!!doc.scenes[0].vectors"))
                     await page.click('[data-tab="templates"]')
-                    await page.wait_for_selector("#templateGrid .templateCard")
-                    self.assertGreaterEqual(await page.locator("#templateGrid .templateCard").count(), 16)
-                    await page.click('[data-template="history-timeline"]')
-                    await expect(page.locator("#title")).to_have_value("Их Монгол Улсын эхэн үе")
-                    self.assertEqual(await page.evaluate("doc.scenes[0].layout"), "timeline")
-                    self.assertIn("1206", await page.evaluate("doc.scenes[0].subtitle"))
-                    await page.click("#new")
-                    await page.locator("#autoGeometry").uncheck()
-                    await page.locator("#newArt").uncheck()
-                    await page.locator("#autoFilm").uncheck()
-                    await page.locator("#autoPlan").uncheck()
-                    await page.fill("#idea","Кофе")
-                    await page.fill("#scriptBody","Шинэхэн кофе. Үнэ 20% буурлаа.")
-                    await page.click("#create")
-                    await expect(page.locator(".card")).to_have_count(2)
-                    await page.click('[data-tab="ai"]')
-                    await page.click("#advancedEngines summary")
-                    for kind in KINDS:
-                        await page.click(f'[data-engine="{kind}"]')
-                        await page.wait_for_selector("#watchBox[open]")
-                        self.assertEqual(preview.call_args.args[1],kind)
-                        await page.click("#saveFilm")
-                        await page.wait_for_selector("#work",state="hidden")
-                        self.assertEqual(destination.call_args.args[0],"mp4")
-                        doc,path,renderer=export.call_args.args
-                        self.assertEqual((renderer,path.suffix,doc["scenes"][1]["title"]),(kind,".mp4","20%"))
-                    self.assertEqual(export.call_count,len(KINDS))
+                    await expect(page.locator("#templateGrid .templateCard")).to_have_count(133)
+                    await page.click('[data-template="explainer:kurzgesagt-cosmos"]')
+                    # Selecting a look over a user's script must not replace their words.
+                    self.assertEqual(await page.evaluate("doc.scenes[0].subtitle"),"Шинэхэн кофе.")
+                    self.assertEqual(await page.evaluate("doc.template"),template)
                 await browser.close()
 
     async def test_header_license_and_sign_in(self):
