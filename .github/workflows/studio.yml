@@ -171,6 +171,7 @@ jobs:
             if ($LASTEXITCODE) {throw "Installed MCP test failed"}
             $result=Start-Process -FilePath $app -ArgumentList '--window-test' -PassThru -Wait
             if (Test-Path window-error.txt) {Get-Content window-error.txt}
+            if (Test-Path window-diagnostic.txt) {Get-Content window-diagnostic.txt -Encoding UTF8}
             if ($result.ExitCode -or !(Test-Path native-preview.png)) {throw 'Installed desktop preview failed'}
             Copy-Item native-window.png,native-preview.png samples/
           } finally {

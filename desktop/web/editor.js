@@ -37,7 +37,7 @@ function icon(node,key) {
 document.querySelectorAll('[data-i]').forEach(b=>icon(b,b.dataset.i));
 const on=(id,fn)=>$(id).onclick=fn;
 function info(msg){$('status').textContent=msg}
-window.addEventListener('unhandledrejection',e=>info(e.reason.message));
+window.addEventListener('unhandledrejection',e=>{const message=e.reason?.message||String(e.reason);info(message);console.error(message);window.rainyActionError=message});
 async function api(action,args){
   const result=await window.studio(action,args);
   if(result.error)throw Error(result.error);
@@ -774,6 +774,7 @@ function bind(){
     };
   });
   on('create',async()=>{
+    window.rainyActionError=null;
     let data;
     try{
       const auto=!$('useModel').hidden && $('autoPlan').checked;
@@ -781,6 +782,7 @@ function bind(){
       const title=$('idea').value.trim();
       data=await work('Explainer skill · зохиол, стиль, үзэгдэл төлөвлөж байна…','new',{title,script,auto,template:$('templateChoice').value});
     }catch(e){
+      info(e.message);console.error(e.message);window.rainyActionError=e.message;
       const field=$('idea').value.trim() ? $('scriptBody') : $('idea');
       field.setCustomValidity(e.message);field.reportValidity();field.setCustomValidity('');
       return;
@@ -957,6 +959,7 @@ function dockPreview(src){
   const video=$('renderedPreview');video.src=src;video.hidden=false;$('closePreview').hidden=false;video.play().catch(()=>info('Тоглуулах товчийг дарна уу.'));
 }
 async function watch(kind,index,dock=false){
+  window.rainyActionError=null;
   pause();lastKind=kind;
   $('watchBox').close();$('exportBox').close();
   const label=[...$('type').options].find(o=>o.value===kind)?.textContent.split(' · MP4')[0]||kind;
