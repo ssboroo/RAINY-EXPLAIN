@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import subprocess
+import shutil
 import tempfile
 import wave
 
@@ -31,6 +32,24 @@ def verify(output):
     lines=["Нар бол од.","Дэлхий нарыг тойрон эргэдэг."]
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp);session=Session(work)
+        # The native editor's short single-scene prompt previously produced
+        # a readable but near-static vector orbit in BOTH aspect ratios.
+        # Run the exact duration and chosen style through the pinned QA gate
+        # before the expensive Windows packaging stage, without weakening it.
+        short=director.create_project("Нарны аймаг","Дэлхий нарыг тойрон эргэдэг.",session.check,
+                                      "explainer:kurzgesagt-cosmos")
+        short_shot=short["scenes"][0]["explainerShot"]
+        assert short_shot["subject"]=="planet"
+        target=work/"short-orbit.html"
+        source=Path(ev.__file__).with_name("web")/"explainer_scene.html"
+        content=json.dumps(ev.payload(short,[73],short["template"],shots=[short_shot]),ensure_ascii=False).replace("<","\\u003c")
+        target.write_text(source.read_text("utf8").replace("/*RAINY_PAYLOAD*/",content),encoding="utf8")
+        node=str(rt.NODE) if rt.NODE.is_file() else shutil.which("node")
+        rt.execute([node,str(ev.ROOT/"core/render/readcheck.mjs"),str(target),"--aspect","both"],work,session.check,
+                   timeout=300,logname="short-orbit-qa.json")
+        short_qa=json.loads((work/"short-orbit-qa.json").read_text("utf8"))
+        assert short_qa["passed"] and all(v["maxMotionDiff"]>=1.2 for v in short_qa["aspects"].values())
+        print("Short shot QA",json.dumps(short_qa["aspects"]),flush=True)
         # Real Qwen inference, no mocked responses; Romanized Mongolian and chosen portrait aspect.
         doc=director.create_project("narny aimag 9:16","\n".join(lines),session.check)
         assert doc["size"]==[1080,1920]
@@ -53,7 +72,7 @@ def verify(output):
                 s["record"]=str(name)
         doc=normalize(doc)
         report={"styles":len(ev.styles()),"model_sha256":digest,"skill_sha256":director.fingerprint(),
-                "prompt_only_script":facts,"plan":doc["scenes"],"engines":{}}
+                "prompt_only_script":facts,"plan":doc["scenes"],"short_orbit_qa":short_qa["aspects"],"engines":{}}
         for name,size in (("explainer-wide",[640,360]),("explainer-portrait",[360,640])):
             doc["size"]=size
             path=output/(name+".mp4")

@@ -75,28 +75,41 @@ function paintGraphic(subject, effect, time, progress, bg, fg, W,H,index){
   if(p.family==='editorial')drawPaperBackground(g,W,H,bg,fg,12+index);
   else{g.fillStyle=bg;g.fillRect(0,0,W,H)}
   const accent=color(2+index),secondary=color(3+index);
-  const r=Math.min(W,H)*.19,cx=W/2,cy=H*.49;
-  g.save();g.translate(cx,cy);
+  // Motion is normalized to the actual shot duration. A two-second
+  // narration still completes a comprehensible camera reveal/orbit.
+  const u=clamp(progress,0,1),turn=u*TAU;
+  const celestial=subject==='planet'||subject==='atom';
+  const r=Math.min(W,H)*(celestial?.29:.22),cx=W/2,cy=H*.49;
+  const drift=(u-.5)*r*(.30+(p.repair||0)*.10);
+  const zoom=.78+.25*Easing.easeOutCubic(u);
+  g.save();g.translate(cx+drift,cy);g.scale(zoom,zoom);
+  if(celestial)g.rotate(-.10+.20*u);
   g.lineCap='round';g.lineJoin='round';
   const ellipse=(x,y,rx,ry,fill,stroke=null,width=2)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}};
   const box=(x,y,w,h,fill,rad=12)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,rad);g.fill()};
   const line=(pts,c,width=4)=>{g.beginPath();g.moveTo(...pts[0]);for(const point of pts.slice(1))g.lineTo(...point);g.strokeStyle=c;g.lineWidth=width;g.stroke()};
-  const a=time*.42,e=Easing.easeOutCubic(clamp(progress,0,1));
+  const a=time*.18+turn*.88,e=Easing.easeOutCubic(u);
   if(subject==='planet'||subject==='atom'){
-    ellipse(0,0,r*.35,r*.35,accent);
-    const count=subject==='planet'?8:3;
+    // Orbiting bodies are large/readable at both aspect ratios, not tiny
+    // points. Draw orbit guides behind the sun and depth-sort bodies.
+    const count=subject==='planet'?8:3,bodies=[];
     for(let i=0;i<count;i++){
-      const radius=r*(.43+i*.082),angle=a/(1+i*.18)+i*TAU/count;
-      ellipse(0,0,radius,radius*.62,null,fg,1.5);
-      ellipse(Math.cos(angle)*radius,Math.sin(angle)*radius*.62,r*(.035+i%3*.012),r*(.035+i%3*.012),i%2?secondary:accent);
+      const radius=r*(.47+i*.072),angle=a/(1+i*.16)+i*TAU/count;
+      ellipse(0,0,radius,radius*.62,null,fg,3);
+      bodies.push({x:Math.cos(angle)*radius,y:Math.sin(angle)*radius*.62,
+                   size:r*(.067+i%3*.018),fill:i%2?secondary:accent});
     }
+    const body=b=>{ellipse(b.x,b.y,b.size,b.size,b.fill,fg,2)};
+    bodies.filter(b=>b.y<0).forEach(body);
+    ellipse(0,0,r*.32,r*.32,accent,fg,3);
+    bodies.filter(b=>b.y>=0).forEach(body);
   }else if(subject==='leaf'){
     line([[-r*.03,r*.63],[r*.12,-r*.65]],accent,8);
     for(let j=0;j<5;j++){g.save();g.translate(j%2?r*.28:-r*.22,r*.54-j*r*.22);g.rotate(j%2?-.8:.8);ellipse(0,0,r*.29,r*.12,j%2?accent:secondary);g.restore()}
     for(let j=0;j<3;j++){ellipse(r*.78+Math.sin(a+j)*r*.04,-r*.58+j*r*.13,r*.035,r*.035,accent)}
   }else if(subject==='water'){
     for(let j=0;j<5;j++){const x=(j-2)*r*.25;ellipse(x,-r*.28+Math.sin(a+j)*r*.05,r*.17,r*.12,secondary)}
-    for(let j=0;j<6;j++){const x=(j-2.5)*r*.19,y=-r*.1+((time*.35+j*.13)%1)*r*.7;line([[x,y],[x-r*.03,y+r*.10]],accent,5)}
+    for(let j=0;j<6;j++){const x=(j-2.5)*r*.19,y=-r*.1+((u*.95+j*.13)%1)*r*.7;line([[x,y],[x-r*.03,y+r*.10]],accent,5)}
     g.beginPath();g.moveTo(-r*.75,r*.56);g.quadraticCurveTo(0,r*.35,r*.75,r*.56);g.strokeStyle=accent;g.lineWidth=7;g.stroke()
   }else if(subject==='phone'||subject==='computer'||p.family==='interface'){
     const flat=subject!=='phone';const w=r*(flat?1.55:.8),h=r*(flat?.88:1.4);
@@ -134,7 +147,7 @@ st.start((time)=>{
   const {index,scene:s,progress}=resolveScene(time,scenes);
   const W=st.W,H=st.H,S=st.safe;
   const {w,group,shot}=objects[index];
-  const t=time-s.start,ease=Easing.easeOutCubic(clamp(progress,0,1)),shrink=1-(p.repair||0)*.10;
+  const t=time-s.start,u=clamp(progress,0,1),ease=Easing.easeOutCubic(u),shrink=1-(p.repair||0)*.05;
   const paletteBase=p.palette[0]||'#111827';
   const bg=usePhysical?(shot.world==='dark'?'#111827':shot.world==='paper'?'#f4efe2':'#eaeef4'):paletteBase;
   const raw=bg.replace('#','');
@@ -142,14 +155,15 @@ st.start((time)=>{
   const fg=luminance>143?'#172033':'#F8FAFC';
   if(usePhysical){
     for(const item of objects)item.group.visible=item===objects[index];
-    group.scale.setScalar(shrink*(.90+.10*ease)*(shot.effect==='waves'?1+.035*Math.sin(time*3):1));
-    group.rotation.set(.07*Math.sin(time),shot.camera==='orbit'?t*.46:.21+Math.sin(t*.6)*.14,0);
+    group.scale.setScalar(shrink*(.80+.21*ease)*(shot.effect==='waves'?1+.035*Math.sin(u*TAU):1));
+    group.rotation.set(.13*Math.sin(u*TAU),shot.camera==='orbit'?-.35+u*1.45:-.28+u*.88,0);
+    group.position.x=(u-.5)*(.58+(p.repair||0)*.15);
     const z=st.isPortrait?8.8:6.8;
     const camera=shot.camera==='push' && index%3===2?'orbit':shot.camera;
-    if(camera==='overhead')w.camera.position.set(0,5.5,z);
-    else if(camera==='push')w.camera.position.set(0,1.8,z+.8*(1-ease));
+    if(camera==='overhead')w.camera.position.set(-.9+1.8*u,5.5,z);
+    else if(camera==='push')w.camera.position.set(0,2.1-.6*u,z+1.3*(1-ease));
     else if(camera==='reveal')w.camera.position.set(-2.4+2.4*ease,2.2,z);
-    else w.camera.position.set(Math.sin(t*.26)*1.2,1.5,z);
+    else w.camera.position.set(-1.15+2.3*u,1.5,z);
     w.camera.lookAt(0,0,0);
     w.renderToStage({ctx:g,width:W,height:H},{bgTop:bg,bgBottom:bg});
   }else paintGraphic(shot.subject,shot.effect,time,progress,bg,fg,W,H,index);
