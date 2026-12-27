@@ -108,14 +108,14 @@ def verify(output):
         # Compare the newly curated cues with the real upstream browser
         # metadata, not just text literals or the style catalog.
         if not rt.FROZEN:
-            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES,PASS7_CAPTIONS
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES,PASS7_CAPTIONS,PASS8_CAPTIONS,PASS8_UNTIMED
             inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
-            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS}.items():
+            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**PASS8_CAPTIONS,**PASS8_UNTIMED}.items():
                 meta=work/(style_id+"-source-meta.json")
                 rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
                            timeout=90,logname=style_id+"-metadata.log")
                 metadata=json.loads(meta.read_text("utf8"))
-                if style_id in PASS4_UNTIMED or style_id in PASS5_UNTIMED:
+                if style_id in PASS4_UNTIMED or style_id in PASS5_UNTIMED or style_id in PASS8_UNTIMED:
                     # Complete narration text, not a claim of exact timestamps.
                     assert metadata["narration"]==" ".join(c[2] for c in cues),(style_id,metadata["narration"])
                 else:
@@ -137,7 +137,7 @@ def verify(output):
             from explainer_localization import prepare_localized_demo
             audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
             queues={}
-            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**DISPLAY_ONLY_CANDIDATES}:
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**PASS7_CAPTIONS,**PASS8_CAPTIONS,**PASS8_UNTIMED,**DISPLAY_ONLY_CANDIDATES}:
                 dest=work/("labels-"+style_id)
                 target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
                 out=work/(style_id+"-labels.json")

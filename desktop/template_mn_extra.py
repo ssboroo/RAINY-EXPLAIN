@@ -554,3 +554,105 @@ AUDITED_DISPLAY["stat-chart-race"]={
 AUDITED_DISPLAY["empire-rank-timeline"]={
 "Damascus":"Дамаск","Karakorum":"Хархорум",**{en.split("   ")[0].upper():mn.split("   ")[0].upper() for _,_,en,mn in PASS7_CAPTIONS["empire-rank-timeline"]},
 }
+
+# Final authored-source batches. The flight, vault and car stories are
+# explicitly fictional staged reconstructions in their pinned STYLE.md;
+# retain their fictional context. Other entries are historical narratives.
+PASS8_CAPTIONS={
+"aviation-blackbox-radar":(
+(0,4.5,"“Flight seven two one, we’ve lost you on radar.”","“721-р нислэг, таныг радараар харахаа болилоо.”"),
+(4.5,8,"On the previous sweep, the jet was still turning.","Өмнөх радарын эргэлтэд онгоц эргэж байлаа."),
+(8,10,"Then the track froze.","Дараа нь замын мэдээлэл зогсов."),
+(10,14,"“We’re leveling off.”","“Бид хэвтээ нислэгт шилжиж байна.”"),
+(14,20,"The altitude trace flattens just as the crew says it will.","Багийн хэлсэнтэй адил өндрийн муруй тэгширнэ."),
+(20,24,"The recorders caught thirty-six seconds that radar missed.","Радарын алдсан 36 секундыг бичигчид хадгалжээ.")),
+"fern-3d-crime-room":(
+(0,6,"One camera watched Room B.","Нэг камер Б өрөөг харж байлаа."),
+(6,11.5,"The wheel turned. The door swung open.","Дугуй бариул эргэв. Хаалга нээгдэв."),
+(11.5,14,"A figure crossed the corridor.","Нэг дүр коридороор өнгөрөв."),
+(14,17.5,"The beam broke halfway through the walk.","Алхалтын дунд гэрлийн туяа тасрав."),
+(17.5,24,"From the first step to the last, exactly 210 frames.","Эхний алхмаас сүүлчийнх хүртэл яг 210 кадр.")),
+"flotilla-track-diagram":(
+(0,3,"The first carrier hit was the last to sink.","Эхэлж өртсөн нисэх онгоц тээгч хамгийн сүүлд живжээ."),
+(3,5.5,"Albacore and Cavalla were both at sea.","Альбакор, Кавалла хоёул далайд байлаа."),
+(5.5,8.3,"Taiho stayed afloat after a single hit.","Тайхо нэг цохилтын дараа хөвсөөр байв."),
+(8.3,10.8,"Cavalla found a second carrier.","Кавалла хоёр дахь нисэх онгоц тээгчийг олжээ."),
+(10.8,14.3,"Four hits set Shokaku on fire.","Дөрвөн цохилтын улмаас Шокаку шатаж эхэлжээ."),
+(14.3,16.5,"Shokaku sank while Taiho was still afloat.","Тайхо хөвж байх үед Шокаку живжээ."),
+(16.5,20,"An explosion tore through Taiho.","Тайход дэлбэрэлт болов."),
+(20,22,"Taiho sank over eight hours after the first hit.","Эхний цохилтоос найман цаг гаруйн дараа Тайхо живжээ."),
+(22,24,"Japan lost both carriers in one day.","Япон нэг өдөр хоёр нисэх онгоц тээгчээ алджээ.")),
+}
+PASS8_UNTIMED={
+"split-timeline-heist":(
+(0,4,"He vanished.","Тэр алга болов."),
+(4,9,"Ten seconds earlier, a gold car turned into the street.","Арван секундын өмнө алтан шар машин гудамж руу эргэж орсон байв."),
+(9,14,"As the window swung open, the driver started to brake.","Цонх нээгдэхэд жолооч тоормослож эхлэв."),
+(14,19,"The car stopped just as he landed on the roof.","Машины дээвэр дээр буухтай зэрэг машин зогсов."),
+(19,24,"He slipped into the back seat and was never seen again.","Тэр арын суудалд орж, дахин харагдсангүй.")),
+"lemmino-noir-dossier":(
+(0,4.5,"On August seventh, eighteen eighty-eight, Martha Tabram was found in Whitechapel.","1888 оны наймдугаар сарын долоонд Марта Табрамыг Уайтчапелд олжээ."),
+(4.5,9,"Two men remembered seeing her in George Yard Buildings.","Хоёр эрэгтэй түүнийг Жорж Ярдын байранд харснаа дурсан ярив."),
+(9,14,"Both described the same first-floor landing.","Хоёул нэг давхрын шатны талбайг дүрсэлжээ."),
+(14,17,"Crow passed at three thirty.","Кроу гурав гучид өнгөрчээ."),
+(17,19.5,"Reeves came down at four forty-five. Seventy-five minutes apart.","Рийвз дөрөв дөчин тавд бууж ирэв. 75 минутын зайтай."),
+(19.5,24,"What had Crow seen? Even he couldn't say whether she was alive.","Кроу юу харсан бэ? Тэр ч амьд байсан эсэхийг хэлж чадаагүй.")),
+"battle-map-tactics":(
+(0,5,"At Cannae, Rome massed its legions beside the Aufidus.","Каннайн дэргэд Ром легионуудаа Ауфидус мөрний эрэгт төвлөрүүлэв."),
+(5,9,"Hannibal’s center gave ground.","Ханнибалын төв хэсэг ухрав."),
+(9,11.5,"The Romans pressed deeper.","Ромчууд улам цаашлав."),
+(11.5,15,"African infantry turned in on both sides.","Африкийн явган цэргүүд хоёр талаас эргэв."),
+(15,18,"Cavalry swept behind the legions.","Морин цэрэг легионуудын ар талд гарчээ."),
+(18,20,"Rome was surrounded.","Ромын цэрэг бүслэгдэв."),
+(20,24,"Livy reports roughly six Roman and allied deaths for every soldier Hannibal lost.","Ливийн тэмдэглэснээр Ханнибалын алдсан нэг цэрэг тутамд Ром ба холбоотны зургаа орчим цэрэг амь үрэгдсэн байна.")),
+}
+EXTRA_CAPTIONS.update(PASS8_CAPTIONS)
+EXTRA_UNTIMED.update(PASS8_UNTIMED)
+# Historical and fictional context labels. Source data, geometry and event
+# sequences are unchanged; current military technical advice is not inferred.
+for _key,_labels in {
+"aviation-blackbox-radar":{"Flight 721":"721-р нислэг","Radar replay":"Радарын бичлэг","Last return":"Сүүлчийн дохио","Cockpit audio":"Нисгэгчийн бүхээгийн бичлэг","Flight recorders":"Нислэгийн бичигчид","Beyond radar":"Радарын цаана","After the last return":"Сүүлчийн дохионы дараа"},
+"fern-3d-crime-room":{"The vault":"Сейфийн өрөө","The threshold":"Босго","The crossing":"Гатлах хэсэг","The reconstruction":"Сэргээн дүрслэл","ROOM B":"Б ӨРӨӨ","210 FRAMES":"210 КАДР"},
+"split-timeline-heist":{"The drop":"Буух нь","Ten seconds earlier":"Арван секундын өмнө","Two views":"Хоёр харагдац","Contact":"Хүрэлцэх нь","The passenger":"Зорчигч","Gone":"Алга болов"},
+"lemmino-noir-dossier":{"Martha Tabram":"Марта Табрам","George Yard":"Жорж Ярд","The building":"Барилга","The landing":"Шатны талбай","The inquest":"Шүүхийн мөрдөн шалгалт","Whitechapel":"Уайтчапел","Crow":"Кроу","Reeves":"Рийвз"},
+"battle-map-tactics":{"Cannae":"Каннай","The battle lines":"Тулалдааны шугам","The yielding center":"Ухарсан төв","The wings turn":"Жигүүрүүд эргэв","Double envelopment":"Хоёр талаас бүслэлт","Rome":"Ром","Hannibal":"Ханнибал"},
+"flotilla-track-diagram":{"TWO CARRIERS":"ХОЁР НИСЭХ ОНГОЦ ТЭЭГЧ","SUNK IN A DAY":"НЭГ ӨДӨР ЖИВЭВ","TWO U.S. SUBS":"АНУ-ЫН ХОЁР ШУМБАГЧ","ONE MORNING":"НЭГ ӨГЛӨӨ","TAIHO":"ТАЙХО","HIT FIRST":"ЭХЭЛЖ ӨРТСӨН","THREE HOURS":"ГУРВАН ЦАГИЙН","LATER":"ДАРАА","SHOKAKU":"ШОКАКУ","HIT SECOND":"ХОЁРТ ӨРТСӨН","SANK FIRST":"ЭХЭЛЖ ЖИВСЭН","BACK TO":"БУЦААД","SANK LAST":"СҮҮЛД ЖИВСЭН"},
+}.items():AUDITED_DISPLAY.setdefault(_key,{}).update(_labels)
+
+PASS8_DISPLAY_ONLY={
+"kento-bento-blueprint":{"The broken cord":"Тасарсан утас","The company":"Жүжигчдийн баг","Across the theatre":"Театрын дундуур","Three minutes":"Гурван минут","Behind the fox":"Үнэгний ард","The Missing Fox":"Алга болсон үнэг","photo time":"Зураг авалтын цаг"},
+"macmave-3d-mystery":{"The Second Light":"Хоёр дахь гэрэл","Lake crossing":"Нуур гатлах","The sweep":"Гэрэл гүйлгэх","From the bank":"Эргээс","Contact":"Хүрэлцэх нь","Afterimage":"Үлдэгдэл дүрс","THE SECOND LIGHT":"ХОЁР ДАХЬ ГЭРЭЛ"},
+"teded-editorial-cutout":{"A One-Way Ticket on the Wind":"Салхинд хийсэх нэг талын тасалбар"},
+"epichistory-3d-campaign":{"The Narrow Sea":"Нарийн тэнгис","Leontes":"Леонтес","The signal":"Дохио","The Narrows":"Нарийн хоолой","The western quay":"Баруун зогсоол","The crossing":"Гатлах зам","WIND":"САЛХИ","The fleet slips through.":"Хөлгүүд өнгөрөн гарна."},
+"ops-room-track":{"Task Force 62 enters the sound":"62-р бүлэг хоолойд орно","Air wing clears Savo Island":"Агаарын бүлэг Саво арлыг өнгөрөв","The fleet turns northwest":"Флот баруун хойд зүг эргэнэ","The formations pass abeam":"Бүлгүүд зэрэгцэн өнгөрнө","Air wing banks east":"Агаарын бүлэг зүүн тийш эргэнэ","Task Force 62 nears Savo":"62-р бүлэг Савод ойртов","Watchtower / coast":"Уотчтауэр / эрэг","OPERATION WATCHTOWER":"УОТЧТАУЭР АЖИЛЛАГАА","GMT":"GMT","SOLOMON ISLANDS  ·  AUG 1942":"СОЛОМОН АРЛУУД · 1942 ОНЫ 8-Р САР","AIR WING":"АГААРЫН БҮЛЭГ","TF 62":"TF 62","GUADALCANAL":"ГВАДАЛКАНАЛ","FLORIDA ISLANDS":"ФЛОРИДА АРЛУУД","SAVO I.":"САВО АРАЛ"},
+"military-toe-cards":{"The third truck":"Гурав дахь машин","Platoon roster":"Салааны бүрэлдэхүүн","Charlie":"Чарли","Vehicle count":"Машины тоо","Why add a third truck?":"Яагаад гурав дахь машин нэмэх вэ?","ALPHA":"АЛЬФА","BRAVO":"БРАВО","CHARLIE":"ЧАРЛИ","MEDICAL PLATOON":"ЭМНЭЛГИЙН САЛАА","WHY ADD":"ЯАГААД НЭМЭХ ВЭ","TRUCK?":"МАШИН?","Field ambulance":"Хээрийн түргэн тусламж","NO TRUCK":"МАШИНГҮЙ","TEAM CHARLIE":"ЧАРЛИ БАГ","ONE PER TEAM":"БАГ БҮРТ НЭГ","AFTER":"ДАРАА","BEFORE":"ӨМНӨ","Same 12 medics":"Ижил 12 эмнэлгийн ажилтан"},
+"siege-fortress-diagram":{"21 years":"21 жил","Candia":"Кандиа","Martinengo":"Мартиненго","The siege clock":"Бүслэлтийн хугацаа","the coast of Crete":"Критийн эрэг","canvas tents":"Майхнууд","UNDER SIEGE":"БҮСЛЭЛТЭД","CANDIA FALLS":"КАНДИА ЭЗЛЭГДЭВ","CANDIA  ·  CRETE":"КАНДИА · КРИТ","CANDIA, 1648":"КАНДИА, 1648","VENETIANS":"ВЕНЕЦИЙНХЭН","OTTOMANS":"ОСМАНЫХАН","MARTINENGO":"МАРТИНЕНГО","YEARS UNDER SIEGE":"БҮСЛЭЛТИЙН ЖИЛ"},
+"naval-convoy-chart":{"HI-71 in the Luzon Strait":"Лусоны хоолой дахь HI-71","HI-71":"HI-71","Southbound":"Өмнө зүг","Teia Maru":"Тэйа Мару","Dispersal":"Тарах нь","MAKO":"МАКО","MANILA":"МАНИЛА","LUZON":"ЛУСОН","FORMOSA":"ФОРМОЗА","JOIN AT MAKO":"МАКОД НЭГДЭХ","TURN BACK":"БУЦАХ","SOUTH THROUGH THE LUZON STRAIT":"ЛУСОНЫ ХООЛОЙГООР ӨМНӨ ЗҮГ","TEIA MARU":"ТЭЙА МАРУ","NIGHTFALL OFF LUZON":"ЛУСОНЫ ЭРЭГТ ҮДЭШ","TEIA MARU IS LOST":"ТЭЙА МАРУ АЛДАГДАВ","AUGUST 1944":"1944 ОНЫ 8-Р САР","THE CONVOY SCATTERS":"ЦУВАА ТАРАВ","U.S. WOLFPACKS STRIKE A CONVOY":"АНУ-ЫН ШУМБАГЧ БҮЛГҮҮД ЦУВААТАЙ ТУЛГАРАВ"},
+"bazbattles-war-parchment":{"The northern frontier":"Хойд хил","Caecina":"Цецина","The two standards":"Хоёр туг","The Battle of the Drava":"Дравагийн тулалдаан","The river line":"Мөрний шугам","BATO":"БАТО","TIBERIUS":"ТИБЕРИЙ","CAECINA":"ЦЕЦИНА","THE BREUCIAN":"БРЕВКЧҮҮД","EMONA":"ЭМОНА","POETOVIO":"ПОЭТОВИО","DUROCORTORUM":"ДУРОКОРТОРУМ","SALONA":"САЛОНА","ROMA":"РОМ","TARENTUM":"ТАРЕНТУМ","THESSALONICA":"ТЕССАЛОНИК","CARNUNTUM":"КАРНУНТУМ","SISCIA":"СИСЦИА","SIRMIUM":"СИРМИУМ","NAISSUS":"НАИССУС","DRAVA":"ДРАВА","BATTLE OF THE DRAVA":"ДРАВАГИЙН ТУЛАЛДААН"},
+"eastory-frontline-map":{"The Eastern Front · June–July 1944":"Зүүн фронт · 1944 оны 6–7-р сар","Eastern Front":"Зүүн фронт","Vitebsk and Orsha":"Витебск ба Орша","Berezina":"Березина","Minsk":"Минск","Toward Vilnius":"Вильнюсийн зүг","Week ":"Долоо хоног ","Orsha":"Орша","Vilnius":"Вильнюс","Berlin":"Берлин","Moscow":"Москва","Warsaw":"Варшав","Kiev":"Киев","Riga":"Рига","Leningrad":"Ленинград","Vienna":"Вена","Stalingrad":"Сталинград","Vitebsk":"Витебск","Borisov":"Борисов","Mogilev":"Могилёв","Smolensk":"Смоленск","Bobruisk":"Бобруйск","Grodno":"Гродно","Lida":"Лида","Pinsk":"Пинск","Kaunas":"Каунас","Polotsk":"Полоцк","Baranovichi":"Барановичи","Gomel":"Гомель","Brest":"Брест","Białystok":"Белосток","Centre":"Төв"},
+}
+DISPLAY_ONLY_CANDIDATES.update(PASS8_DISPLAY_ONLY)
+for _key,_labels in PASS8_DISPLAY_ONLY.items():
+    AUDITED_DISPLAY.setdefault(_key,{}).update(_labels)
+
+# Actual PASS7 55-style display audit (e5b5a67). Translate labels without
+# changing source numeric data or executable identifiers.
+for _key,_labels in {
+"polity-year-morph":{
+"SELECTED POLITIES":"СОНГОСОН УЛСУУД","Rashidun Caliphate":"Рашидуны халифт улс","Byzantine Empire":"Византийн эзэнт гүрэн","Sasanian Empire":"Сасанидын эзэнт гүрэн","Francia":"Франкуудын улс","Turkic states":"Түрэг улсууд","Tibetan Empire":"Төвөдийн эзэнт гүрэн","Indian kingdoms":"Энэтхэгийн хаант улсууд","Tang dynasty":"Тан улс","Approximate borders":"Ойролцоох хил","Yarmuk":"Ярмук","Rashidun":"Рашидун","Byzantium":"Византи","Tang":"Тан","Persia":"Перс","Harsha":"Харша","Tibet":"Төвөд","Chalukyas":"Чалукья","Turks":"Түрэгүүд","Aksum":"Аксум","Visigoths":"Вестготууд","Avars":"Аварууд","Egypt":"Египет","Silla":"Силла","Lombards":"Лангобардууд","Nubia":"Нуби","Bengal":"Бенгал","Pallavas":"Паллава","Alodia":"Алодиа","Alexandria":"Александриа","Merv":"Мерв","Kannauj":"Каннауж","Arabia":"Араб","Khazaria":"Хазар улс","Damascus":"Дамаск","Khazars":"Хазарууд","Umayyad Caliphate":"Умайядын халифт улс","Umayyads":"Умайяад","Kairouan":"Кайруан","Ifriqiya":"Ифрикия","Carthage":"Карфаген","Gibraltar":"Гибралтар","Al-Andalus":"Аль-Андалус",**{f"{year} CE":f"{year} МЭ" for year in range(632,722)}},
+"empire-rank-timeline":{"LARGEST EMPIRES":"ХАМГИЙН ТОМ ЭЗЭНТ ГҮРНҮҮД","LARGEST":"ХАМГИЙН ТОМ","EMPIRES":"ЭЗЭНТ ГҮРНҮҮД","BY LAND AREA":"ГАЗАР НУТГААР","PEAK AREA":"ДЭЭД ТАЛБАЙ","million km²":"сая км²","Beijing":"Бээжин","St Petersburg":"Санкт-Петербург","London":"Лондон"},
+"algorithm-manim-canvas":{"vs":"ба","nodes visited":"зочилсон зангилаа","A* adds a straight-line estimate to G.":"A* нь G-д шулуун зайны ойролцоолол нэмнэ.","A* reaches the goal in 39 visits.":"A* нь 39 зангилаагаар зорилгод хүрнэ.","Dijkstra reaches the goal in 80 visits.":"Дийкстра 80 зангилаагаар зорилгод хүрнэ.","visited":"зочилсон","fewer nodes":"цөөн зангилаа"},
+"billion-dark-cinema":{"QUIET":"НАМ ГҮМ","DISCIPLINE":"САХИЛГА БАТ","SMALL":"БАГААР","GIVE IT":"ӨГ","TIME":"ХУГАЦАА","REINVEST":"ДАХИН ХӨРӨНГӨ ОРУУЛ","THE GAIN":"АШГАА","THE SILENT":"НАМ ГҮМ","CURVE":"МУРУЙ"},
+"metro-line-growth":{f"{n} stations":f"{n} буудал" for n in range(0,401)},
+"polymatter-vector-econ":{"delivery":"хүргэлт","82¢ more":"82 центээр илүү"},
+"realdata-3d-columns":{"height":"өндөр","JAPAN":"ЯПОН","CHINA":"ХЯТАД","MYANMAR":"МЬЯНМАР","USA":"АНУ","VIETNAM":"ВЬЕТНАМ"},
+"motorsport-crash-replay":{"8.8 M GAP":"8.8 М ЗАЙ","4.6 M GAP":"4.6 М ЗАЙ","CAR 27   +17 KM/H":"27-Р МАШИН   +17 КМ/Ц","CAR 27   +11 KM/H":"27-Р МАШИН   +11 КМ/Ц","186 KM/H":"186 КМ/Ц","59° YAW":"59° ХАЗАЙЛТ"},
+"desktop-stickman-studio":{**{line:line for line in ("function drag(pointer) {","const { x, y } = pointer","const box = selection.bounds","if (box.contains(x, y)) {","selection.move(x, y)","drawHandles(box)","canvas.on('drag', drag)","canvas.on('release', reset)","cursor.js")},"select":"сонгох","actor":"дүр","cursor":"курсор"},
+"illustrated-civilization-story":{"read":"унш","it.":"үүнийг.","read it.":"үүнийг унш.","impression":"дардас","nailed it.":"яг оллоо.","…moo?":"…мөө?"},
+"cgpgrey-stick-logic":{"Five of us picked someone":"Бидний тав нь өөр хүнийг","else!":"сонгосон!"},
+"schooloflife-vintage-collage":{"them?":"тэд гэж?"},
+}.items():AUDITED_DISPLAY.setdefault(_key,{}).update(_labels)
+# The complete spoken line is laid out before canvas rendering.
+EXTRA_LABELS.setdefault("cgpgrey-stick-logic",{}).update({
+"Five of us picked someone else!":"Бидний тав нь өөр хүнийг сонгосон!",
+})
