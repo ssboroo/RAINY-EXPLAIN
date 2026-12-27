@@ -108,6 +108,8 @@ def narration_cues(item:dict)->tuple[list[dict],bool]:
     exact=EXACT_CAPTIONS.get(item["id"])
     if exact:
         return [{"start":a,"end":b,"text":mn} for a,b,_,mn in exact],True
+    if item["id"] in CHAPTER_DISPLAY_CUES:
+        return [{"start":a,"end":b,"text":mn} for a,b,_,mn in CHAPTER_DISPLAY_CUES[item["id"]]],False
     duration=float(item.get("duration",24))
     return [{"start":0.2,"end":max(.3,duration-.2),"text":localized_tagline(item)}],False
 
@@ -353,7 +355,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
     cues,exact=narration_cues(item)
     if dynamic:cues=[{k:c[k] for k in ("start","end","text")} for c in dynamic["cues"]]
     cue_json=json.dumps(cues,ensure_ascii=False).replace("<","\\u003c")
-    code=_DISPLAY_JS.replace("__STYLE__",json.dumps(item["id"])).replace("__REPAIR__",str(max(0,min(2,repair)))).replace("__DICTIONARY__",encoded).replace("__STRICT__","true" if strict_display else "false").replace("__CUES__",cue_json).replace("__EXACT__","true" if (exact and item["id"] not in EXTRA_UNTIMED) or (dynamic and not dynamic["overlay"]) else "false")
+    code=_DISPLAY_JS.replace("__STYLE__",json.dumps(item["id"])).replace("__REPAIR__",str(max(0,min(2,repair)))).replace("__DICTIONARY__",encoded).replace("__STRICT__","true" if strict_display else "false").replace("__CUES__",cue_json).replace("__EXACT__","true" if (exact and item["id"] not in EXTRA_UNTIMED) or (not dynamic and item["id"] in CHAPTER_DISPLAY_CUES) or (dynamic and not dynamic["overlay"]) else "false")
     adapter="<script>"+code+"</script>"
     edited,count=re.subn(r"</head\s*>",lambda _:adapter+"\n</head>",edited,count=1,flags=re.I)
     if not count:
@@ -366,6 +368,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
                    "all_visible_labels_verified":False,"strict_display":strict_display,
                    "source_caption_timing_exact":exact and item["id"] not in EXTRA_UNTIMED,
                    "source_display_only_candidate":item["id"] in DISPLAY_ONLY_CANDIDATES,
+                   "source_chapter_display_timing_exact":item["id"] in CHAPTER_DISPLAY_CUES,
                    "machine_translated":bool(dynamic)}
 
 def prepare_localized_demo(root,style_id,destination,strict_display=True,dynamic=None,repair=0):
@@ -624,7 +627,7 @@ EXACT_CAPTIONS.update({
 
 # Additional source-specific terminology and complete narration from the
 # Obsidian Lime localization pass.
-from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED, AUDITED_DISPLAY, DISPLAY_ONLY_CANDIDATES
+from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED, AUDITED_DISPLAY, DISPLAY_ONLY_CANDIDATES, CHAPTER_DISPLAY_CUES
 EXACT_CAPTIONS.update(EXTRA_CAPTIONS)
 EXACT_CAPTIONS.update(EXTRA_UNTIMED)
 for _key,_labels in EXTRA_LABELS.items():

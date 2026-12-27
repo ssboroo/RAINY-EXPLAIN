@@ -139,3 +139,17 @@ class AuditRegressionTests(unittest.TestCase):
     def test_sampled_display_queues(self):
         for style,label in (("api-cost-showdown","Token rates"),("magnates-corkboard","PAYMENT LOG"),("iphone-spatial-reel","PRODUCTION COST"),("clinical-procedure-3d","CESAREAN BIRTH    /    01")):
             self.assertRegex(loc.AUDITED_DISPLAY[style][label],r"[А-Яа-яӨөҮүЁё]")
+
+    def test_display_chapter_lines_are_not_claimed_as_spoken_narration(self):
+        from explainer_video import ROOT, styles
+        from template_mn_extra import CHAPTER_DISPLAY_CUES
+        item=styles()["explainer:billion-dark-cinema"]
+        original=(ROOT/"styles/billion-dark-cinema/demo/index.html").read_text("utf8")
+        cues,exact=loc.narration_cues(item)
+        self.assertFalse(exact)
+        self.assertEqual(len(cues),5)
+        self.assertEqual(cues[-1]["end"],24)
+        self.assertTrue(all(en in original for _,_,en,_ in CHAPTER_DISPLAY_CUES[item["id"]]))
+        _,report=loc.localize_html(original,item)
+        self.assertTrue(report["source_chapter_display_timing_exact"])
+        self.assertFalse(report["source_transcript_translated"])

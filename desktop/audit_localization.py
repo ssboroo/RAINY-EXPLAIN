@@ -7,12 +7,13 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import re
 import tempfile
 
 import explainer_video as ev
 import local_runtime as rt
-from explainer_localization import EXACT_CAPTIONS, prepare_localized_demo
-from template_mn_extra import DISPLAY_ONLY_CANDIDATES, EXTRA_UNTIMED
+from explainer_localization import EXACT_CAPTIONS, prepare_localized_demo, translation_map, COMMON_DISPLAY, AUDITED_DISPLAY
+from template_mn_extra import DISPLAY_ONLY_CANDIDATES, EXTRA_UNTIMED, CHAPTER_DISPLAY_CUES
 
 
 def audit(shard, shards, output, strict=False):
@@ -37,8 +38,29 @@ def audit(shard, shards, output, strict=False):
                            work,lambda:None,timeout=120,logname="meta.log")
                 meta=json.loads(meta_path.read_text("utf8"))
                 if style_id in DISPLAY_ONLY_CANDIDATES:
-                    row["source_kind"]="display_only"
-                    row["source_meta_ok"]=not meta["captions"] and not meta["chapters"] and not meta["narration"]
+                    # Chapter titles alone are display metadata, not spoken
+                    # narration. Validate translations and substantive chapter
+                    # lines, rather than assuming every chapter is a caption.
+                    chapters=meta["chapters"]
+                    item=ev.styles()["explainer:"+style_id]
+                    dictionary={**COMMON_DISPLAY,**translation_map(item),**AUDITED_DISPLAY.get(style_id,{})}
+                    row["source_kind"]="chapter_display_text" if style_id in CHAPTER_DISPLAY_CUES else "display_only"
+                    row["source_chapter_count"]=len(chapters)
+                    missing=[c["title"] for c in chapters
+                             if re.search(r"[A-Za-z]{2}",c["title"]) and c["title"] not in dictionary]
+                    row["source_chapter_unmapped"]=missing
+                    row["source_meta_ok"]=not meta["captions"] and not meta["narration"] and not missing
+                    if style_id in CHAPTER_DISPLAY_CUES:
+                        cues=CHAPTER_DISPLAY_CUES[style_id]
+                        row["source_meta_ok"]=row["source_meta_ok"] and len(chapters)==len(cues) and all(
+                            src["start"] is not None and src["end"] is not None
+                            and abs(src["start"]-a)<.001 and abs(src["end"]-b)<.001
+                            and src["text"]==en and dictionary.get(en)==mn
+                            for src,(a,b,en,mn) in zip(chapters,cues))
+                    else:
+                        row["source_meta_ok"]=row["source_meta_ok"] and not any(c["text"] for c in chapters)
+                    if not row["source_meta_ok"]:
+                        row["source_chapters"]=chapters
                 elif style_id in EXTRA_UNTIMED:
                     row["source_kind"]="untimed_narration"
                     row["source_meta_ok"]=meta["narration"]==" ".join(c[2] for c in EXACT_CAPTIONS[style_id])

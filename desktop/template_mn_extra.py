@@ -1380,3 +1380,39 @@ $100 MILLION|$100 САЯ
 100 CUBES|100 ШОО
 40 CUBES PER FLOOR|ДАВХАР БҮРТ 40 ШОО
 1,000 CUBES|1,000 ШОО""")
+
+# Actual chapter metadata may carry only a title, not spoken narration.
+# This one source includes timed, substantive on-screen chapter lines; keep
+# the text and author timing as display cues, without inventing a spoken source.
+CHAPTER_DISPLAY_CUES = {
+    "billion-dark-cinema": (
+        (0,4.8,"The Silent Wealth Curve","Хөрөнгө өсөх нам гүм муруй"),
+        (4.8,9.6,"Set aside a single dollar.","Нэг доллар хадгал."),
+        (9.6,14.4,"Imagine that dollar doubles.","Тэр доллар хоёр дахин өссөн гэж төсөөлье."),
+        (14.4,19.2,"Now both dollars can earn.","Одоо хоёр доллар хоёулаа өсөж чадна."),
+        (19.2,24,"Four doublings turn $1 into $16.","Дөрвөн удаа хоёр дахин өсөхөд $1 нь $16 болно."),
+    )
+}
+_display("macro-cycle-clock", """HOW THE CREDIT|ЗЭЭЛИЙН
+CYCLE WORKS|МӨЧЛӨГ ХЭРХЭН АЖИЛЛАДАГ ВЭ?
+In 24 Seconds|24 секундэд
+A Clockwork Model|Цагны механизмын загвар
+SPENDING|ЗАРЦУУЛАЛТ
+INFLATION|ИНФЛЯЦ
+ASSETS|ХӨРӨНГӨ
+HOW THE|ХЭРХЭН
+CREDIT CYCLE|ЗЭЭЛИЙН МӨЧЛӨГ
+WORKS|АЖИЛЛАДАГ ВЭ?""")
+_display("billion-dark-cinema", """QUIET DISCIPLINE|НАМ ГҮМ САХИЛГА БАТ
+START SMALL|БАГААС ЭХЭЛ
+GIVE IT TIME|ХУГАЦАА ӨГ
+REINVEST THE GAIN|АШГАА ДАХИН ХӨРӨНГӨ ОРУУЛ
+THE SILENT CURVE|НАМ ГҮМ МУРУЙ""")
+_display("evolution-agent-blobs", """Why would anyone share?|Яагаад хуваалцах вэ?
+One hawk takes both.|Нэг харцага хоёуланг авна.
+Two hawks lose energy.|Хоёр харцага энерги алдана.
+Two doves split the food.|Хоёр тагтаа хоолоо хуваана.
+More energy, more offspring.|Илүү их энерги, олон үр төл.
+Doves take the lead.|Тагтаа давуу болно.
+Hawks can still steal.|Харцагууд мөн булааж чадна.
+Two in three are doves.|Гуравны хоёр нь тагтаа.""")
