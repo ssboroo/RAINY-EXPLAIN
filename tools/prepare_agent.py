@@ -25,7 +25,7 @@ from stage3 import get_prompt3_code, get_regenerate_note
 from base_class import base_class
 """
     (dst/"agent_core.py").write_text(out+"\n\n".join(ast.unparse(n) for n in nodes)+"\n",encoding="utf8")
-    for file in ["local_agent.py","local_runtime.py","lesson.py"]:
+    for file in ["local_agent.py","local_runtime.py","lesson.py","model_manager.py"]:
         shutil.copy2(Path(__file__).resolve().parents[1]/"desktop"/file,dst/file)
 
 

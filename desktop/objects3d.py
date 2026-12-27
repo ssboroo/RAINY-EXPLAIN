@@ -22,8 +22,9 @@ def validate(parts):
     return result
 
 def generate(prompt,check):
-    if not rt.installed_model():raise ValueError('Qwen олдсонгүй. Загвар эсвэл эд анги засах горим сонгоно уу.')
     if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>320:raise ValueError('3D тайлбараа 1–320 тэмдэгтэд бичнэ үү.')
+    if not rt.installed_model():
+        return fallback_parts(prompt)
     subject=prompt.casefold().split(' | context:')[0]
     if re.search(r'\b(truck|lorry|машин|автомашин|фургон|тэвш|хүргэлтийн тэрэг|car\b)',subject):
         return vehicle(prompt,check)
@@ -50,6 +51,25 @@ def generate(prompt,check):
     if len({(p['shape'],p['color'],p['w'],p['h'],p['d']) for p in raw})==1:
         raise ValueError('Давхардсан 3D биетүүд байна. Дүрслэлийг тодруулна уу.')
     return validate([[p['shape'],p['color'],*[max(-50,min(50,p[k])) for k in 'xyz'],*[max(.03,min(50,abs(p[k]))) for k in 'whd']] for p in raw])
+
+def fallback_parts(prompt):
+    text=prompt.casefold()
+    if re.search(r'\b(truck|lorry|машин|автомашин|фургон|тэвш|хүргэлтийн тэрэг|car\b)', text.split(' | context:')[0]):
+        return vehicle_fallback(prompt)
+    key=preset(prompt)
+    if key=='forest':
+        return validate([['cylinder','soil',0,0.2,0,3.2,0.4,3.2],['cone','green',0,1.4,0,2.2,2.2,2.2],['sphere','meadow',0.8,0.35,0.6,0.7,0.4,0.7]])
+    if key=='city':
+        return validate([['box','navy',-1.4,1.2,0,1.2,2.4,1.2],['box','steel',0.2,1.8,0.2,1.4,3.6,1.3],['box','pearl',1.6,1.0,-0.3,1.1,2.0,1.1]])
+    color='blue' if 'цэнхэр' in text or 'blue' in text else 'gold' if 'шар' in text else 'mint'
+    return validate([['box',color,0,0.7,0,2.4,1.4,1.6],['cylinder','steel',0,1.7,0,0.7,0.8,0.7],['sphere','pearl',0,2.3,0,0.9,0.9,0.9]])
+
+def vehicle_fallback(prompt):
+    return vehicle(prompt+" | fallback", lambda: None) if rt.installed_model() else validate([
+        ['box','navy',0,.55,0,4.4,.28,1.93],['box','blue',1.3,1.03,0,1.91,.84,2.05],
+        ['box','navy',1.17,1.76,0,1.46,.79,1.92],['cylinder','steel',1.4,.42,1.0,.7,.22,.7,90,0,0],
+        ['cylinder','steel',1.4,.42,-1.0,.7,.22,.7,90,0,0],['cylinder','steel',-1.3,.42,1.0,.7,.22,.7,90,0,0],
+        ['cylinder','steel',-1.3,.42,-1.0,.7,.22,.7,90,0,0]])
 
 def preset(text):
     if any(k in text.casefold() for k in ('нарны хавтан','нарны эрчим','нарны зай')):return 'solar'
@@ -145,8 +165,10 @@ def vehicle(prompt,check):
 
 def sculpt(prompt,check):
     """Each section describes a center and two radii, never executable code."""
-    if not rt.installed_model() or not isinstance(prompt,str) or not 1<=len(prompt.strip())<=320:
-        raise ValueError('Дотоод GGUF загвар болон дүрслэлийн тайлбарыг шалгана уу.')
+    if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=320:
+        raise ValueError('Дүрслэлийн тайлбарыг шалгана уу.')
+    if not rt.installed_model():
+        return fallback_parts(prompt)
     def vector(n):
         return dict(type='array',items={'type':'number'},minItems=n,maxItems=n)
     fields={'color':dict(type='string',enum=PALETTE),'center':vector(3),'size':vector(3),

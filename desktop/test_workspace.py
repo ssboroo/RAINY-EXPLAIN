@@ -21,10 +21,8 @@ class Planning(unittest.TestCase):
         with patch("creative_engine.runtime.FROZEN",True), \
              patch("creative_engine.runtime.installed_model",return_value=False), \
              patch("creative_engine.http.client.HTTPConnection") as connection:
-            with self.assertRaises(ValueError):
-                local_plan("Кофе",LINES)
-            with self.assertRaises(ValueError):
-                pull_model(lambda n:None,lambda:None)
+            plan=local_plan("Кофе",LINES)
+            self.assertEqual([s["subtitle"] for s in plan],LINES)
             connection.assert_not_called()
 
     def test_hide_captions_keeps_storyboard_and_titles(self):
@@ -58,7 +56,10 @@ class Planning(unittest.TestCase):
 
     def test_pull_never_sends_a_script(self):
         progress=[]
-        with patch("creative_engine.http.client.HTTPConnection") as factory:
+        with patch("creative_engine.runtime.FROZEN",False), \
+             patch("creative_engine.runtime.api_ready",return_value=False), \
+             patch("creative_engine._ollama_up",return_value=True), \
+             patch("creative_engine.http.client.HTTPConnection") as factory:
             conn=factory.return_value
             response=conn.getresponse.return_value
             response.status=200

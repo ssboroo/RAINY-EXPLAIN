@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import hashlib
-import json
 import os
 import shutil
 import subprocess
@@ -14,10 +13,11 @@ import zipfile
 
 ROOT = Path("runtime").resolve()
 SOURCE = Path(__file__).resolve().parent.parent
-QWEN = "https://registry.ollama.ai/v2/library/qwen3/"
 LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13608/llama-b13608-bin-win-cpu-x64.zip"
 LLAMA_SHA = "0ebd2c0d37b17218c520282cb0365f98d64b43ced0feee1c2ed56839f347a244"
+QWEN_LICENSE = "https://huggingface.co/Qwen/Qwen3-4B/resolve/main/LICENSE"
 AGENT = "637509294e936b231d220bb555cf74eeedcb9dfd"
+KEEP_LOCALES = {"en-US.pak", "en-US.pak.info"}
 
 
 def fetch(url, path, digest=None):
@@ -42,20 +42,10 @@ def run(args, cwd=None, env=None):
     subprocess.run([str(v) for v in args],check=True,cwd=cwd,env=env)
 
 
-def qwen(tmp):
+def llama(tmp):
     ai=ROOT/"ai"
     ai.mkdir()
-    manifest=fetch(QWEN+"manifests/4b-instruct",ai/"manifest.json","0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0")
-    layers=json.loads(manifest.read_bytes())["layers"]
-    model=next(x for x in layers if x["mediaType"].endswith(".model"))
-    license_layer=next(x for x in layers if x["mediaType"].endswith(".license"))
-    for layer,filename in ((model,"qwen.gguf"),(license_layer,"Qwen-LICENSE.txt")):
-        sha=layer["digest"]
-        dest=fetch(QWEN+"blobs/"+sha,ai/filename,sha.removeprefix("sha256:"))
-        if dest.stat().st_size!=layer["size"]:
-            raise ValueError("Unexpected model layer size")
-    if model["size"] != 2_497_280_480:
-        raise ValueError("Expected Qwen3 4B Instruct Q4_K_M")
+    fetch(QWEN_LICENSE,ai/"Qwen-LICENSE.txt")
     with zipfile.ZipFile(fetch(LLAMA,tmp/"llama.zip",LLAMA_SHA)) as archive:
         archive.extractall(tmp/"llama")
     exe=next((tmp/"llama").rglob("llama-completion.exe"))
@@ -63,6 +53,8 @@ def qwen(tmp):
         if file.is_file() and (file.suffix.lower()==".dll" or file==exe or "license" in file.name.lower()):
             shutil.copy2(file,ai)
     fetch("https://raw.githubusercontent.com/ggml-org/llama.cpp/b13608/LICENSE",ai/"llama-LICENSE.txt")
+    if (ai/"qwen.gguf").exists():
+        raise ValueError("Installer runtime must not bundle a GGUF model")
     run([ai/exe.name,"--version"])
 
 
@@ -95,6 +87,8 @@ def browser(tmp):
     shell=next((tmp/"browsers").rglob("chrome-headless-shell.exe"))
     shutil.copytree(shell.parent,ROOT/"shell")
     fetch("https://raw.githubusercontent.com/chromium/chromium/main/LICENSE",ROOT/"Chromium-LICENSE.txt")
+    trim_browser(ROOT/"browser")
+    trim_browser(ROOT/"shell")
 
 
 def python_tools(tmp):
@@ -124,7 +118,7 @@ def main():
     ROOT.mkdir(exist_ok=True)
     shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), ROOT/"ffmpeg.exe")
     with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=4) as pool:
-        tasks={pool.submit(fn, Path(temp)):fn.__name__ for fn in (qwen,javascript,browser,python_tools)}
+        tasks={pool.submit(fn, Path(temp)):fn.__name__ for fn in (llama,javascript,browser,python_tools)}
         failures=[]
         for task in as_completed(tasks):
             try:
@@ -135,7 +129,32 @@ def main():
                 print("::error::"+tasks[task]+" "+str(exc),flush=True)
         if failures:
             raise failures[0]
+    trim_tree(ROOT)
     print("Bundle bytes",sum(f.stat().st_size for f in ROOT.rglob("*") if f.is_file()))
+
+
+def trim_browser(folder):
+    locales=folder/"locales"
+    if locales.is_dir():
+        for item in locales.iterdir():
+            if item.is_file() and item.name not in KEEP_LOCALES:
+                item.unlink()
+    for pattern in ("*.pdb","*.lib","*.exp"):
+        for item in folder.rglob(pattern):
+            item.unlink()
+
+
+def trim_tree(root):
+    for item in list(root.rglob("*")):
+        if item.is_dir() and item.name == "__pycache__":
+            shutil.rmtree(item, ignore_errors=True)
+        elif item.is_dir() and item.name in {"tests","test",".pytest_cache"}:
+            # NumPy/SciPy import numpy._core.tests at runtime, so keep package internals.
+            if "site-packages" in item.parts:
+                continue
+            shutil.rmtree(item, ignore_errors=True)
+        elif item.is_file() and item.suffix.lower() in {".pyc",".pyo",".pdb"}:
+            item.unlink(missing_ok=True)
 
 
 if __name__=="__main__":

@@ -806,12 +806,18 @@ function bind(){
   on('clearMusic',()=>{mark();doc.music='';refresh()});
   on('detach',()=>{mark();selected().picture='';refresh()});
   on('unrecord',()=>{mark();selected().record='';selected().aiReading='';if(selected().speaker===cfg.recordVoice)selected().speaker=-1;refresh()});
-  on('pull',async()=>{
-    pause();
-    if(await work('Qwen татаж байна…','pull')){
-      $('model').textContent='Ollama · Дотоод загвар бэлэн';$('pull').hidden=true;
-      $('useModel').hidden=false;$('plan').disabled=false;
-    }
+  on('apiSave',async()=>{
+    await api('modelApi',{base:$('apiBase').value,model:$('apiModel').value,key:$('apiKey').value});
+    $('apiKey').value='';
+    await refreshModels();
+    info('API холболт хадгалагдлаа.');
+  });
+  on('downloadCancel',()=>api('cancel'));
+  on('apiClear',async()=>{
+    $('apiBase').value='';$('apiModel').value='';$('apiKey').value='';
+    await api('modelApi',{base:'',model:'',key:''});
+    await refreshModels();
+    info('API холболтыг салгалаа.');
   });
   on('plan',()=>suggest(true,true));on('auto',()=>suggest(true));on('applyAuto',()=>suggest());
   on('save',async()=>{pause();const name=await api('export',{doc,kind:'rainy'});if(name){saved=snap();dirty();info('Хадгаллаа · '+name)}});
@@ -865,10 +871,64 @@ async function main(){
     button.onclick=()=>watch(key,idx);
     $('engines').append(button);
   }
-  $('useModel').hidden=!status.local_qwen;
-  $('plan').disabled=!status.local_qwen;
-  $('pull').hidden=!status.ollama||status.local_qwen;
-  $('model').textContent=status.bundled_qwen?'2.5 ГБ · Qwen3 4B · Дотоод загвар бэлэн':status.local_qwen?'Ollama · Дотоод загвар бэлэн':status.ollama?'Загварыг нэг удаа татахад интернэт хэрэгтэй.':'Дотоод загвар олдсонгүй. Офлайн суулгацыг дахин ажиллуулна уу.';
+  $('useModel').hidden=false;
+  $('plan').disabled=false;
+  await refreshModels(status);
+}
+function formatMb(bytes){return (bytes/1e6).toFixed(1)+' MB'}
+async function refreshModels(status){
+  const state=status?.models||await api('modelState');
+  const ready=state.ready||status?.local_qwen;
+  $('model').textContent=ready?'Локал AI бэлэн. Найруулга, зохиолд ашиглана.':'Загваргүй. Монгол дүрэм, загвар, бүх рендер горим ажиллана.';
+  $('modelFolder').textContent=state.folder||'';
+  if(state.api){
+    if(!$('apiBase').value)$('apiBase').value=state.api.base||'';
+    if(!$('apiModel').value)$('apiModel').value=state.api.model||'';
+  }
+  const box=$('modelCards');box.replaceChildren();
+  for(const item of state.models||[]){
+    const card=row('article','modelCard'+(item.active?' on':''));
+    const head=row('div','row');
+    head.append(row('b','',item.title),row('small','',item.size_label));
+    if(item.recommended)head.append(row('span','badge','Санал болгох'));
+    card.append(head,row('small','',item.subtitle+' · '+item.license));
+    const actions=row('div','row');
+    if(item.downloaded){
+      const use=row('button',item.active?'primary':'',item.active?'Идэвхтэй':'Сонгох');
+      use.disabled=item.active;use.onclick=async()=>{await api('modelSelect',{id:item.id});await refreshModels();info(item.title+' загварыг сонголоо.')};
+      const del=row('button','','Устгах');
+      del.onclick=async()=>{await api('modelDelete',{id:item.id});await refreshModels();info(item.title+' загварыг устгалаа.')};
+      actions.append(use,del);
+    }else{
+      const get=row('button','primary',item.partial?'Үргэлжлүүлэх':'Татах');
+      get.onclick=()=>downloadModel(item);
+      actions.append(get);
+    }
+    card.append(actions);box.append(card);
+  }
+  const dl=state.download||{};
+  const meter=$('downloadMeter');
+  meter.hidden=dl.status!=='downloading'&&dl.status!=='paused';
+  if(!meter.hidden){
+    $('downloadBar').value=dl.percent||0;
+    $('downloadText').textContent=formatMb(dl.bytes||0)+' / '+formatMb(dl.total||0)+' · '+Math.round(dl.percent||0)+'%';
+  }
+}
+async function downloadModel(item){
+  pause();
+  $('downloadMeter').hidden=false;
+  const poll=setInterval(async()=>{
+    try{await refreshModels()}catch(e){}
+  },350);
+  try{
+    await api('modelDownload',{id:item.id});
+    info(item.title+' загвар бэлэн боллоо.');
+  }catch(e){
+    info(e.message);
+  }finally{
+    clearInterval(poll);
+    await refreshModels();
+  }
 }
 let templateFilter='Бүгд';
 function engineLabel(recipe){

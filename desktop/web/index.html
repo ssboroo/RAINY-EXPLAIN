@@ -122,7 +122,23 @@
       <strong>Дотоод AI найруулагч</strong>
       <button id="mcpConfig">MCP · Тохиргоо ба төслүүд</button>
       <p id="model"></p>
-      <button id="pull" hidden>Qwen3 татах · 2.5 ГБ</button>
+      <section id="localAi" class="localAi">
+        <div class="row"><strong>Локал AI татах</strong><small class="end" id="modelFolder"></small></div>
+        <small>Загвар энэ компьютерт хадгалагдана. Суулгац шинэчлэгдэхэд устахгүй.</small>
+        <div id="modelCards"></div>
+        <div id="downloadMeter" hidden>
+          <progress id="downloadBar" max="100" value="0"></progress>
+          <div class="row"><small id="downloadText" class="grow"></small><button id="downloadCancel">Цуцлах</button></div>
+        </div>
+        <details class="aiTools" id="apiBox">
+          <summary>Өөрийн API / Ollama холбох</summary>
+          <small>Таталтгүйгээр Ollama эсвэл OpenAI нийцтэй үйлчилгээ ашиглана.</small>
+          <label>Үндсэн хаяг<input id="apiBase" maxlength="240" placeholder="http://127.0.0.1:11434/v1"></label>
+          <label>Загварын нэр<input id="apiModel" maxlength="120" placeholder="qwen3:1.7b"></label>
+          <label>API түлхүүр · заавал биш<input id="apiKey" maxlength="240" type="password" placeholder="Хоосон үлдээж болно"></label>
+          <div class="row"><button id="apiSave" class="primary">Холболт хадгалах</button><button id="apiClear">Салгах</button></div>
+        </details>
+      </section>
       <label class="agree"><input id="useArt" type="checkbox">Текстээс шинэ зураг үүсгэх</label>
       <label>Зургийн хэв маяг<select id="artLook">
         <option value="">Энгийн дүрслэл</option>
@@ -213,8 +229,8 @@
     <button type="button" data-idea="Улирлын гүйцэтгэл" data-script="Энэ улиралд борлуулалт 1.8 сая төгрөгт хүрлээ. Шинэ харилцагч 26%-иар өссөн. Зардал өмнөх улирлаас 8%-иар буурсан. Ашгийн түвшин 18% болж тогтворжсон.">Бизнес KPI</button>
     <button type="button" data-idea="Фотосинтез хэрхэн явагддаг вэ" data-script="Ургамал нарны гэрлийг навчныхаа эсэд шингээнэ. Эхлээд ус, нүүрсхүчлийн хий навчинд орж ирнэ. Дараа нь гэрлийн энергиэр глюкоз үүснэ. Эцэст нь хүчилтөрөгч агаарт ялгарна.">Шинжлэх ухаан</button>
   </div>
-  <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол Qwen санаанаас зохиол бичнэ."></textarea></label>
-  <label class="row" id="useModel" hidden><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
+  <label>Ярих текст<textarea id="scriptBody" rows="8" placeholder="Хоосон орхивол санаанаас монгол зохиол бүрдүүлнэ."></textarea></label>
+  <label class="row" id="useModel"><input type="checkbox" id="autoPlan" checked>AI найруулга · өнгө, хөдөлгөөн, зохиол</label>
   <label class="row"><input type="checkbox" id="newArt">Текстээс зураг зурах</label>
   <label class="row"><input type="checkbox" id="autoGeometry" checked>Үзэгдэл бүрд засварлах 3D биет үүсгэх · удаж болно</label>
   <label class="row"><input type="checkbox" id="autoFilm" checked>Дуу, хадмалтай видео урьдчилж үзэх</label>
@@ -248,7 +264,7 @@
 <dialog id="objectBox">
   <div class="row"><strong>3D биет · энэ үзэгдэл</strong><button class="end" data-close>Хаах</button></div>
   <label>Дүрслэх биет<textarea id="brief" maxlength="320" rows="2"></textarea></label>
-  <button id="makeObject" class="primary">Qwen-ээр биет зохиох</button>
+  <button id="makeObject" class="primary">AI-аар биет зохиох</button>
   <details class="aiTools"><summary>Эд анги гараар нэмэх</summary><div class="row"><select id="solid"></select><select id="material"></select><button id="appendPart">＋ Нэмэх</button></div></details>
   <small>Эд анги бүрийн байрлал, өргөн, өндөр, гүн, эргэлтийг тохируулна. Y нь дээш чиглэнэ.</small>
   <div id="partList"></div>

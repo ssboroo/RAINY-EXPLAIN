@@ -5,10 +5,10 @@ import objects3d,scene58
 from orchestration import route
 
 def narrate(idea,check):
-    if not rt.installed_model():
-        raise ValueError('Дотоод загвар олдсонгүй. Ярих текстээ оруулна уу.')
     if not 1<=len(idea.strip())<=500:
         raise ValueError('1–500 тэмдэгттэй санаа оруулна уу.')
+    if not rt.installed_model():
+        return fallback_lines(idea)
     minutes=re.search(r'(\d+)\s*(?:минут|min)',idea,re.I)
     count=min(24,max(4,int(minutes[1])*8)) if minutes else 6
     lines=[]
@@ -36,6 +36,18 @@ def narrate(idea,check):
                 raise ValueError('Зохиол давхардсан эсвэл монгол өгүүлбэр үүссэнгүй. Санаагаа тодруулна уу.')
             lines.append(line)
     return lines
+
+def fallback_lines(idea):
+    topic=' '.join(idea.split())[:80]
+    seeds=(
+        f'{topic} гэсэн санааг энгийнээр тайлбарлана.',
+        f'Эхлээд {topic}-ын гол зорилгыг тодорхойлно.',
+        'Дараагийн алхамд жишээгээр ойлгомжтой харуулна.',
+        'Чухал тоо, дараалал, үр дүнг товч дурдана.',
+        'Үзэгч юу хийхээ нэг өгүүлбэрээр ойлгоно.',
+        f'{topic} сэдвийг дүгнээд дараагийн алхмыг санал болгоно.',
+    )
+    return [line[:155] for line in seeds]
 
 def design(doc,plan,check,progress):
     cache={}

@@ -85,8 +85,13 @@ def landscape(text,title):
 
 def vector_art(text,check):
     """Ask local Qwen for an illustration in a constrained numeric format."""
-    if not rt.installed_model():raise ValueError('Дотоод Qwen загвар шаардлагатай.')
     palette={'ink':'#183358','foam':'#e4faf2','sun':'#ffbc4c','leaf':'#28b392','clay':'#f16b54','ocean':'#3475cd','violet':'#957ee8'}
+    if not rt.installed_model():
+        return vectors([
+            dict(points=[[180,220],[320,140],[470,210],[430,340],[210,350]],color=palette['ocean'],dx=0,dy=0),
+            dict(points=[[300,180],[390,120],[470,190],[420,250]],color=palette['sun'],dx=40,dy=-20),
+            dict(points=[[240,300],[360,260],[500,310],[470,390],[250,380]],color=palette['leaf'],dx=-20,dy=30),
+        ])
     coord=dict(type='integer',minimum=0,maximum=100)
     item=dict(type='object',properties=dict(color=dict(type='string',enum=list(palette)),xy=dict(type='array',items=coord,minItems=6,maxItems=16)),required=['color','xy'],additionalProperties=False)
     spec=dict(type='object',properties=dict(layers=dict(type='array',items=item,minItems=3,maxItems=10)),required=['layers'],additionalProperties=False)

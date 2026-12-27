@@ -513,6 +513,9 @@ class Session:
                         templates=catalog())
         if action=="status":
             return await asyncio.to_thread(creative.engine_status)
+        if action=="modelState":
+            import model_manager
+            return model_manager.snapshot()
         if action=="progress":
             return self.progress
         if action=="cancel":
@@ -585,6 +588,18 @@ class Session:
                 return await asyncio.to_thread(self.visual,args)
             if action=="pull":
                 return await asyncio.to_thread(creative.pull_model,self.progress_to,self.check)
+            if action=="modelDownload":
+                import model_manager
+                return await asyncio.to_thread(model_manager.download,args["id"],self.progress_to,self.check)
+            if action=="modelDelete":
+                import model_manager
+                return model_manager.delete(args["id"])
+            if action=="modelSelect":
+                import model_manager
+                return model_manager.select(args.get("id") or "")
+            if action=="modelApi":
+                import model_manager
+                return model_manager.save_api(args.get("base",""),args.get("model",""),args.get("key",""))
             doc = self.validate(args["doc"])
             if action=="plan":
                 if "index" in args:

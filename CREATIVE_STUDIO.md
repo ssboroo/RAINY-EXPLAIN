@@ -4,14 +4,14 @@
 
 [studio.yml](.github/workflows/studio.yml) нь Windows x64 дээр Python 3.11 ба Node.js 24 ашиглан ажиллана.
 
-- `tools/offline_runtime.py` нь `runtime` хавтсанд Qwen3 4B Instruct, лицензүүд, llama.cpp CPU, FFmpeg, FFprobe, Chromium, Node.js, Python болон хөдөлгүүрүүдийг бэлтгэнэ.
+- `tools/offline_runtime.py` нь `runtime` хавтсанд llama.cpp CPU, лицензүүд, FFmpeg, FFprobe, Chromium, Node.js, Python болон хөдөлгүүрүүдийг бэлтгэнэ. Qwen GGUF суулгацад багтахгүй.
 - `tools/prepare_agent.py` нь Code2Video-ийн дотоод горимыг багцална.
 - `desktop/installer.iss` нь програмыг суулгана.
 - Rainy хоолойн ONNX багцыг [voicepack.yml](.github/workflows/voicepack.yml) татна.
 
 ## Дүрс, дуу, загвар
 
-`desktop/creative_engine.py` нь Qwen3 4B Instruct загварт үзэгдлүүдийг өгнө. Загвар өнгө, хөдөлгөөнийг зөвшөөрсөн жагсаалтаас JSON хэлбэрээр сонгоно.
+`desktop/creative_engine.py` нь татсан локал загвар эсвэл холбосон API-д үзэгдлүүдийг өгнө. Загваргүй үед монгол дүрмийн найруулагч ажиллана. Загвар өнгө, хөдөлгөөнийг зөвшөөрсөн жагсаалтаас JSON хэлбэрээр сонгоно.
 
 `desktop/web/draw.js` нь кадрын дугаараас дүрс, хөдөлгөөн, шилжилт зурна. `desktop/motion_kit.py` нь spring, caption window, progress timing-ийг нэгтгэнэ.
 
@@ -45,4 +45,4 @@ python desktop/verify_runtime.py
 python desktop/studio.py
 ```
 
-`--offline-test` нь суулгасан Qwen болон Rainy хоолойг ашиглана. `--self-test` нь зургаан Rainy хоолойг туршина.
+`--offline-test` нь суулгасан llama.cpp, Rainy хоолой, есөн рендер горимыг шалгана. Qwen GGUF суулгацад багтахгүй. `--self-test` нь зургаан Rainy хоолойг туршина.

@@ -13,6 +13,7 @@ from workspace import Session, mount
 class Editor(unittest.IsolatedAsyncioTestCase):
     async def test_new_project_and_direct_exports(self):
         status={key:True for key in (*KINDS, "bundled_qwen", "local_qwen")}
+        status["models"]={"models":[],"ready":True,"folder":"","api":{"base":"","model":"","key_set":False},"download":{"status":"idle"}}
         choice={"effect":"orbit", "accent":"#83baff"}
         with tempfile.TemporaryDirectory() as tmp:
             session=Session(tmp)

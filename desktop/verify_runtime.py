@@ -19,14 +19,19 @@ def verify(output):
     output.mkdir(exist_ok=True,parents=True)
     status=creative.engine_status()
     print(status,flush=True)
-    if not all(status[k] for k in (*KINDS,"bundled_qwen")):
+    if not all(status[k] for k in (*KINDS,"canvas")):
         raise RuntimeError(str(status))
-    with rt.GGUF.open("rb") as model:
-        digest=hashlib.file_digest(model,"sha256").hexdigest()
-    if digest!="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9":
-        raise RuntimeError("Unexpected Qwen model")
+    if rt.FROZEN and not rt.LLAMA.is_file():
+        raise RuntimeError("Missing llama-completion.exe")
+    if rt.GGUF.is_file():
+        raise RuntimeError("Installer must not bundle a Qwen GGUF")
+    digest=""
+    model=rt.selected_model()
+    if model:
+        with model.open("rb") as stream:
+            digest=hashlib.file_digest(stream,"sha256").hexdigest()
     lines=["Өглөөний кофе.", "Хямдрал 20%."]
-    plan=creative.local_plan("Кофе",lines)
+    plan=creative.local_plan("Кофе",lines) if rt.installed_model() else creative.heuristic_plan("Кофе",lines)
     assert [s["subtitle"] for s in plan]==lines and plan[1]["title"]=="20%"
     doc=fresh("Кофе",lines)
     doc["scenes"]=plan
@@ -64,7 +69,7 @@ def verify(output):
             preview=wave_in.readframes(preview_frames)
         report={"preview_seconds":sample["seconds"],"model":plan,"qwen_sha256":digest,"voice":doc["voice"],"engines":{}}
         errors=[]
-        for kind in (*KINDS,"auto-film"):
+        for kind in ("mp4",*KINDS,"auto-film"):
             try:
                 path=output/(kind+".mp4")
                 print("Rendering",kind,flush=True)
