@@ -16,7 +16,7 @@ import tkinter as tk
 
 import creative_engine as creative
 from director import MODES
-import scene58, objects3d, autodirect, orchestration, generation
+import scene58, objects3d, autodirect, orchestration, generation, artdirector
 import pro
 VIDEO_MODES=("auto-film",*MODES,"mp4","motion-canvas","code2video","manim","givemotion","hyperframes")
 from media_assets import PICTURES, CLIPS, LAYERS, layer_settings, composite, proxy
@@ -499,7 +499,7 @@ class Session:
         if action=='geometry':return objects3d.validate(pro.build(args['kind'],args['n']))
         if action=="init":
             from templates import catalog
-            return dict(packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
+            return dict(artBinary=artdirector.binary().is_file(),artModel=artdirector.model_path().is_file(),packs={p:generation.ready(p) for p in generation.PACKS},doc=blank(), voices=VOICES, effects=creative.EFFECTS,
                         recordVoice=RECORD_VOICE,sizes=FORMATS, icons={k:"data:image/png;base64,"+v for k,v in MASKS.items()},
                         templates=catalog())
         if action=="status":
@@ -550,6 +550,9 @@ class Session:
                 folder=rainy_mcp.configure()
                 if hasattr(os,"startfile"):os.startfile(str(folder))
                 return str(folder)
+            if action=="installArt":
+                if args.get('consent') is not True:raise ValueError('Загвар татах зөвшөөрөл шаардлагатай.')
+                return await asyncio.to_thread(artdirector.install,self.check,self.progress_to)
             if action=="generateMedia":
                 return await asyncio.to_thread(generation.generate,self,self.validate(args["doc"]),args,args["pack"])
             if action=="vector58":

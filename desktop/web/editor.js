@@ -280,7 +280,7 @@ function move(i,j){
 async function suggest(all=false,useModel=false){
   const ref=doc;
   const draw=useModel&&$('useArt').checked&& !(/3[dд]|гурван хэмжээст/i.test(doc.title+' '+doc.scenes.map(s=>s.subtitle).join(' '))&&$('autoGeometry').checked);
-  const geometry=$('autoGeometry').checked;
+  const geometry=$('autoGeometry').checked&&!(draw&&$('artLook').value);
   const res=useModel?await work('Qwen дүрслэл сонгож байна…','plan',all?{doc,geometry}:{doc,index:idx,geometry}):
     {scenes:await api('suggest',{title:doc.title,lines:doc.scenes.map(s=>s.subtitle)})};
   if(doc!==ref)return;
@@ -498,6 +498,12 @@ async function generateMedia(pack,all=false,automatic=false){
   pause();
   if(!cfg.packs[pack])return;
   const args={pack,doc,automatic,index:all?null:idx};
+  if(pack==='art'&&$('artLook').value){
+    if(!cfg.artBinary)throw Error('Зургийн хөдөлгүүр суулгаагүй байна.');
+    if(!cfg.artModel){tab('ai');throw Error('AI хэсгээс зургийн загвараа эхлээд татна уу.')}
+    args.look=$('artLook').value;
+  }
+  const source=doc,version=snap();
   if(pack==='voice'){
     if(!reference||!$('ownVoice').checked){
       tab('audio');$('personalVoice').open=true;
@@ -507,6 +513,7 @@ async function generateMedia(pack,all=false,automatic=false){
     Object.assign(args,{reference,consent:true});
   }
   const results=await work(pack==='voice'?'Өөрийн өнгөөр монгол яриа үүсгэж байна…':'Шинэ дүрслэл зурж байна…','generateMedia',args);
+  if(doc!==source||snap()!==version)return info('Төсөл өөрчлөгдсөн тул үр дүнг хэрэгжүүлсэнгүй.');
   if(!results.length&&automatic)return;
   if(!results.length)return info('Зураггүй үзэгдэл алга. Энэ үзэгдлийг дахин зурахын тулд Шинэ зураг дарна уу.');
   if(pack==='art'){
@@ -568,6 +575,21 @@ function bindGeneration(){
     if(selected()!==s||!s.picture)return;
     mark();s.vectors=items;refresh(true);
   });
+  function showArt(){
+    const ai=!!$('artLook').value;
+    $('installArt').hidden=!cfg.artBinary||cfg.artModel;
+    $('artHelp').textContent=!cfg.artBinary?'Зургийн хөдөлгүүр олдсонгүй.':!cfg.artModel?'AI зурагт DreamShaper загварыг нэг удаа татна.':ai?'Дотоод AI · Хэсэг бүрд шинээр зурна. Хугацаа шаардана.':'Интернэтгүй хурдан дүрслэл';
+    $('makeArt').textContent=ai?'AI зураг':'Шинэ зураг';
+    if(ai)$('autoGeometry').checked=false;
+  }
+  $('artLook').value=cfg.artModel&&cfg.artBinary?'film':'';
+  $('artLook').onchange=showArt;
+  on('installArt',async()=>{
+    if(!confirm('DreamShaper 8 LCM загварыг Hugging Face-аас татах уу? 2.4 ГБ сул зай шаардлагатай. Дараа нь сүлжээгүй ажиллана. Текст гадагш илгээхгүй.'))return;
+    cfg.artModel=await work('Зургийн загвар татаж байна…','installArt',{consent:true});
+    $('artLook').value='film';showArt();
+  });
+  showArt();
   packState();
   $('useArt').checked=$('newArt').checked=cfg.packs.art;
   $('newArt').onchange=()=>$('useArt').checked=$('newArt').checked;

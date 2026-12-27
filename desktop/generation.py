@@ -15,6 +15,9 @@ def ready(pack):
     return pack=='art' or (pack=='voice' and ready(0) and all((TONE/p).is_file() for p in ('converter.onnx','ref_encoder.onnx')))
 
 def invoke(session,pack,tmp,job):
+    if pack=='art' and job.get('look'):
+        import artdirector
+        return artdirector.paint(job,tmp,session.check,session.progress_to)
     if pack=='voice':
         sources=[]
         for i,line in enumerate(job['lines']):
@@ -91,10 +94,12 @@ def generate(session,doc,args,pack):
             lines=[prompts[i] for i in ids]
             from scene58 import seed
             job=dict(lines=lines,width=dims[0],height=dims[1],seed=seed(doc['title']) if index is None else secrets.randbits(30))
+            if args.get('look'):
+                job.update(look=args['look'],ids=ids,title=doc['title'],previous=[prompts[i-1] if i else '' for i in ids])
             ext='.png'
         invoke(session,pack,tmp,job)
         vector_layers={}
-        if pack=='art' and args.get('automatic'):
+        if pack=='art' and args.get('automatic') and not job.get('look'):
             import scene58, illustration
             for i,text in zip(ids,lines):
                 session.check()
