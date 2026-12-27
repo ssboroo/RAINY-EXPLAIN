@@ -1,0 +1,46 @@
+name: Rainy illustration
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/illustrate.yml','tools/artpack/**']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Obtain pinned CPU engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download master-1352-400a530 --repo leejet/stable-diffusion.cpp -p '*-bin-win-cpu-x64.zip' -O cpu.zip
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash cpu.zip | Format-List
+          Expand-Archive cpu.zip cli
+          Get-ChildItem cli -Name
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: rainy-LCM-8637779e
+      - name: Check model and generate a frame
+        run: |
+          mkdir -Force models
+          if (!(Test-Path models/dream.safetensors)) {
+            curl.exe -fsSL --retry 2 https://huggingface.co/Lykon/dreamshaper-8-lcm/resolve/8637779e9659b519ffbe447641ca681e0f7cc696/DreamShaper8_LCM.safetensors -o models/dream.safetensors
+          }
+          $sum=(Get-FileHash models/dream.safetensors).Hash
+          Write-Host "sha256 $sum"
+          if ($sum -ne 'a4f3e1526c5dc4fcbe342f5c410d83ae202c7a415fcefcbb92e0f93fcd0a87c3') {throw 'Model mismatch'}
+          ./cli/sd-cli.exe -m models/dream.safetensors -p "Mongolian steppe at dawn, a white Mongolian yurt by a beautiful lake, wildflowers, mountains, golden light, detailed digital painting" --steps 6 --cfg-scale 1 --sampling-method lcm -W 768 -H 448 -s 835 -o frame.png
+          if ($LASTEXITCODE) {exit 1}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Preview
+          path: frame.png
