@@ -1,3 +1,4 @@
+import '../web/weather.js'
 import {sky} from './scenery.mjs'
 let plate
 import {assembly} from './solids.mjs'
@@ -105,6 +106,7 @@ window.paint=frame=>{
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale
    c.drawImage(img,(W-w)*(.5+s.pan*(glide-.5)*.9),(H-h)*.5,w,h)
       }
+      window.rainyWeather(c,W,H,s.brief||'',f/30)
       for(const item of s.vectors||[]){
         c.save()
         c.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)

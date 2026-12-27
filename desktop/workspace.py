@@ -154,7 +154,16 @@ def read_project(path):
             scene["speaker"]=-1 if speaker==-1 else _schema3_voice(speaker)
     elif data.get("voice",0) not in range(len(VOICES)):
         data["voice"] = DEFAULT_VOICE
-    return normalize(data)
+    doc=normalize(data)
+    # Portable illustrated projects may refer to adjacent stills by filename only.
+    if path.suffix.lower()=='.rainy':
+        folder=path.parent.resolve()
+        for scene in doc['scenes']:
+            name=scene.get('picture') or ''
+            if re.fullmatch(r'[A-Za-z0-9_-]{1,96}\.png',name,re.I):
+                local=(folder/name).resolve()
+                if local.parent==folder and local.is_file():scene['picture']=str(local)
+    return doc
 
 
 def _schema3_voice(value):
@@ -636,7 +645,7 @@ async def mount(context, page, session):
         if not url.startswith(ORIGIN):
             return await req.abort()
         key = url[len(ORIGIN):] or "index.html"
-        if key in ("index.html","editor.js","editor.css","draw.js","motion.js","scene3d.js","story_scene.js","vendor/three.min.js"):
+        if key in ("index.html","editor.js","editor.css","draw.js","weather.js","motion.js","scene3d.js","story_scene.js","vendor/three.min.js"):
             path = creative.WEB/key
             if key=="motion.js" and not path.exists():
                 return await req.fulfill(content_type="application/javascript",body="")

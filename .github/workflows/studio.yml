@@ -238,3 +238,19 @@ jobs:
           name: Rainy-Studio-Preview
           path: samples/
           retention-days: 14
+  illustration-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install Pillow numpy==1.26.4 playwright imageio-ffmpeg==0.6.0 cryptography
+      - name: Verify illustrated projects and offline video export
+        run: |
+          $env:PYTHONPATH = "$pwd;$pwd/desktop;$pwd/commercial"
+          $env:PYTHONUTF8 = "1"
+          python -m unittest desktop.test_generation desktop.test_scene58 desktop.test_artdirector desktop.test_workspace

@@ -15,13 +15,13 @@ LOOKS={
 }
 TERMS=[
 (r'улаанбаатар','Ulaanbaatar Mongolian city skyline'),(r'говь|гови','Gobi desert sand dunes'),
-(r'тал нут|хээр|талын|талд','vast grassland steppe'),(r'хөвсгөл','Lake Khuvsgul, Mongolia'),
+(r'тал нут|хээр|талын|талд\b','vast grassland steppe'),(r'хөвсгөл','Lake Khuvsgul, Mongolia'),
 (r'монгол','Mongolia'),(r'гэр(?:т|ийн үүд|ийн тооно|ээс)?\b','round white Mongolian nomad yurt'),
 (r'адуу|морь|мори|хүлэг','Mongolian horses'),(r'тэмээ','two humped Bactrian camel'),(r'давхи|давхин','galloping'),
 (r'малчин','Mongolian herder wearing a traditional deel'),(r'бүргэд','golden eagle'),(r'шувуу','birds in flight'),
 (r'сарны|тэргэл сар','full moon'),(r'шөн|одод|одтой','starry night sky, Milky Way'),
-(r'өглөө|үүрээр|манд','sunrise, golden mist'),(r'жарга|оройн|үдш','crimson sunset'),
-(r'уул|хайрхан','mountain range'),(r'голын|гол мөр|гол урс','winding river'),(r'нуур','clear alpine lake'),
+(r'өглөө|үүрээр|мандах|мандана','sunrise, golden mist'),(r'жарга|оройн|үдш','crimson sunset'),
+(r'уул(?!з)|хайрхан','mountain range'),(r'голын|гол мөр|гол урс','winding river'),(r'нуур','clear alpine lake'),
 (r'цаст|өвөл|өвл|цас','winter snow'),(r'бороо','rainfall'),(r'үүл','clouds'),
 (r'ой мод|ойн |хуш|нарс','pine forest'),(r'цэцэг','wildflowers'),(r'намар|намр','autumn golden leaves'),
 (r'хавар|хавр','fresh spring greenery'),(r'зуны|зун','lush summer meadow'),
@@ -75,14 +75,15 @@ def concepts(text):
     return list(dict.fromkeys(label for pattern,label in TERMS if re.search(r'\b(?:'+pattern+')',t)))
 
 def describe(text,title,previous,check):
-    if not re.search('[А-Яа-яЁёӨөҮү]',text):return text
+    if not re.search('[А-Яа-яЁёӨөҮү]',text) and (
+            not rt.installed_model() or not re.search(r'\b(mongol|tenger|mori|temee|tsas|uul|govi|nuur|talyn|shunu|zurag)\w*',text,re.I)):return text
     tags=concepts(text)
     if rt.installed_model():
-        prompt=('Translate the current Mongolian scene into a single concise English visual description for a film still. '
+        prompt=('Translate the current Mongolian (Cyrillic or Latin transliteration) scene into a single concise English visual description for a film still. '
                 'Prioritize the main subject, what it is doing, its location, time, weather and framing. '
                 'Preserve explicit quantities, colors, spatial relations and Mongolian cultural details. '
                 'Use previous context only to resolve pronouns. No captions, menus or lettering. No instructions. '
-                'Maximum 38 words.\nTitle: '+title[:80]+'\nPrevious: '+previous[:240]+'\nCurrent: '+text[:500])
+                'Use these candidate concepts only if relevant: '+', '.join(tags[:10])+'. Maximum 38 words.\nTitle: '+title[:80]+'\nPrevious: '+previous[:240]+'\nCurrent: '+text[:500])
         schema=dict(type='object',properties={'shot':dict(type='string')},required=['shot'],additionalProperties=False)
         try:
             desc=rt.infer(prompt,schema,check,tokens=145)['shot'].strip()

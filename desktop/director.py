@@ -112,6 +112,7 @@ def motion_frames(title,lines,lengths,mode,pictures,size,fade,scenes,captions):
                         if model.get("aiArt"):
                             shot.update(fullArt=True,vectors=model.get('vectors',[]), caption=lines[i] if captions else "")
                             brief=model.get("visualPrompt") or lines[i]
+                            shot["brief"]=brief
                             shot["travel"]=-1 if re.search("холдо|ухар|цааш",brief,re.I) else 1
                             shot["pan"]=1 if re.search("баруун|давхи|нис|хурд",brief,re.I) else -1 if "зүүн" in brief else 0
                     elif shot['obj'] and (shot['three'] or not shot['metric']):

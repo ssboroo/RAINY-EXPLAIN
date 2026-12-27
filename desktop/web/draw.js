@@ -112,24 +112,7 @@ window.Rainy = (() => {
       const k=Math.max(W/im.width,H/im.height)*(1.04+.1*(/холдо|ухар|цааш/i.test(prompt)?1-glide:glide))
       g.drawImage(im,(W-im.width*k)*(.5+pan*(glide-.5)*.9),(H-im.height*k)*.5,im.width*k,im.height*k)
       }
-      const sky=s.visualPrompt||s.subtitle||'';
-      const rain=/бороо|rainfall|raining/i.test(sky),snow=/цас ор|цас буд|цасан ширхэг|snowfall/i.test(sky);
-      const stars=/одод|одтой|starry/i.test(sky);
-      if(rain||snow||stars){
-        const seconds=t*s.frames/30;
-        g.save();g.fillStyle=g.strokeStyle='#fff';
-        for(let k=0;k<115;k++){
-          const d=.35+.65*((k*79)%113)/113;
-          const drift=rain?-120: snow?25+10*Math.sin(seconds+k):0;
-          const x=((k*.618034*W+drift*d*seconds)%W+W)%W;
-          const y=(k*.414214*H+(rain?980:snow?110:0)*seconds*d)%H;
-          g.globalAlpha=rain?.18*d:snow?.64*d:.6*d*(.5+.5*Math.sin(seconds*2+k));
-          g.beginPath();
-          if(rain){g.lineWidth=d;g.moveTo(x,y);g.lineTo(x-3*d,y+24*d);g.stroke()}
-          else{g.arc(x,snow?y:y*.45,(snow?3:1.8)*d,0,Math.PI*2);g.fill()}
-        }
-        g.restore();
-      }
+      window.rainyWeather(g,W,H,s.visualPrompt||s.subtitle||'',t*s.frames/30);
       for(const item of s.vectors||[]){
         g.save()
         g.translate(item.dx*glide*W/1000,item.dy*glide*H/1000)

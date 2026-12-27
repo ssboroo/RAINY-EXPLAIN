@@ -255,7 +255,7 @@ def export_canvas_html(output, idea, lines, plan=None, **options):
     movie = timeline(idea, lines, plan, **options)
     template = Path(__file__).with_name("canvas_player.html").read_text(encoding="utf8")
     motion = WEB / "motion.js"
-    parts = [WEB / name for name in ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")]
+    parts = [WEB / name for name in ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "weather.js", "draw.js")]
     code = "\n".join(path.read_text(encoding="utf8") for path in parts if path.exists())
     data = json.dumps(movie, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
     rendered = template.replace("__DRAW__", code.replace("</script", "<\\/script")).replace("__RAINY_SCENES__", data)
@@ -279,7 +279,7 @@ def canvas_frames(movie, motion=False):
                 page.goto('https://rainy.invalid/')
             else:
                 page.set_content('<canvas></canvas>')
-            for name in (("motion-render.js",) if motion else ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "draw.js")):
+            for name in (("motion-render.js",) if motion else ("vendor/three.min.js", "scene3d.js", "story_scene.js", "motion.js", "weather.js", "draw.js")):
                 if (WEB / name).is_file():
                     page.add_script_tag(path=WEB / name)
             player = "motionPlayer" if motion else "Rainy.player"

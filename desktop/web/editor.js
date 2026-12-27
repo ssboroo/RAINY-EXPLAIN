@@ -577,7 +577,8 @@ function bindGeneration(){
   });
   function showArt(){
     const ai=!!$('artLook').value;
-    $('installArt').hidden=!cfg.artBinary||cfg.artModel;
+    $('installArt').hidden=!cfg.artBinary;
+    $('installArt').textContent=cfg.artModel?'Загварыг шалгаж засах':'Зургийн загвар татах · 2.1 ГБ';
     $('artHelp').textContent=!cfg.artBinary?'Зургийн хөдөлгүүр олдсонгүй.':!cfg.artModel?'AI зурагт DreamShaper загварыг нэг удаа татна.':ai?'Дотоод AI · Хэсэг бүрд шинээр зурна. Хугацаа шаардана.':'Интернэтгүй хурдан дүрслэл';
     $('makeArt').textContent=ai?'AI зураг':'Шинэ зураг';
     if(ai)$('autoGeometry').checked=false;
