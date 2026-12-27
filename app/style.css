@@ -42,7 +42,7 @@ aside{padding:12px 14px 0;border-right:1px solid var(--edge);gap:9px;overflow:au
 .heading button{margin-left:auto}
 #prompt{height:clamp(78px,10vh,130px);flex-shrink:0;font-size:13px}
 #picks{display:flex;gap:5px;overflow-x:auto;flex-shrink:0;padding-bottom:3px}
-#picks:empty:after{content:'Загварын ＋ дээр дарж сонгоно.';color:var(--sub);font-size:12px}
+#picks:empty:after{content:'Загварын + дээр дарж сонгоно.';color:var(--sub);font-size:12px}
 #picks button{padding:4px 7px;font-size:12px;background:#39344b;color:#e3daff}
 .segments{padding:3px;gap:2px;border-radius:8px;background:#0e0f14}
 .segments button{flex:1;padding:5px 10px;font-size:12px;color:#a5a6b5}
@@ -150,3 +150,6 @@ footer{min-height:0;display:flex;flex-direction:column;border-top:1px solid #303
 #textBank,#keys,#stack{font-size:12px;color:#b7b9c8;line-height:1.5}
 #screen{cursor:crosshair}
 #stage:fullscreen{background:black}
+#cuts{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:8px}
+#cuts button{font-size:11px;min-width:23px;background:#272934;padding:4px 6px}
+#cuts button[aria-pressed=true],#cuts button:hover{background:#50436e;color:#faf7ff}

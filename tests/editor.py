@@ -1,5 +1,5 @@
 from wait_ui import until
-import sys,shutil,os,base64
+import sys,shutil,os,base64,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 path=Path('out/Rainy-Explain-MN.html').resolve()
@@ -27,6 +27,11 @@ with sync_playwright() as p:
                 assert len(buf)>180
                 if a=='16:9':
                     Path('checks/%03d.webp'%i).write_bytes(base64.b64decode(buf))
+                    cuts=page.evaluate('''()=>{
+                      const m=asset.stage.meta;
+                      return [...new Set([0,...(m.chapters||[]).map(c=>c.start/m.duration).filter(v=>v>0&&v<1),1])].sort((a,b)=>a-b);
+                    }''')
+                    Path('checks/%03d.cuts'%i).write_text(json.dumps(cuts))
                     result=page.evaluate('''async i=>{
                       let own='Анарын туршилт '+i+' · 27.5% өсөлт.';
                       let plan=planText(own,[i]);
@@ -72,12 +77,16 @@ with sync_playwright() as p:
         page.locator('#cut').click()
         assert page.evaluate("scenes.length===3 && scenes.map(s=>s.text).join(' ')===$('prompt').value")
         page.locator('#undo').click()
-        assert page.evaluate("scenes.length===2 && scenes[0].layers.length===1")
+        assert page.evaluate("scenes.length===2 && scenes[0].layers.length===2")
         with page.expect_download(timeout=10000) as file: page.locator('#project').click()
         file.value.save_as('checks/reopen.rainy')
         page.locator('#new').click()
         page.locator('#file').set_input_files('checks/reopen.rainy')
-        until(page,"scenes.length===2 && scenes[0].layers[0].keys.length===2 && manual && !!asset")
+        until(page,"scenes.length===2 && scenes[0].layers[1].keys.length===2 && manual && !!asset")
+        assert page.evaluate("scenes[0].layers[0].layerText===scenes[0].text")
+        page.locator('.card[data-id="3"]').click()
+        until(page,"scenes[0].id===3 && !!asset")
+        assert page.evaluate("scenes[0].text==='Номин дэлгүүр 23.5% хямдарлаа.' && scenes[0].layers.at(-1).layerText==='Өнөөдөр 23.5%'")
         page.locator('#intro').click()
         until(page,"scenes.length===8 && scenes[0].kind==='aurora' && !!asset")
         page.screenshot(path='checks/intro.png')
@@ -86,6 +95,14 @@ with sync_playwright() as p:
         until(page,'screenCanvas.width===1280 && !!asset')
         with page.expect_download(timeout=150000) as dl:page.locator('#export').click()
         dl.value.save_as('checks/test.mp4')
+        page.locator('#layerFile').set_input_files('checks/home.png')
+        until(page,"currentLayer()?.type==='image'")
+        page.locator('#layerFile').set_input_files('checks/test.mp4')
+        until(page,"currentLayer()?.type==='video'")
+        page.evaluate("()=>jump(.65)")
+        page.evaluate("()=>restore({...project(),scenes:fromData(project())})")
+        assert page.evaluate("scenes[0].layers.length===2 && cache.size===2")
+        print('Own script, title, template replacement, keyframes, split, undo, image/video layer import, save & reopen OK')
         if all(Path('checks').glob('Frames-*')) and list(Path('checks').glob('Frames-*')):
             assert page.evaluate('data.catalog.every(r=>r.image.length>100)')
         b.close()

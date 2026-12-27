@@ -36,7 +36,7 @@ function gallery(){
     let title=document.createElement('strong');title.textContent=r.title;b.append(thumb,title);
     b.onclick=()=>{if(!busy)choose(r)};
     let tile=document.createElement('div');tile.className='tile';
-    let pick=button('＋',()=>selectPick(r.i),'pick');pick.title='Сонгох · '+r.title;pick.dataset.pick=r.i;
+    let pick=button('+',()=>selectPick(r.i),'pick');pick.title='Сонгох · '+r.title;pick.dataset.pick=r.i;
     tile.append(b,pick);el.append(tile);
   }
   setPicks();
@@ -131,7 +131,7 @@ function stop(){
 async function go(i,changed=false,focus=true){
   if(!scenes[i]||busy)return;
   stop();if(changed){invalidate();persist()}
-  if(pos!==i){dirty=false;chosen=-1}
+  if(pos!==i||changed){dirty=false;chosen=-1}
   pos=i;panel(focus);
   const p=timing(),c=p.clips[pos];
   await paint(c.start+Math.min(1.7,c.dur*.23),p);
@@ -145,6 +145,7 @@ async function choose(row,keep=!!scenes[pos].custom||dirty||scenes[pos].kind!=='
     const first=!old.custom;
     scenes[pos]={...old,custom:true,kind:'template',id:row.i,edits:{},part:segment(hit,old.text),hideLabels:true,
       title:first?shortTitle(old.text):old.title,autoTitle:first||old.autoTitle};
+    bindCopy(scenes[pos]);chosen=-1;
   }else{scenes[pos]=item(row.text,'template',row.title,row.duration,row.i);chosen=-1}
   dirty=keep;
   await go(pos,true);
@@ -374,9 +375,9 @@ async function boot(){
   $('kind').onchange=()=>{
     let s=scenes[pos],kind=$('kind').value;
     if(kind==='photo'&&!s.photo){$('kind').value=s.kind;$('photo').click();return}
-    remember();s.kind=kind;s.custom=true;delete s.part;
-    if(kind==='template'&&!s.id)s.id=classify(s.text)?.i||87;
-    go(pos,true);
+    remember();s.kind=kind;s.custom=true;delete s.part;if(kind!=='template')s.layers=s.layers?.filter(l=>l.role!=='copy');
+    if(kind==='template'&&!s.id){s.id=rankParts(s.text).find(h=>h.ok)?.r.i||11;s.autoTitle=true;s.hideLabels=true}
+    bindCopy(s);go(pos,true);
   };
   $('attach').onclick=()=>$('photo').click();
   $('photo').onchange=async()=>{
@@ -388,8 +389,8 @@ async function boot(){
       let k=Math.min(1,1920/Math.max(img.width,img.height));can.width=img.width*k;can.height=img.height*k;
       can.getContext('2d').drawImage(img,0,0,can.width,can.height);img.close();
       const str=can.toDataURL('image/jpeg',.89);
-      if(JSON.stringify(project()).length+str.length>20e6)throw Error('Зургаа багасгаад дахин оруулна уу.');
-      remember();scenes[pos].photo=str;scenes[pos].kind='photo';go(pos,true);
+      if(new Blob([JSON.stringify(project()),str]).size>81e6)throw Error('Зургаа багасгаад дахин оруулна уу.');
+      remember();scenes[pos].photo=str;scenes[pos].kind='photo';scenes[pos].layers=scenes[pos].layers?.filter(l=>l.role!=='copy');chosen=-1;go(pos,true);
     }catch(e){report(e)}
   };
   for(const id of ['script','title','duration']){
@@ -400,9 +401,9 @@ async function boot(){
       stop();invalidate();const s=scenes[pos];
       if(id==='script'){s.text=el.value;
         if(!s.custom){s.custom=true;s.hideLabels=true;s.autoTitle=true;$('hideLabels').checked=true}
-        if(s.autoTitle){s.title=shortTitle(s.text);$('title').value=$('name').textContent=s.title}
+        if(s.autoTitle){s.title=shortTitle(s.text);bindCopy(s);$('title').value=$('name').textContent=s.title}
         dirty=true;$('length').textContent=el.value.length+' / 650'}
-      if(id==='title'){s.title=el.value;s.autoTitle=false;s.custom=true;$('name').textContent=s.title}
+      if(id==='title'){s.title=el.value;s.autoTitle=false;s.custom=true;let linked=s.layers?.find(l=>l.role==='copy'||l.role==='intro');if(linked)linked.layerText=s.title;$('name').textContent=s.title}
       if(id==='duration'&&el.value)stretch(s,+el.value);
       reel();const c=timing().clips[pos];
       paint(c.start+Math.min(.9,c.dur*.4));persist();notice('');
@@ -413,6 +414,7 @@ async function boot(){
   $('generate').onclick=async()=>{
     try{
       const p=planText($('prompt').value);
+      $('prompt').scrollTop=0;
       await changeSet(p.rows);notice(p.desc+' · '+p.rows.length+' үзэгдэл');
     }catch(e){report(e)}
   };

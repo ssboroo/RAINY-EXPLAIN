@@ -11,6 +11,7 @@ data=json.loads(gzip.decompress(base64.b64decode(needle[1])))
 for r in data['catalog']:
     img=images[r['i']].read_bytes()
     assert img.startswith(b'RIFF') and img[8:12]==b'WEBP'
+    r['cuts']=json.loads(images[r['i']].with_suffix('.cuts').read_text())
     r['image']=base64.b64encode(img).decode()
 assert len(data['catalog'])==len(data['scenes'])==len(images)
 payload=base64.b64encode(gzip.compress(json.dumps(data,ensure_ascii=False,separators=(',',':')).encode(),mtime=0)).decode()

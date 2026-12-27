@@ -2,6 +2,9 @@
 let manual=false,picks=[],indexMN;
 const normalized=t=>cleanWords(t).join(' ');
 const exceptions=[
+ [11,/((133|гурван|хөдөлгөөнт) загвар|загварын сан|загвараас|загвараа сонго)/],
+ [128,/утас [0-9]{4}|холбоо барих|хямдрал|хямдар|захиалга авах/],
+ [96,/бархасбад|санчир/],[102,/үүл(н|э| бол| үүс)|агаар мандал/],
  [85,/хар нүх/],[96,/(?:гар[аи]г|нарны аймаг|нарыг тойр)/],[56,/нийлмэл хүү|хүүгийн хүү/],
  [54,/далай.{0,25}(кабел|интерн|зурвас|сүлжээ)|зурвас.{0,16}далай|шилэн кабел/],
  [133,/хиймэл дагуул/],[9,/үнийн багц|багцын үнэ/],[10,/орлог.{0,14}өс/],
@@ -10,7 +13,7 @@ const exceptions=[
  [90,/тархи.{0,12}(дохио|нейрон)/],[59,/инфляц/],[22,/хиймэл оюун ухаан/]
 ];
 function roots(t){
-  return new Set(terms(normalized(t)).map(w=>w.replace(/(уудын|үүдийн|аараа|ээрээ|ийг|ыг|ийн|аас|ээс|ээсээ|оос|өөс|ууд|үүд|аар|ээр|оор|өөр|тай|тэй|той|анд|энд|ны|ний|ын|даа|дээ)$/u,'')).filter(w=>w.length>=3||w==='ai'));
+  return new Set(terms(normalized(t)).filter(w=>!/^(?:загвар|гурван|сонго|бичээрэй|таны|миний|шинэ$|өөрийн|танилцуу|бүтээгдэхүүн|болгох|дэлгэр|гэж$|бэлд|хэсэг|тавтай)/.test(w)).map(w=>w.replace(/(уудын|үүдийн|аараа|ээрээ|ийг|ыг|ийн|аас|ээс|ээсээ|оос|өөс|ууд|үүд|аар|ээр|оор|өөр|тай|тэй|той|анд|энд|ны|ний|ын|даа|дээ)$/u,'')).filter(w=>w.length>=3||w==='ai'));
 }
 function rankParts(t){
   if(!indexMN){
@@ -39,23 +42,62 @@ function rankParts(t){
 function segment(hit,t,step=0,n=1){
   let {r,beat}=hit;
   const v=normalized(t);
+  if(r.i===85){
+    if(/сүүдэр|бараан/.test(v))return [16/24,19/24];
+    if(/улаан|доплер|цэнхэр|гэрэлт/.test(v))return [11/24,16/24];
+    if(/диск|нум|таталц|мурий/.test(v))return [5/24,11/24];
+    if(/хар нүх/.test(v))return [0,5/24];
+  }
+  if(r.i===96){
+    if(/санчир/.test(v))return [5/24,10/24];
+    if(/бархасбад|гар[аи]г/.test(v))return [0,5/24];
+    if(/антен/.test(v))return [10/24,15/24];
+    if(/зурвас|дохио/.test(v))return [15/24,19.5/24];
+    if(/од хооронд/.test(v))return [19.5/24,1];
+  }
+  if(r.i===102&&/үүл/.test(v))return [0,.23];
   if(r.i===54){
     if(/өсгөгч|давтагч/.test(v))return [.5,.66];
     if(/дагуул/.test(v))return [.67,.83];
     if(/эрги|эрэг|хүлээн авагч/.test(v))return [.835,1];
-    if(/кабел|гэрл|импульс/.test(v))return [.17,.50];
+    if(/кабел|гэрл|импульс/.test(v))return [8/24,.5];
+    if(/илгээ|ёроол|сүлжээ/.test(v))return [4/24,8/24];
+    if(/далай|зурвас/.test(v))return [0,4/24];
   }
   if(!hit.ok||beat<0)return [step/n,(step+1)/n];
+  const cuts=r.cuts;
+  if(cuts?.length>=3){
+    let j=Math.round(beat*(cuts.length-2)/3);
+    return [cuts[j],cuts[j+1]];
+  }
   return [beat/4,(beat+1)/4];
+}
+function bindCopy(s){
+  // Editable foreground for type-led, numeric and text-heavy layouts.
+  if(s.kind!=='template'||!s.custom)return s;
+  let hero=[11,128,18,19,29,34,36,9,10,30,35,16,119].includes(s.id);
+  let number=s.text.match(/\d[\d ,.]*(?:%|₮|төгрөг|мянга|сая|хувь|тэрбум)/i)?.[0];
+  let copy=(s.layers||[]).find(o=>o.role==='copy');
+  if(!s.autoTitle&&s.title)hero=true;
+  if(!hero&&!number){
+    if(copy)s.layers=s.layers.filter(l=>l!==copy);
+    return s;
+  }
+  const text=s.autoTitle?(number&&!([11,128].includes(s.id))?number:s.text):s.title;
+  if(!copy){
+    copy=createLayer('text',s.duration,{role:'copy',anim:s.id===128?'slide':'pop',lw:hero?84:38,lh:hero?38:15,ly:hero?45:14,plate:true,fontSize:hero?98:73});
+    (s.layers??=[]).unshift(copy);
+  }
+  copy.layerText=text.slice(0,320);return s;
 }
 function scripted(text,hit,i=0,n=1){
   const s=item(text,'template',shortTitle(text)||' ',Math.max(3,Math.ceil(text.length/12)),hit.r.i);
-  return Object.assign(s,{part:segment(hit,text,i,n),custom:true,hideLabels:true,transition:'fade',autoTitle:true,layers:[]});
+  return bindCopy(Object.assign(s,{part:segment(hit,text,i,n),custom:true,hideLabels:true,transition:'fade',autoTitle:true,layers:[]}));
 }
 function planText(t,selection=manual?picks:[]){
   t=t.trim();
   if(!t)throw Error('Эхлээд видеоныхоо эхийг оруулна уу.');
-  if(manual&&!selection.length)throw Error('Загвар дээрх ＋ тэмдгээр дор хаяж нэг загвар сонгоно уу.');
+  if(manual&&!selection.length)throw Error('Загвар дээрх + тэмдгээр дор хаяж нэг загвар сонгоно уу.');
   // One line per selected template when the author has explicitly aligned lines.
   const lines=t.split(/\n+/).map(s=>s.trim()).filter(Boolean);
   let parts=selection.length===lines.length&&lines.every(x=>x.length<=650)&&selection.length>1?lines:chunks(t,175);
@@ -81,6 +123,7 @@ function planText(t,selection=manual?picks:[]){
       const j=Math.floor(i*selection.length/parts.length),start=Math.ceil(j*parts.length/selection.length),end=Math.ceil((j+1)*parts.length/selection.length);
       return scripted(text,scores.find(x=>x.r.i===selection[j]),i-start,end-start);
     }
+    if(last?.i===102&&/бороо|үүсн|уурш/.test(text)&&!hit)hit={...scores.find(x=>x.r.i===102),ok:true};
     if(last?.i===54&&/сүлжээ|эрги|доxио|дохио|кабел|зурвас/i.test(text)&&(!hit||hit.weight<100))hit={...scores.find(x=>x.r.i===54),ok:true};
     if(!hit){
       fallback++;
@@ -101,7 +144,7 @@ function setPicks(){
   }
   for(let b of document.querySelectorAll('[data-pick]')){
     const at=picks.indexOf(+b.dataset.pick);
-    b.classList.toggle('chosen',at>=0&&manual);b.textContent=at<0||!manual?'＋':String(at+1);
+    b.classList.toggle('chosen',at>=0&&manual);b.textContent=at<0||!manual?'+':String(at+1);
   }
 }
 function selectPick(id){

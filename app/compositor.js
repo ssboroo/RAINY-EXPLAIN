@@ -33,7 +33,7 @@ function readExtras(it,s){
   for(let [k,v] of Object.entries(s.edits||{}).slice(0,500))if(typeof v==='string'&&k!=='__proto__')it.edits[k]=v.slice(0,220);
   for(const l of s.layers||[]){
     if(!Object.hasOwn(layerNames,l.type)||it.layers.length>=40)throw Error('Давхаргын өгөгдөл танигдсангүй.');
-    let o={...readFields(l,layerFields),type:l.type,src:String(l.src||''),hidden:!!l.hidden,keys:[]};
+    let o={...readFields(l,layerFields),type:l.type,role:['copy','intro'].includes(l.role)?l.role:undefined,src:String(l.src||''),hidden:!!l.hidden,keys:[]};
     for(let key of (l.keys||[]).slice(0,250))if(Number.isFinite(key.t))o.keys.push({t:bound(key.t,0,90),...readFields(key,shapeFields)});
     it.layers.push(o);
   }
@@ -163,17 +163,20 @@ function baseStart(s,w,h){
 }
 function finishFrame(s,t,clip,w,h,subt){
   ctx.restore();
-  const type=s.kind==='template'&&s.custom&&[11,128].includes(s.id);
-  if(s.kind==='template'&&(s.custom||s.title!==data.catalog[s.id-1]?.title)&&s.title){
-    let title=s.autoTitle&&type?subt.text:s.title;
-    let fs=type?103:54;
-    if(type||!s.autoTitle||!$('captions').checked||s.title!==subt.text.replace(/\.$/,'')){
-      const layer=createLayer('text',clip.dur,{layerText:title,ly:type?45:12,lw:83,lh:type?42:15,plate:true,fontSize:fs,anim:type?'pop':'slide'});
-      drawLayer(layer,type?t-(subt.start-clip.start):t,w,h);
-    }
+  const lead=(s.layers||[]).find(l=>l.role==='copy');
+  if(!lead&&s.kind==='template'&&s.title&&s.title!==data.catalog[s.id-1]?.title&&(!s.autoTitle||!$('captions').checked)){
+    const layer=createLayer('text',clip.dur,{layerText:s.title,ly:12,lw:83,lh:15,plate:true,fontSize:54,anim:'slide'});
+    drawLayer(layer,t,w,h);
   }
-  for(let l of s.layers||[])drawLayer(Math.abs(l.lout-s.duration)<.02?{...l,lout:clip.dur}:l,t,w,h);
-  if(!(type&&s.autoTitle&&s.title))subtitle(subt.text);
+  let same=false;
+  for(let l of s.layers||[]){
+    let view=Math.abs(l.lout-s.duration)<.02?{...l,lout:clip.dur}:l;
+    if(l===lead&&!l.hidden&&t>=l.lin&&t<view.lout&&s.autoTitle&&l.layerText===s.text.slice(0,320)){
+      view={...view,layerText:subt.text};same=true;
+    }
+    drawLayer(view,t,w,h);
+  }
+  if(!same)subtitle(subt.text);
   const q=Reel.clamp(Math.min(t,clip.dur-t)*5);
   if(s.transition&&s.transition!=='cut'&&q<1){
     ctx.save();

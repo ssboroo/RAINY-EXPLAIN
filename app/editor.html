@@ -48,7 +48,7 @@
    <div id="message" role="status">Хөдөлгүүр ачаалж байна…</div>
  </div>
  <div class="controls"><button id="start" title="Эхлэл" data-icon="start"></button><button id="play" aria-label="Тоглуулах" disabled>▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span><button id="listen" hidden>▷ Сонсох</button><button id="full" data-icon="full" title="Дүүрэн дэлгэц"></button></div>
- <div class="row foot"><span id="note" role="status">Зураг дээр дарж загвар солино. ＋ дарж дараагийн загвараа сонгоно.</span><button id="folder" hidden>Хавтас нээх</button></div>
+ <div class="row foot"><span id="note" role="status">Зураг дээр дарж загвар солино. + дарж дараагийн загвараа сонгоно.</span><button id="folder" hidden>Хавтас нээх</button></div>
 </article>
 <section id="panel">
  <div class="tabs"><button id="sceneTab" aria-pressed="true">Үзэгдэл</button><button id="layerTab" aria-pressed="false">Давхарга</button><button id="soundTab" aria-pressed="false">Дуу, хадмал</button></div>
@@ -65,7 +65,7 @@
 
  <div class="subhead">Загварын хэсэг</div>
  <div class="pair"><label>Эхлэх %<input id="clipStart" type="number" min="0" max="99" step=".1"></label><label>Дуусах %<input id="clipEnd" type="number" min="1" max="100" step=".1"></label></div>
- <div id="suggest" class="row"></div>
+ <div id="cuts"></div>\n <div id="suggest" class="row"></div>
  <label class="check"><input type="checkbox" id="hideLabels"> Жишээ бичвэрийг нуух</label>
  <details id="inText"><summary>Дүрсэн дээрх бичвэр</summary><div class="hint">Кадраа сонгоод харагдаж буй бичвэрийг засна.</div><div id="textBank"></div></details>
  <label>Шилжилт<select id="transition"><option value="cut">Шууд</option><option value="fade">Харлуулж солих</option><option value="swipe">Хөшиг</option><option value="zoom">Ойртох</option></select></label>
@@ -113,7 +113,7 @@
   <button id="remove" data-icon="del" title="Үзэгдэл хасах"></button><button id="back" title="Зүүн тийш">←</button><button id="forward" title="Баруун тийш">→</button>
   <div class="divider"></div>
   <button id="addText" data-icon="text">Текст</button><button id="addImage" data-icon="image">Зураг</button><button id="addVideo" data-icon="video">Видео</button>
-  <select id="shapes" aria-label="Дүрс нэмэх"><option value="">＋ Дүрс</option><option value="rect">Дөрвөлжин</option><option value="circle">Дугуй</option><option value="arrow">Сум</option></select>
+  <select id="shapes" aria-label="Дүрс нэмэх"><option value="">+ Дүрс</option><option value="rect">Дөрвөлжин</option><option value="circle">Дугуй</option><option value="arrow">Сум</option></select>
   <input id="layerFile" type="file" hidden>
   <strong id="totalScenes"></strong>
   <input type="range" id="zoom" min="9" max="80" value="26" title="Хугацааны томруулалт">
@@ -122,7 +122,7 @@
 </footer>
 <dialog id="help">
  <div class="headrow"><h2>Загвараар видео хийх</h2><button id="closeHelp" class="minor">Хаах</button></div>
- <ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>«AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын ＋ дээр дарааллаар нь дарна.</li><li>«Үзэгдэл үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
+ <ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>Загвар бүрд нэг мөр бичвэл оруулсан дарааллаар таарна. «AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын + дээр дарааллаар нь дарна.</li><li>«Үзэгдэл үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
  <p>Зай авах товчоор тоглуулна. Ctrl Z буцаана. Ctrl S төсөл хадгална. S товчоор үзэгдэл хуваана.</p>
  <button id="try" class="primary">Танилцуулгын төсөл нээх</button>
 </dialog>

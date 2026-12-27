@@ -48,10 +48,10 @@ function insertLayer(type,more={}){
 function editStack(action){
   let s=scenes[pos],l=currentLayer();if(!l)return;
   remember();
-  if(action==='delLayer'){s.layers.splice(chosen,1);chosen=Math.min(chosen,s.layers.length-1)}
+  if(action==='delLayer'){if(l.role==='copy'){s.title='';s.autoTitle=false} s.layers.splice(chosen,1);chosen=Math.min(chosen,s.layers.length-1)}
   else if(action==='dupeLayer'){
     if(s.layers.length>=40)return;
-    let copy=structuredClone(l);copy.ly+=4;s.layers.push(copy);chosen=s.layers.length-1;
+    let copy=structuredClone(l);delete copy.role;copy.ly+=4;s.layers.push(copy);chosen=s.layers.length-1;
   }else{
     const dest=bound(chosen+(action==='upLayer'?1:-1),0,s.layers.length-1);
     s.layers.splice(chosen,1);s.layers.splice(dest,0,l);chosen=dest;
@@ -62,6 +62,19 @@ function syncPanel(){
   const s=scenes[pos];fields(s,baseFields);
   $('clipStart').value=hundred((s.part?.[0]??0)*100);$('clipEnd').value=hundred((s.part?.[1]??1)*100);
   for(let id of ['clipStart','clipEnd','hideLabels'])$(id).disabled=s.kind!=='template';
+  $('cuts').replaceChildren();
+  if(selected){
+    const bounds=selected.cuts?.length>=3?selected.cuts:[0,.25,.5,.75,1];
+    for(let i=0;i<bounds.length-1;i++){
+      let a=bounds[i],b=bounds[i+1];
+      if(b-a<.001)continue;
+      let btn=button((i+1)+'',()=>{remember();s.part=[a,b];go(pos,true,false)});
+      btn.title=hundred(a*selected.duration)+' – '+hundred(b*selected.duration)+' сек';
+      btn.setAttribute('aria-pressed',!!s.part&&Math.abs(a-s.part[0])<.001&&Math.abs(b-s.part[1])<.001);
+      $('cuts').append(btn);
+    }
+    $('cuts').append(button('Бүтэн',()=>{remember();s.part=[0,1];go(pos,true,false)}));
+  }
   $('textBank').replaceChildren();$('suggest').replaceChildren();
   if(s.text)for(let hit of rankParts(s.text).filter(x=>x.ok).slice(0,3)){
     let b=button('#'+hit.r.i+' '+hit.r.title,()=>choose(hit.r,true));b.title=hit.r.title;$('suggest').append(b);
@@ -195,6 +208,10 @@ function split(){
     if(l.lin<d)l.anim='hold';l.lin=Math.max(0,l.lin-d);l.lout-=d;
     if(l.keys.length){addKey(l,d);l.keys=l.keys.filter(k=>k.t>=d);l.keys.forEach(k=>k.t-=d)}
   }
+  for(let o of [s,right]){
+    let c=o.layers.find(l=>l.role==='copy');
+    if(c&&o.autoTitle)c.layerText=o.text.slice(0,320);
+  }
   scenes.splice(pos+1,0,right);go(pos+1,true);
 }
 async function decodeBed(){
@@ -254,7 +271,7 @@ function intro(){
   let rows=copy.map(([text,title,label,d],i)=>{
     let s=item(text,i===2?'show':'aurora',title,d);
     s.transition='fade';
-    let main=createLayer('text',d,{layerText:title,fontSize:i===2?174:116,ly:45,lw:91,lh:32,anim:i%2?'slide':'pop'});
+    let main=createLayer('text',d,{role:'intro',layerText:title,fontSize:i===2?174:116,ly:45,lw:91,lh:32,anim:i%2?'slide':'pop'});
     addKey(main,0);addKey(main,d).ly=42;
     s.layers=[createLayer('rect',d,{lw:6,lh:.95,ly:26,layerColor:'#95f4d4',anim:'pop'}),main,
       createLayer('text',d,{layerText:label,ly:63,lh:12,fontSize:53,layerColor:'#a6f7e0',lin:.3,anim:'rise'})];
@@ -276,7 +293,10 @@ function bindStudio(){
   $('inText').ontoggle=syncLabels;
   for(let n of ['scene','layer','sound'])$(n+'Tab').onclick=()=>pane(n);
   for(let id of ['downLayer','upLayer','dupeLayer','delLayer'])$(id).onclick=()=>editStack(id);
-  $('addText').onclick=()=>insertLayer('text');
+  $('addText').onclick=()=>{
+    let s=scenes[pos],hasHero=s.layers?.some(l=>l.role==='copy'||l.role==='intro');
+    insertLayer('text',hasHero?{ly:14,lh:14,lw:62,plate:true,fontSize:65}:{plate:true});
+  };
   $('shapes').onchange=()=>{if($('shapes').value)insertLayer($('shapes').value);$('shapes').value=''};
   for(let [k,v] of [['addVideo','video/mp4,video/webm'],['addImage','image/jpeg,image/png,image/webp']])$(k).onclick=()=>{$('layerFile').accept=v;$('layerFile').click()};
   $('layerFile').onchange=$('soundInput').onchange=e=>importMedia(e.target).catch(report);
@@ -295,6 +315,9 @@ function bindStudio(){
       if(key in layerFields&&l){
         let val=readFields({[key]:raw},{[key]:layerFields[key]})[key];
         let target=l.keys.length&&key in shapeFields?addKey(l,localTime()):l;target[key]=val;
+        if(key==='layerText'&&l.role){
+          s.title=val.slice(0,88);s.autoTitle=false;$('title').value=$('name').textContent=s.title;
+        }
         l.lin=Math.min(l.lin,s.duration-.04);l.lout=bound(l.lout,l.lin+.04,s.duration);
       }else if(key in baseFields)s[key]=readFields({[key]:raw},{[key]:baseFields[key]})[key];
       else if(key==='clipStart'||key==='clipEnd'){

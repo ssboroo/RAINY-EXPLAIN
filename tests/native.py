@@ -51,6 +51,13 @@ try:
             page.locator('#layerText').fill('Миний эх')
             page.locator('#ly').fill('15')
             page.locator('#layerText').blur()
+            import io,wave
+            audio=io.BytesIO()
+            with wave.open(audio,'wb') as w:
+                w.setparams((1,2,22050,0,'NONE',''))
+                w.writeframes(bytes(44100))
+            page.locator('#soundInput').set_input_files({'name':'silence.wav','mimeType':'audio/wav','buffer':audio.getvalue()})
+            until(page,"!!audioCache && !!bed")
         page.locator('#listen').click()
         until(page,'!!previewAudio && !busy',timeout=80000)
         page.wait_for_timeout(850)
@@ -65,7 +72,7 @@ try:
         subprocess.check_call(cmd)
         page.reload()
         page.locator('#export:enabled').wait_for(timeout=40000)
-        assert page.evaluate('scenes.length===8 && aspect==="16:9"' if installed else 'scenes.length===2 && aspect==="9:16" && scenes[0].layers[0].layerText==="Миний эх"')
+        assert page.evaluate('scenes.length===8 && aspect==="16:9"' if installed else 'scenes.length===2 && aspect==="9:16" && scenes[0].layers[1].layerText==="Миний эх"')
         page.locator('#file').set_input_files({'name':'storyboard.yaml','mimeType':'text/plain','buffer':'scenes:\n  - id: demo\n    beats:\n      - say: "Гэрлийн хурд."'.encode()})
         until(page,"scenes.length===1 && scenes[0].text==='Гэрлийн хурд.'")
         browser.close()
