@@ -100,7 +100,7 @@ function paintGraphic(s,t,img,idx){
     for(let i=0;i<W;i+=72)stroke([[i,0],[i,H]],'#ffffff0b',2);
     for(let i=0;i<H;i+=72)stroke([[0,i],[W,i]],'#ffffff0b',2);
     typeBlock(s.title,W/2,H*.19,W*.84,H*.24,77,col);
-    let keys=[...new Set(s.text.replace(/[.,!?]/g,'').split(/\s+/).filter(x=>x.length>3))].slice(0,3);
+    let keys=terms(s.text).slice(0,3);
     if(!keys.length)keys=[s.title];
     keys.forEach((k,i)=>{
       let x=p?W/2:W/2+(i-(keys.length-1)/2)*530,y=p?H*.37+i*291:H*.55;

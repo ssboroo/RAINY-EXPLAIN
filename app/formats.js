@@ -1,6 +1,20 @@
 // Read data only. Never execute imported JavaScript, Python, TSX, SVG or paths.
 const modes={template:'Сангийн загвар',motion:'Хөдөлгөөнт гарчиг',lesson:'Хичээлийн самбар',science:'Шинжлэх ухаан',stick:'Хүүхэлдэйн хөтлөгч',chart:'Тоон үзүүлэлт',photo:'Миний зураг'};
-const shortTitle=t=>String(t).split(/[.?!\n]/)[0].split(/\s+/).slice(0,6).join(' ').slice(0,64);
+function shortTitle(t){
+  const first=sentences(String(t))[0]||'';
+  if(first.length<=84)return first.replace(/[.]$/,'');
+  const cut=first.slice(0,79);
+  return cut.slice(0,cut.lastIndexOf(' ')<20?79:cut.lastIndexOf(' '))+'…';
+}
+function terms(s){
+  const skip=/^(?:болон|гэдэг|дугаар|болдог|байна|байдаг|байж|тухай|болох|тулд|тэгээд|гээд|эхлээд|дараа|жишээ|хэдэн|ямар|хэрхэн|яагаад|энэхүү|ингэж|үүнийг|үүгээр|тухайн|зөвхөн|үүнийг|олон|ямар|хэрэгтэй|болно|гэж|юм|зүйл|тэгвэл|хэрэв|таван|тэр|энэ|эсвэл|одоо|дээр|монгол|видео|уншина|очдог|дамжина)$/i;
+  return [...new Set((s.match(/[а-яёөүa-z]+|[0-9]+(?:[.,][0-9]+)?%?/ig)||[]).filter(x=>(x.length>=4||/^(?:[0-9]|AI|эх|ус|нар|сар|дуу|тоо|хүү|зам)/i.test(x))&&!skip.test(x)))];
+}
+function matchesTitle(s,row){
+  if(!row)return 0;
+  const words=terms(row.title+' '+row.tags).map(v=>v.toLowerCase());
+  return terms(s).filter(x=>words.some(w=>x.toLowerCase()===w||w.length>=5&&x.toLowerCase().startsWith(w.slice(0,Math.max(5,w.length-2))))).length;
+}
 const roundTime=v=>Math.max(1,Math.min(90,Math.round(v*30)/30));
 function item(text,kind='motion',title='',duration=0,id=0,photo=''){
   text=String(text).trim();
@@ -44,6 +58,10 @@ function planText(t){
     /атом|электрон|протон|молекул|гараг|сансар|дэлхий|нарны|тойрог зам/i.test(v)?'science':
     /хичээл|дараа нь|эхлээд|алхам|холбоо|суралц/i.test(v)?'lesson':
     /\?|багш|сурагч|найз|хүүхэд/i.test(v)?'stick':(i%3===1?'lesson':'motion');
+    const r=classify(v);
+    if(kind!=='chart'&&matchesTitle(v,r)>=2){
+      return item(v,'template',r.title,Math.max(5,Math.ceil(v.length/12)),r.i);
+    }
     return item(v,kind);
   });
   return {desc:'Таны эхээр үүсгэв',rows};
