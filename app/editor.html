@@ -11,53 +11,121 @@
 <header>
  <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b></div>
 
- <span class="local"><i></i><span id="localLabel">Офлайн студи</span></span>
- <button id="open" class="minor">Нээх</button>
+
+ <div class="divider"></div>
+ <input id="projectName" value="Миний видео" aria-label="Төслийн нэр" maxlength="72">
+ <button class="icon" id="undo" title="Буцаах · Ctrl Z" aria-label="Буцаах" data-icon="undo"></button>
+ <button class="icon" id="redo" title="Дахин хийх · Ctrl Y" aria-label="Дахин хийх" data-icon="redo"></button>
+ <button id="guide" title="Хэрхэн ашиглах вэ?" data-icon="help">Заавар</button>
+ <span class="local"><i></i><span id="localLabel">Офлайн</span></span>
+ <button id="new" data-icon="new">Шинэ</button>
+ <button id="open" data-icon="folder" class="minor">Нээх</button>
  <input hidden id="file" type="file" accept=".json,.rainy,.yaml,.yml,.txt,.md">
- <button id="project" class="minor">Төсөл хадгалах</button>
- <select id="format" aria-label="Нэмэлт формат"><option value="">Бусад формат</option><option value="srt">Хадмал · SRT</option><option value="open">OpenVibeCut · JSON</option><option value="gve">GVE · TSX</option><option value="cue">CueStudio · JSON</option><option value="blen">Blen · MD</option></select>
+ <button id="project" data-icon="save" class="minor">Хадгалах</button>
  <select id="size" aria-label="Нягтрал"><option>1080p</option><option>720p</option></select>
  <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
+
 </header>
 <main>
- <aside>
-  <div class="heading"><h2>Загварууд</h2><b id="count">133</b></div>
+<aside>
+ <div class="headrow"><h2>Зохиол</h2><button id="example" class="link">Жишээ эх</button><button id="intro" class="link">Бэлэн төсөл</button></div>
+ <textarea id="prompt" maxlength="5000" rows="4" placeholder="Эхээ энд бичээрэй. Өгүүлбэр бүрд тохирох дүрслэл сонгоно."></textarea>
+ <div class="segments" id="sourceMode"><button id="auto" aria-pressed="true" data-icon="stars">AI сонгох</button><button id="manual" aria-pressed="false">Миний сонголт</button></div>
+ <div id="picks" hidden></div>
+ <button id="generate" class="primary" data-icon="clap">Үзэгдэл үүсгэх</button>
+ <div class="heading"><h2>Загварууд</h2><b id="count">133</b><button class="link" id="clearPicks" hidden>Цэвэрлэх</button></div>
   <div class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Нэр, сэдэв, дугаараар хайх" aria-label="Загвар хайх"></div>
   <select id="cat" aria-label="Ангилал"></select>
   <div id="grid"></div>
- </aside>
- <article>
-  <div class="bar"><div><small id="group">Загвар ачаалж байна…</small><h1 id="name">Rainy Explain</h1></div>
-  <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div></div>
-  <div id="stage"><canvas width="1920" height="1080" id="screen" aria-label="Хөдөлгөөнт видеоны урьдчилсан дүрслэл"></canvas><div id="message" role="status">Загвар ачаалж байна…</div></div>
-  <div class="controls"><button id="play" aria-label="Тоглуулах" disabled>▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span></div>
 
-  <div class="row reelhead"><strong id="totalScenes">Үзэгдлүүд</strong><button id="add">＋ Нэмэх</button>
-   <button id="copy">Хувилах</button><button id="back" title="Зүүн тийш зөөх">←</button><button id="forward" title="Баруун тийш зөөх">→</button>
-   <button id="remove">Хасах</button><button id="undo">↶ Буцаах</button><button id="redo" aria-label="Дахин хийх">↷</button>
-  </div>
-  <nav id="reel" aria-label="Үзэгдлийн дараалал"></nav>
-  <div class="row foot"><span id="note" role="status"></span><button id="folder" hidden>Хавтас нээх</button></div>
- </article>
- <section id="panel">
-   <div class="row"><h2>Зохиол</h2><button id="example">Жишээ</button></div>
-   <textarea id="prompt" maxlength="5000" rows="4" placeholder="Сэдэв эсвэл эхээ бичээрэй. Жишээ нь, Нарны аймгийн гарагууд"></textarea>
-   <button id="generate" class="primary">✧  Үзэгдэл үүсгэх</button>
-   <div class="hint">Сэдвээр жишээ олох эсвэл эхээ өгүүлбэрээр нь хуваана.</div>
-   <div class="row sect"><h2 id="sceneNo">Үзэгдэл 01</h2><button id="original">Жишээг сэргээх</button></div>
+</aside>
+<article>
+ <div class="bar"><div><small id="group">Загвар ачаалж байна…</small><h1 id="name">Rainy Explain</h1></div>
+ <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div></div>
+ <div id="stage">
+   <canvas width="1920" height="1080" id="screen" aria-label="Видеоны урьдчилсан дүрслэл"></canvas>
+   <div id="handles" hidden><i data-resize="1"></i><i data-rotate="1"></i></div>
+   <div id="message" role="status">Хөдөлгүүр ачаалж байна…</div>
+ </div>
+ <div class="controls"><button id="start" title="Эхлэл" data-icon="start"></button><button id="play" aria-label="Тоглуулах" disabled>▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span><button id="listen" hidden>▷ Сонсох</button><button id="full" data-icon="full" title="Дүүрэн дэлгэц"></button></div>
+ <div class="row foot"><span id="note" role="status">Зураг дээр дарж загвар солино. ＋ дарж дараагийн загвараа сонгоно.</span><button id="folder" hidden>Хавтас нээх</button></div>
+</article>
+<section id="panel">
+ <div class="tabs"><button id="sceneTab" aria-pressed="true">Үзэгдэл</button><button id="layerTab" aria-pressed="false">Давхарга</button><button id="soundTab" aria-pressed="false">Дуу, хадмал</button></div>
+ <div id="scenePane" class="ins">
+   <div class="row"><h2 id="sceneNo">Үзэгдэл 01</h2><button id="original">Анхны эх</button></div>
    <label for="kind">Дүрслэл</label>
-   <select id="kind"><option value="template">Сангийн загвар</option><option value="motion">Хөдөлгөөнт гарчиг</option><option value="lesson">Хичээлийн самбар</option><option value="science">Шинжлэх ухаан</option><option value="stick">Хүүхэлдэйн хөтлөгч</option><option value="chart">Тоон үзүүлэлт</option><option value="photo">Миний зураг</option></select>
+   <select id="kind"><option value="template">Сангийн загвар</option><option value="motion">Хөдөлгөөнт гарчиг</option><option value="lesson">Хичээлийн самбар</option><option value="science">Шинжлэх ухаан</option><option value="stick">Хүүхэлдэйн хөтлөгч</option><option value="chart">Тоон үзүүлэлт</option><option value="photo">Миний зураг</option><option value="show">Загварын эвлүүлэг</option><option value="aurora">Гэрэлт дэвсгэр</option></select>
    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
    <button id="attach" class="minor" hidden>Зураг сонгох</button>
    <label for="title">Гарчиг</label><input id="title" maxlength="88" class="input">
-   <div class="row"><label for="script">Монгол тайлбар</label><span id="length"></span></div>
+   <div class="row"><label for="script">Уншлага, хадмал</label><span id="length"></span></div>
    <textarea id="script" maxlength="650" rows="4" spellcheck="false"></textarea>
    <div class="row"><button id="ai">Загвар тааруулах</button><label class="seconds"><input id="duration" type="number" min="1" max="90" step=".5"> сек</label></div>
-   <div class="row toggles"><label><input type="checkbox" id="captions" checked> Хадмал</label><label id="voiceWrap" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label></div>
-   <div class="row"><label><input id="simple" type="checkbox"> Хөнгөн горим</label><button id="listen" hidden>▷ Сонсох</button></div>
-   <div class="hint" id="mode"></div>
- </section>
+
+ <div class="subhead">Загварын хэсэг</div>
+ <div class="pair"><label>Эхлэх %<input id="clipStart" type="number" min="0" max="99" step=".1"></label><label>Дуусах %<input id="clipEnd" type="number" min="1" max="100" step=".1"></label></div>
+ <div id="suggest" class="row"></div>
+ <label class="check"><input type="checkbox" id="hideLabels"> Жишээ бичвэрийг нуух</label>
+ <details id="inText"><summary>Дүрсэн дээрх бичвэр</summary><div class="hint">Кадраа сонгоод харагдаж буй бичвэрийг засна.</div><div id="textBank"></div></details>
+ <label>Шилжилт<select id="transition"><option value="cut">Шууд</option><option value="fade">Харлуулж солих</option><option value="swipe">Хөшиг</option><option value="zoom">Ойртох</option></select></label>
+ <details><summary>Дүрсний тохиргоо</summary><div class="pair"><label>Томрол %<input id="baseScale" type="number" min="25" max="300"></label><label>Дэвсгэр<input type="color" id="baseBG"></label><label>Хэвтээ %<input id="baseX" type="number" min="-100" max="100"></label><label>Босоо %<input id="baseY" type="number" min="-100" max="100"></label></div>
+ <label>Гэрэл<input type="range" id="bright" min="20" max="200"></label><label>Өнгөний ханалт<input type="range" id="sat" min="0" max="230"></label>
+ <label class="check"><input id="simple" type="checkbox"> Хөнгөн горим</label></details><div id="mode" class="hint"></div>
+ </div>
+ <div class="ins" id="layerPane" hidden>
+  <div class="headrow"><h2>Давхаргууд</h2><span id="layerCount"></span></div>
+  <div id="stack"></div>
+  <div id="properties" hidden>
+    <div class="headrow" id="layerActions"><button id="upLayer">Дээш</button><button id="downLayer">Доош</button><button id="dupeLayer">Хувилах</button><button id="delLayer">Устгах</button></div>
+    <label id="textField">Бичвэр<textarea rows="3" id="layerText" maxlength="320"></textarea></label>
+    <div class="pair" id="fontFields"><label>Үсэг<select id="font"><option>Segoe UI</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Consolas</option><option>Times New Roman</option></select></label><label>Хэмжээ<input id="fontSize" type="number" min="12" max="260"></label><label>Зэрэгцүүлэлт<select id="align"><option value="center">Төвд</option><option value="left">Зүүн</option><option value="right">Баруун</option></select></label><label class="check"><input type="checkbox" id="bold"> Тод</label></div>
+    <div class="pair"><label id="colorBox">Өнгө<input id="layerColor" type="color"></label><label id="plateField" class="check"><input id="plate" type="checkbox"> Суурь</label></div>
+    <div class="pair"><label>Өргөн %<input id="lw" type="number" min="1" max="220"></label><label>Өндөр %<input id="lh" type="number" min="1" max="220"></label><label>Хэвтээ %<input id="lx" type="number" min="-50" max="150"></label><label>Босоо %<input id="ly" type="number" min="-50" max="150"></label><label>Эргүүлэх °<input id="angle" type="number" min="-360" max="360"></label><label>Тодрол %<input id="alpha" type="number" min="0" max="100"></label></div>
+    <label>Хөдөлгөөн<select id="anim"><option value="hold">Хөдөлгөөнгүй</option><option value="rise">Дээш гарах</option><option value="pop">Томорч гарах</option><option value="slide">Хажуугаас орох</option><option value="fade">Аажмаар тодрох</option><option value="type">Үсэг дараалан</option></select></label>
+    <div class="pair"><label>Эхлэх · сек<input id="lin" type="number" step=".1" min="0" max="90"></label><label>Дуусах · сек<input id="lout" type="number" step=".1" min="0" max="90"></label></div>
+    <label id="mediaCut" hidden>Файлаас эхлэх · сек<input id="trim" type="number" step=".1" min="0" max="7200"></label>
+    <button class="minor" id="keyframe">◇ Хөдөлгөөний цэг нэмэх</button><div id="keys"></div>
+  </div>
+  <p class="hint">Дүрсийг чирж байрлуулна. Булангаас нь хэмжээг өөрчилж, дээд бариулаар эргүүлнэ.</p>
+ </div>
+ <div id="soundPane" class="ins" hidden>
+   <h2>Дуу, хадмал</h2>
+   <div class="row toggles"><label class="check"><input type="checkbox" id="captions" checked> Хадмал</label><label id="voiceWrap" class="check" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label></div>
+   <div class="pair"><label>Үсгийн хэмжээ<input id="capSize" type="number" min="22" max="88"></label><label>Өнгө<input id="capColor" type="color"></label></div>
+   <label>Хадмалын байрлал<select id="capAt"><option value="auto">Автомат</option><option value="top">Дээд</option><option value="center">Төв</option><option value="bottom">Доод</option></select></label>
+   <div id="soundTools">
+    <label>Уншлагын хурд<select id="rate"><option value=".85">0.85×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select></label>
+    <label>Уншлагын түвшин<input id="voiceVol" type="range" min="0" max="150"></label>
+    <div class="subhead">Нэмэлт дуу</div><button id="addAudio" class="minor" data-icon="audio">Дуу оруулах</button><input id="soundInput" type="file" accept="audio/*" hidden>
+    <div id="audioProps" hidden><div id="audioName"></div><label>Түвшин<input id="bgVol" type="range" min="0" max="150"></label>
+      <div class="pair"><label>Видеонд орох · с<input id="audioStart" type="number" step=".1" min="0" max="900"></label><label>Эх файлаас · с<input id="audioTrim" type="number" step=".1" min="0" max="7200"></label></div><label>Үргэлжлэх · с<input id="audioLength" type="number" min=".1" step=".1" max="900"></label><button id="clearAudio">Дууг хасах</button></div>
+    <p class="hint">Эх, төгсгөлд дуу зөөлөн шилжинэ. Оруулсан видеоны дүрсийг ашиглана. Дууг тусад нь оруулна.</p>
+   </div>
+   <div class="subhead">Бусад формат</div> <select id="format" aria-label="Нэмэлт формат"><option value="">Бусад формат</option><option value="srt">Хадмал · SRT</option><option value="open">OpenVibeCut · JSON</option><option value="gve">GVE · TSX</option><option value="cue">CueStudio · JSON</option><option value="blen">Blen · MD</option></select>
+
+ </div>
+</section>
 </main>
+<footer>
+ <div class="tools">
+  <button id="add" data-icon="plus">Үзэгдэл</button><button id="cut" data-icon="cut">Хуваах</button><button id="copy" data-icon="copy" title="Үзэгдэл хувилах"></button>
+  <button id="remove" data-icon="del" title="Үзэгдэл хасах"></button><button id="back" title="Зүүн тийш">←</button><button id="forward" title="Баруун тийш">→</button>
+  <div class="divider"></div>
+  <button id="addText" data-icon="text">Текст</button><button id="addImage" data-icon="image">Зураг</button><button id="addVideo" data-icon="video">Видео</button>
+  <select id="shapes" aria-label="Дүрс нэмэх"><option value="">＋ Дүрс</option><option value="rect">Дөрвөлжин</option><option value="circle">Дугуй</option><option value="arrow">Сум</option></select>
+  <input id="layerFile" type="file" hidden>
+  <strong id="totalScenes"></strong>
+  <input type="range" id="zoom" min="9" max="80" value="26" title="Хугацааны томруулалт">
+ </div>
+ <div id="tracks"><div id="strip"><div id="ruler"></div><nav id="reel" aria-label="Үзэгдлийн дараалал"></nav><div id="lanes"></div><div id="playhead"></div></div></div>
+</footer>
+<dialog id="help">
+ <div class="headrow"><h2>Загвараар видео хийх</h2><button id="closeHelp" class="minor">Хаах</button></div>
+ <ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>«AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын ＋ дээр дарааллаар нь дарна.</li><li>«Үзэгдэл үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
+ <p>Зай авах товчоор тоглуулна. Ctrl Z буцаана. Ctrl S төсөл хадгална. S товчоор үзэгдэл хуваана.</p>
+ <button id="try" class="primary">Танилцуулгын төсөл нээх</button>
+</dialog>
 <div id="sandbox" aria-hidden="true"></div>
 <script type="text/plain" id="notices">@LICENSE@</script>
 <script id="source" type="text/plain">@PAYLOAD@</script>

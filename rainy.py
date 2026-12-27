@@ -22,7 +22,11 @@ def validate(plan):
                type(r.get('frames')) is int and 1<=r['frames']<=2700 for r in rows):raise ValueError('Хэсгийн тайлбар эсвэл хугацаа буруу байна.')
     if sum(len(r['text']) for r in rows)>10000 or sum(r['frames'] for r in rows)>27000:raise ValueError('Нэг удаад 15 минут хүртэл хадгална.')
     return rows
-def speak(folder,rows):
+def speak(folder,rows,plan,bed=b''):
+    import numpy as np
+    gain=max(0,min(150,float(plan.get('voiceVol',100))))/100
+    base=np.frombuffer(bed if plan.get('bed') else b'',dtype='<i2')
+    offset=0
     # One 30 fps frame is exactly 735 samples at the bundled voice's native rate.
     sr=sonur.SAMPLE_RATE
     assert sr%30==0
@@ -33,14 +37,21 @@ def speak(folder,rows):
         out.setparams((1,2,sr,0,'NONE',''))
         for row in rows:
             clip=folder/'line.wav'
-            if not re.search('[а-яёөү]',spoken(row['text']),re.I):
-                raise ValueError('Дуу оруулахдаа хэсэг бүрт монгол үг хэрэглэнэ үү. Эсвэл «Монгол дуу» сонголтыг унтраана уу.')
-            sonur.synthesize(row['text'],0,clip,1.05)
-            with wave.open(str(clip),'rb') as f: raw=f.readframes(f.getnframes())
-            count=max(row['frames'],math.ceil(len(raw)/(slot*2))+9)
+            raw=b''
+            if plan.get('voice',True) and re.search('[а-яёөү]',spoken(row['text']),re.I):
+                sonur.synthesize(row['text'],0,clip,float(plan.get('rate',1)))
+                with wave.open(str(clip),'rb') as f: raw=f.readframes(f.getnframes())
+            count=max(row['frames'],math.ceil(len(raw)/(slot*2))+9 if raw else 1)
             if sum(frames)+count>27000:raise ValueError('Дууны нийт хугацаа 15 минутаас хэтэрлээ.')
             frames.append(count)
-            out.writeframes(b'\0'*(slot*6)+raw+b'\0'*(slot*2*(count-3)-len(raw)))
+            samples=np.zeros(slot*count,dtype=np.float32)
+            if raw:
+                clip_samples=np.frombuffer(raw,dtype='<i2')
+                samples[slot*3:slot*3+len(clip_samples)]=clip_samples*gain
+            mix=base[offset:offset+len(samples)]
+            samples[:len(mix)]+=mix
+            offset+=len(samples)
+            out.writeframes(np.clip(samples,-32768,32767).astype('<i2').tobytes())
     return audio,frames
 
 class Movie:
@@ -48,6 +59,7 @@ class Movie:
         self.proc=None
         self.tmp=None
         self.saved=None
+        self.bed=b""
     def cancel(self):
         if self.proc:
             if self.proc.poll() is None:self.proc.kill()
@@ -72,8 +84,8 @@ class Movie:
         dims=plan.get('size')
         if dims not in [[1920,1080],[1080,1920],[1280,720],[720,1280]]:raise ValueError('Хэмжээг шалгана уу.')
         args=[encoder(),'-v','error','-nostdin','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0']
-        if plan.get('voice'):
-            sound,sizes=speak(folder,rows)
+        if plan.get('voice') or plan.get('bed'):
+            sound,sizes=speak(folder,rows,plan,self.bed)
             args+=['-i',str(sound),'-c:a','aac','-b:a','128k']
         self.frames=sum(sizes)
         args+=['-vf','scale=%s:%s'%tuple(dims),'-c:v','libx264','-crf','17','-preset','veryfast','-threads','4','-pix_fmt','yuv420p','-movflags','+faststart',str(self.out)]
@@ -151,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
                 srv.last=time.monotonic()-145
                 return self.reply(b'{}')
             n=int(self.headers.get('Content-Length','0'))
-            if n<0 or n>24_000_000:return self.reply(b'{}',code=413)
+            if n<0 or n>dict(draft=86_000_000,sound=40_000_000).get(op,24_000_000):return self.reply(b'{}',code=413)
             raw=self.rfile.read(n)
             if op=='yaml':return self.reply(dumps(decode_yaml(raw)))
             if op=='draft':
@@ -167,9 +179,14 @@ class Handler(BaseHTTPRequestHandler):
                 if job.saved and hasattr(os,'startfile'):os.startfile(str(OUTPUT))
                 return self.reply(b'{}')
             with srv.lock:
+                if op=='sound':
+                    if len(raw)%2:raise ValueError('Дууны өгөгдөл буруу байна.')
+                    job.bed=raw
+                    return self.reply(b'{}')
                 if op=='preview':
                     with tempfile.TemporaryDirectory() as t:
-                        audio,counts=speak(Path(t),validate(json.loads(raw)))
+                        plan=json.loads(raw)
+                        audio,counts=speak(Path(t),validate(plan),plan,job.bed)
                         self.send_response(200)
                         self.send_header('Content-Type','audio/wav')
                         self.send_header('X-Frames',','.join(map(str,counts)))

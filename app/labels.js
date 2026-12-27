@@ -54,7 +54,12 @@ function installMongolian(row,aspect) {
   for(let name of ['fillText','strokeText']){
     const raw=CanvasRenderingContext2D.prototype[name];
     CanvasRenderingContext2D.prototype[name]=function(text,x,y,maxWidth){
-      const s=window.mnLabel(text);
+      let s=window.mnLabel(text);
+      if(s&&!credit.test(s)){
+        if(window.seenLabels?.size<80)window.seenLabels.add(s);
+        if(Object.hasOwn(window.rainyEdits||{},s))s=window.rainyEdits[s];
+        else if(window.cleanType)return;
+      }
       if(!s)return;
       const original=String(text);
       if(s!==original)maxWidth=Math.min(maxWidth||Infinity,this.measureText(original).width*1.2+4);

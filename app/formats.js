@@ -1,5 +1,5 @@
 // Read data only. Never execute imported JavaScript, Python, TSX, SVG or paths.
-const modes={template:'Сангийн загвар',motion:'Хөдөлгөөнт гарчиг',lesson:'Хичээлийн самбар',science:'Шинжлэх ухаан',stick:'Хүүхэлдэйн хөтлөгч',chart:'Тоон үзүүлэлт',photo:'Миний зураг'};
+const modes={show:'Загварын эвлүүлэг',aurora:'Гэрэлт дэвсгэр',template:'Сангийн загвар',motion:'Хөдөлгөөнт гарчиг',lesson:'Хичээлийн самбар',science:'Шинжлэх ухаан',stick:'Хүүхэлдэйн хөтлөгч',chart:'Тоон үзүүлэлт',photo:'Миний зураг'};
 function shortTitle(t){
   const first=sentences(String(t))[0]||'';
   if(first.length<=84)return first.replace(/[.]$/,'');
@@ -32,39 +32,12 @@ function chunks(t,max){
   for(let l of sentences(t)){
     while(l.length>max){
       let k=l.lastIndexOf(' ',max);
-      if(k<max*.4)k=max;
+      if(k<1)k=max;
       result.push(l.slice(0,k));l=l.slice(k).trim();
     }
     if(l)result.push(l);
   }
   return result;
-}
-function planText(t){
-  t=t.trim();
-  if(!t)throw Error('Эхлээд сэдэв эсвэл тайлбар оруулна уу.');
-  let parts=chunks(t,170),topic=t.replace(/^(?:\d+[- ]?р?\s+)?загвар\s*/i,'');
-  const hit=/^0*(\d{1,3})$/.exec(t),match=hit?data.catalog[+hit[1]-1]:classify(topic);
-  // Only expand short topic requests with catalog text when the match has lexical support.
-  let covered=false;
-  if(match){
-    let names=cleanWords(match.title+' '+match.tags+' '+match.text);
-    covered=!!hit||cleanWords(topic).some(k=>k.length>=3&&!/^(яагаад|тухай|ямар|хэрхэн|тайлбар|бичлэг|видео|гэдэг|гэж|яаж|загвар)$/.test(k)&&names.some(n=>n===k||k.length>=5&&n.startsWith(k.slice(0,5))));
-  }
-  if(covered && parts.length===1 && t.length<=64 && !/[.!]$/.test(t)){
-    return {desc:'Жишээ зохиол · '+match.title,rows:sentences(match.text).map((v,i,a)=>Object.assign(item(v,'template',match.title,match.duration/a.length,match.i),{part:[i/a.length,(i+1)/a.length]}))};
-  }
-  const rows=parts.map((v,i)=>{
-    const kind=/\d+[.,]?\d*\s*(%|₮|мянга|сая|тэрбум|хувь)/i.test(v)?'chart':
-    /атом|электрон|протон|молекул|гараг|сансар|дэлхий|нарны|тойрог зам/i.test(v)?'science':
-    /хичээл|дараа нь|эхлээд|алхам|холбоо|суралц/i.test(v)?'lesson':
-    /\?|багш|сурагч|найз|хүүхэд/i.test(v)?'stick':(i%3===1?'lesson':'motion');
-    const r=classify(v);
-    if(kind!=='chart'&&matchesTitle(v,r)>=2){
-      return item(v,'template',r.title,Math.max(5,Math.ceil(v.length/12)),r.i);
-    }
-    return item(v,kind);
-  });
-  return {desc:'Таны эхээр үүсгэв',rows};
 }
 function splitImported(text,kind,title,duration){
   const copy=String(text).trim();
@@ -82,10 +55,10 @@ function fromData(d){
   }
   if(!Array.isArray(d?.scenes))throw Error('Үзэгдлийн жагсаалт олдсонгүй.');
   return d.scenes.flatMap((s,i)=>{
-    if(d.rainy===2){
+    if([2,3].includes(d.rainy)){
       const it=item(s.text,s.kind,s.title,s.duration,s.id,s.photo);
       if(Array.isArray(s.part)&&s.part.length===2&&s.part.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&s.part[0]<s.part[1])it.part=s.part;
-      return it;
+      return d.rainy===3?readExtras(it,s):it;
     }
     if(Array.isArray(s.layers)){
       const words=s.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>l.text);
@@ -98,11 +71,11 @@ function fromData(d){
   });
 }
 async function readFile(file){
-  if(file.size>22e6)throw Error('22 МБ хүртэлх төсөл нээнэ.');
+  if(file.size>86e6)throw Error('86 МБ хүртэлх төсөл нээнэ.');
   const src=await file.text(),name=file.name.toLowerCase();
   if(/\.(json|rainy)$/.test(name)){
     const d=JSON.parse(src);
-    return {rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:d.rainy===2?String(d.prompt||''):'',captions:d.captions!==false};
+    return {...(d.rainy===3?d:{}),rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:[2,3].includes(d.rainy)?String(d.prompt||''):'',captions:d.captions!==false};
   }
   if(/\.ya?ml$/.test(name)){
     if(!native)throw Error('YAML зохиолыг Windows програмаас нээнэ үү.');
@@ -115,7 +88,7 @@ async function readFile(file){
       return item(copy||title,'motion',title.replace(/^\d+\.\s*/,''));
     });return {rows};
   }
-  return planText(src);
+  return {...planText(src),prompt:src};
 }
 function download(raw,name,type='application/json'){
   const a=document.createElement('a'),u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw],{type}));

@@ -2,14 +2,14 @@
 AppId=RainyExplainStudio2
 AppName=Rainy Explain Studio
 AppPublisher=Rainy Studio
-AppVersion=2.0.0
+AppVersion=3.0.0
 DefaultDirName={localappdata}\Programs\Rainy Explain Studio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir=..\release
-OutputBaseFilename=Rainy-Explain-Studio-2.0-x64-Setup
+OutputBaseFilename=Rainy-Explain-Studio-3.0-x64-Setup
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes
