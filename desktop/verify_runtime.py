@@ -104,11 +104,11 @@ def verify(output):
             translated,meta=localize_html(text,item)
             assert "RAINY_MN_UNTRANSLATED" in translated
             assert meta["narration"]
-            coverage.append({"id":item["id"],"source_transcript_translated":meta["source_transcript_translated"]})
+            coverage.append({"id":item["id"],"source_transcript_translated":meta["source_transcript_translated"],"source_display_only_candidate":meta["source_display_only_candidate"]})
         # Compare the newly curated cues with the real upstream browser
         # metadata, not just text literals or the style catalog.
         if not rt.FROZEN:
-            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED,DISPLAY_ONLY_CANDIDATES
             inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
             for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}.items():
                 meta=work/(style_id+"-source-meta.json")
@@ -125,17 +125,27 @@ def verify(output):
                         assert (abs(original["start"]-start)<.001 and abs(original["end"]-end)<.001
                                 and original["text"]==source_text),(style_id,original,source_text)
                 print("Verified source cue metadata",style_id,len(cues),flush=True)
+            for style_id in DISPLAY_ONLY_CANDIDATES:
+                meta=work/(style_id+"-source-meta.json")
+                rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
+                           timeout=90,logname=style_id+"-metadata.log")
+                metadata=json.loads(meta.read_text("utf8"))
+                assert not metadata["captions"] and not metadata["narration"],(style_id,metadata)
+                print("Verified source has display text only",style_id,flush=True)
             # Collect actual suppressed text at 12 key samples in BOTH ratios.
             # This is a diagnostic queue, not a claim of full frame coverage.
             from explainer_localization import prepare_localized_demo
             audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
             queues={}
-            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}:
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED,**DISPLAY_ONLY_CANDIDATES}:
                 dest=work/("labels-"+style_id)
                 target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
                 out=work/(style_id+"-labels.json")
                 try:
-                    rt.execute([node,str(audit),str(ev.ROOT),str(target),str(out)],work,session.check,
+                    args=[node,str(audit),str(ev.ROOT),str(target),str(out)]
+                    if style_id in {"sports-telestrator","wealth-compounding"}:
+                        args.append(str(output/"localization-frames"/style_id))
+                    rt.execute(args,work,session.check,
                                timeout=90,logname=style_id+"-labels.log")
                     queues[style_id]=json.loads(out.read_text("utf8"))
                 except InterruptedError:raise
@@ -143,6 +153,12 @@ def verify(output):
                     queues[style_id]={"audit_error":str(error)[:500]}
                 print("Mongolian display audit",style_id,json.dumps(queues[style_id],ensure_ascii=False),flush=True)
                 (output/"localization-audit.json").write_text(json.dumps(queues,ensure_ascii=False,indent=2),"utf8")
+            for style_id in ("sports-telestrator","wealth-compounding"):
+                entry=queues[style_id]
+                for aspect in ("16:9","9:16"):
+                    check=entry.get(aspect,{})
+                    assert not check.get("audit_error") and check.get("errors")==[] and check.get("changingFrames") and check.get("cyrillicFrames",0)>0,(style_id,aspect,check)
+        report["source_display_only_candidate_count"]=sum(v["source_display_only_candidate"] for v in coverage)
         report["localized_templates"]=len(coverage)
         report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
         demo=output/"mongolian-template.mp4"

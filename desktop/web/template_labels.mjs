@@ -2,7 +2,8 @@
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-const [root,target,out]=process.argv.slice(2);
+const [root,target,out,renderDir]=process.argv.slice(2);
+if(renderDir)fs.mkdirSync(renderDir,{recursive:true});
 const {startStaticServer}=await import(pathToFileURL(path.join(root,'core/render/server.mjs')));
 const {launchHeadlessBrowser,resolveTargetUrl}=await import(pathToFileURL(path.join(root,'core/render/browser.mjs')));
 const resolved=resolveTargetUrl(target,'',root);
@@ -23,12 +24,25 @@ try{
       });
       await page.goto(srv.baseUrl+resolved.urlPath+'?aspect='+encodeURIComponent(aspect)+'&capture=1',{waitUntil:'networkidle',timeout:30000});
       await page.waitForFunction(()=>window.READY===true&&typeof window.__EXPLAINER_READCHECK__==='function',null,{timeout:20000});
-      const labels=await page.evaluate(()=>{
+      const sample=await page.evaluate(()=>{
         const duration=Number(window.DUR)||24;
-        for(let i=0;i<12;i++)window.__EXPLAINER_READCHECK__((i+.45)*duration/12);
-        return Array.isArray(window.RAINY_MN_UNTRANSLATED)?window.RAINY_MN_UNTRANSLATED:null;
+        let cyrillicFrames=0;
+        for(let i=0;i<12;i++){
+          const frame=window.__EXPLAINER_READCHECK__((i+.45)*duration/12);
+          if(frame.texts?.some(t=>/[А-Яа-яӨөҮүЁё]/.test(t.text)))cyrillicFrames++;
+        }
+        return {labels:Array.isArray(window.RAINY_MN_UNTRANSLATED)?window.RAINY_MN_UNTRANSLATED:null,cyrillicFrames};
       });
-      result[aspect]={labels,errors};
+      let changingFrames=null;
+      if(renderDir){
+        const images=[];
+        for(const fraction of [.08,.72]){
+          await page.evaluate(f=>window.__EXPLAINER_READCHECK__(f*window.DUR),fraction);
+          images.push(await page.screenshot({path:path.join(renderDir,aspect.replace(':','x')+'-'+fraction+'.png')}));
+        }
+        changingFrames=images.every(b=>b.length>1000)&&!images[0].equals(images[1]);
+      }
+      result[aspect]={...sample,errors,changingFrames};
     }catch(error){
       const state=await page.evaluate(()=>({ready:window.READY===true,readcheck:typeof window.__EXPLAINER_READCHECK__,duration:window.DUR??null})).catch(()=>null);
       result[aspect]={audit_error:String(error).slice(0,600),errors,state};

@@ -88,7 +88,9 @@ jobs:
         if: always() && hashFiles('preflight/localization-audit.json') != ''
         with:
           name: Rainy-Mongolian-Display-Audit
-          path: preflight/localization-audit.json
+          path: |
+            preflight/localization-audit.json
+            preflight/localization-frames/
           retention-days: 14
           if-no-files-found: error
       - name: Verify offline rendering

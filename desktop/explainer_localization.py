@@ -133,6 +133,11 @@ _DISPLAY_JS=r"""
   const visible=text=>{
     const s=String(text??"");
     const translated=lookup(s);
+    const metric=s.trim().match(/^([\d,.]+)\s+(km|cm|mm|kg|m|ms|s)$/i);
+    if(metric && translated===s){
+      const units={km:"км",cm:"см",mm:"мм",kg:"кг",m:"м",ms:"мс",s:"сек"};
+      return metric[1]+" "+units[metric[2].toLowerCase()];
+    }
     // Exact cues are displayed by the source at their original positions.
     if((hasExact && captions.has(translated)) || accepted.has(translated.trim()))return translated;
     if(/[A-Za-z]{2}/.test(translated)&&!preserve.test(translated.trim())&&translated===s){
@@ -141,6 +146,7 @@ _DISPLAY_JS=r"""
     }
     return translated;
   };
+  Object.defineProperty(window,"RAINY_MN_DISPLAY",{value:visible});
   Object.defineProperty(window,"RAINY_MN_UNTRANSLATED",{get:()=>Array.from(unmapped)});
   for(const C of [window.CanvasRenderingContext2D,window.OffscreenCanvasRenderingContext2D]){
     if(!C)continue;
@@ -207,6 +213,53 @@ _DISPLAY_JS=r"""
 })();
 """
 
+def _adapt_vector_lettering(source:str,style_id:str)->str:
+    """Keep authored path lettering for supported glyphs; render Mongolian
+    glyphs in the original ink bounds, colors and canvas transforms."""
+    if style_id=="sports-telestrator":
+        before='  const w = [...text].reduce((n,k) => n + (k === " " ? 26 : letters[k][0]+5),0);'
+        after='''  const supported=[...text].every(k=>k===" "||letters[k]);
+  const probe=canvas.getContext("2d");
+  probe.font="900 100px Arial Black, Arial, sans-serif";
+  const metrics=probe.measureText(text);
+  const capHeight=Math.max(1,metrics.actualBoundingBoxAscent||80);
+  const w=supported?[...text].reduce((n,k)=>n+(k===" "?26:letters[k][0]+5),0):Math.max(12,Math.ceil(metrics.width*100/capHeight+4));'''
+        if source.count(before)!=1:raise ValueError("Unexpected sports lettering source")
+        source=source.replace(before,after)
+        before='  for (const k of text) {\n    if (k === " ")'
+        after='''  if(!supported){
+    g.save();g.scale(100/capHeight,100/capHeight);
+    g.font="900 100px Arial Black, Arial, sans-serif";
+    g.textBaseline="alphabetic";g.fillText(text,0,capHeight);g.restore();
+  }else for (const k of text) {
+    if (k === " ")'''
+        if source.count(before)!=1:raise ValueError("Unexpected sports ink source")
+        source=source.replace(before,after)
+    elif style_id=="wealth-compounding":
+        before='  const {path,width} = lettering(text);'
+        after='''  text=window.RAINY_MN_DISPLAY(text);
+  if(!text)return;
+  if([...text].some(ch=>!glyphs[ch])){
+    c.save();c.font="900 100px Arial Black, Arial, sans-serif";
+    const metric=c.measureText(text),cap=Math.max(1,metric.actualBoundingBoxAscent||80);
+    const scale=Math.min(height/cap,maxWidth/Math.max(1,metric.width));
+    const width=metric.width*scale,half=width/2;
+    c.translate(x,y);c.scale(scale,scale);c.textAlign="center";c.textBaseline="alphabetic";
+    if(shadow){
+      c.lineJoin="round";c.shadowColor="rgba(0,4,0,.98)";
+      c.shadowBlur=Math.max(8,scale*9);c.shadowOffsetY=scale*3.1;
+      c.lineWidth=4;c.strokeStyle="#070c06";c.strokeText(text,0,cap/2);
+    }
+    c.fillStyle=color;c.fillText(text,0,cap/2);c.restore();
+    st.frameTexts.push({text,role:"headline",x0:x-half,x1:x+half,y0:y-height/2,y1:y+height/2,alpha:c.globalAlpha});
+    return;
+  }
+  const {path,width} = lettering(text);'''
+        if source.count(before)!=1:raise ValueError("Unexpected wealth lettering source")
+        source=source.replace(before,after)
+    return source
+
+
 def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,repair:int=0)->tuple[str,dict]:
     """Translate trusted known literals only. All source timings stay unchanged."""
     mapping=translation_map(item)
@@ -223,6 +276,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
             if n:
                 edited=edited.replace(before,after)
                 replaced+=n
+    edited=_adapt_vector_lettering(edited,item["id"])
     # HTML title isn't a JS string literal.
     edited=re.sub(r"<title>.*?</title>",lambda _:f"<title>{html.escape(localized_demo_title(item))}</title>",edited,count=1,flags=re.I|re.S)
     dictionary={**COMMON_DISPLAY,**mapping,**AUDITED_DISPLAY.get(item["id"],{})}
@@ -242,6 +296,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
                    "literal_replacements":replaced,"narration":cues,
                    "all_visible_labels_verified":False,"strict_display":strict_display,
                    "source_caption_timing_exact":exact and item["id"] not in EXTRA_UNTIMED,
+                   "source_display_only_candidate":item["id"] in DISPLAY_ONLY_CANDIDATES,
                    "machine_translated":bool(dynamic)}
 
 def prepare_localized_demo(root,style_id,destination,strict_display=True,dynamic=None,repair=0):
@@ -500,7 +555,7 @@ EXACT_CAPTIONS.update({
 
 # Additional source-specific terminology and complete narration from the
 # Obsidian Lime localization pass.
-from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED, AUDITED_DISPLAY
+from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED, AUDITED_DISPLAY, DISPLAY_ONLY_CANDIDATES
 EXACT_CAPTIONS.update(EXTRA_CAPTIONS)
 EXACT_CAPTIONS.update(EXTRA_UNTIMED)
 for _key,_labels in EXTRA_LABELS.items():

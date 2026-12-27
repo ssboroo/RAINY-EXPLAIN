@@ -64,6 +64,30 @@ class LocalizationTests(unittest.TestCase):
                 self.assertGreater(report["literal_replacements"],0)
                 self.assertFalse(report["all_visible_labels_verified"])
 
+    def test_display_only_is_not_mislabeled_transcript(self):
+        from template_mn_extra import DISPLAY_ONLY_CANDIDATES
+        from explainer_video import styles,ROOT
+        self.assertEqual(len(DISPLAY_ONLY_CANDIDATES),12)
+        for style_id,labels in DISPLAY_ONLY_CANDIDATES.items():
+            source=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
+            item=styles()["explainer:"+style_id]
+            localized,report=loc.localize_html(source,item)
+            self.assertTrue(report["source_display_only_candidate"])
+            self.assertFalse(report["source_transcript_translated"])
+            self.assertGreater(len(labels),3)
+            self.assertIn("RAINY_MN_DISPLAY",localized)
+
+    def test_custom_vector_type_uses_cyrillic_glyph_fallback(self):
+        from explainer_video import styles,ROOT
+        for style_id, marker in (("sports-telestrator","const supported=[...text]"),
+                                 ("wealth-compounding","if([...text].some(ch=>!glyphs[ch]))")):
+            item=styles()["explainer:"+style_id]
+            source=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
+            localized,_=loc.localize_html(source,item)
+            self.assertIn(marker,localized)
+            self.assertIn("Arial Black, Arial, sans-serif",localized)
+            self.assertNotIn(marker,source)
+
     def test_dub_uses_local_voice_and_exact_frame_duration(self):
         import wave
         from explainer_video import timed_mongolian_voice
