@@ -39,9 +39,9 @@ class LocalizationTests(unittest.TestCase):
 
     def test_new_curated_batch_matches_source_and_has_ordered_timings(self):
         from explainer_video import styles,ROOT
-        from template_mn_extra import PASS3_CAPTIONS, PASS4_CAPTIONS, PASS4_UNTIMED
-        batch={**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED}
-        self.assertGreaterEqual(len(batch),25)
+        from template_mn_extra import PASS3_CAPTIONS, PASS4_CAPTIONS, PASS4_UNTIMED, PASS5_UNTIMED
+        batch={**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}
+        self.assertGreaterEqual(len(batch),32)
         for style_id,rows in batch.items():
             with self.subTest(style=style_id):
                 item=styles()["explainer:"+style_id]
@@ -59,7 +59,7 @@ class LocalizationTests(unittest.TestCase):
                     previous=end
                 _,report=loc.localize_html(original,item)
                 self.assertTrue(report["source_transcript_translated"])
-                self.assertEqual(report["source_caption_timing_exact"],style_id not in PASS4_UNTIMED)
+                self.assertEqual(report["source_caption_timing_exact"],style_id not in PASS4_UNTIMED and style_id not in PASS5_UNTIMED)
                 self.assertEqual(len(report["narration"]),len(rows))
                 self.assertGreater(report["literal_replacements"],0)
                 self.assertFalse(report["all_visible_labels_verified"])

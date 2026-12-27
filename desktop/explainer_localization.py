@@ -96,6 +96,9 @@ def translation_map(item:dict)->dict[str,str]:
         if en:result[en]=mn
     result.update(EXACT_LABELS.get(style_id,{}))
     result.update({en:mn for _,_,en,mn in EXACT_CAPTIONS.get(style_id,())})
+    if style_id in EXTRA_UNTIMED:
+        rows=EXTRA_UNTIMED[style_id]
+        result[" ".join(c[2] for c in rows)]=" ".join(c[3] for c in rows)
     return result
 
 def narration_cues(item:dict)->tuple[list[dict],bool]:
@@ -115,6 +118,7 @@ _DISPLAY_JS=r"""
 (function(){
   const dictionary=Object.freeze(__DICTIONARY__);
   const strict=__STRICT__;
+  const accepted=new Set(Object.values(dictionary).map(s=>s.trim()));
   const cues=__CUES__;
   const hasExact=__EXACT__;
   const repair=__REPAIR__;
@@ -130,7 +134,7 @@ _DISPLAY_JS=r"""
     const s=String(text??"");
     const translated=lookup(s);
     // Exact cues are displayed by the source at their original positions.
-    if(hasExact && captions.has(translated))return translated;
+    if((hasExact && captions.has(translated)) || accepted.has(translated.trim()))return translated;
     if(/[A-Za-z]{2}/.test(translated)&&!preserve.test(translated.trim())&&translated===s){
       if(s.length<500&&unmapped.size<5000)unmapped.add(s);
       if(strict)return "";
@@ -221,7 +225,7 @@ def localize_html(source:str,item:dict,strict_display:bool=True,dynamic=None,rep
                 replaced+=n
     # HTML title isn't a JS string literal.
     edited=re.sub(r"<title>.*?</title>",lambda _:f"<title>{html.escape(localized_demo_title(item))}</title>",edited,count=1,flags=re.I|re.S)
-    dictionary={**COMMON_DISPLAY,**mapping}
+    dictionary={**COMMON_DISPLAY,**mapping,**AUDITED_DISPLAY.get(item["id"],{})}
     encoded=json.dumps(dictionary,ensure_ascii=False).replace("<","\\u003c").replace(">","\\u003e")
     cues,exact=narration_cues(item)
     if dynamic:cues=[{k:c[k] for k in ("start","end","text")} for c in dynamic["cues"]]
@@ -496,7 +500,7 @@ EXACT_CAPTIONS.update({
 
 # Additional source-specific terminology and complete narration from the
 # Obsidian Lime localization pass.
-from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED
+from template_mn_extra import EXTRA_CAPTIONS, EXTRA_LABELS, EXTRA_UNTIMED, AUDITED_DISPLAY
 EXACT_CAPTIONS.update(EXTRA_CAPTIONS)
 EXACT_CAPTIONS.update(EXTRA_UNTIMED)
 for _key,_labels in EXTRA_LABELS.items():

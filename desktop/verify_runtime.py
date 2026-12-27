@@ -108,14 +108,14 @@ def verify(output):
         # Compare the newly curated cues with the real upstream browser
         # metadata, not just text literals or the style catalog.
         if not rt.FROZEN:
-            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED
+            from template_mn_extra import PASS3_CAPTIONS,PASS4_CAPTIONS,PASS4_UNTIMED,PASS5_UNTIMED
             inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
-            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED}.items():
+            for style_id,cues in {**PASS3_CAPTIONS,**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}.items():
                 meta=work/(style_id+"-source-meta.json")
                 rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
                            timeout=90,logname=style_id+"-metadata.log")
                 metadata=json.loads(meta.read_text("utf8"))
-                if style_id in PASS4_UNTIMED:
+                if style_id in PASS4_UNTIMED or style_id in PASS5_UNTIMED:
                     # Complete narration text, not a claim of exact timestamps.
                     assert metadata["narration"]==" ".join(c[2] for c in cues),(style_id,metadata["narration"])
                 else:
@@ -130,7 +130,7 @@ def verify(output):
             from explainer_localization import prepare_localized_demo
             audit=Path(ev.__file__).with_name("web")/"template_labels.mjs"
             queues={}
-            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED}:
+            for style_id in {**PASS4_CAPTIONS,**PASS4_UNTIMED,**PASS5_UNTIMED}:
                 dest=work/("labels-"+style_id)
                 target,_=prepare_localized_demo(ev.ROOT,style_id,dest)
                 out=work/(style_id+"-labels.json")
@@ -142,7 +142,7 @@ def verify(output):
                 except (RuntimeError,TimeoutError,OSError,ValueError) as error:
                     queues[style_id]={"audit_error":str(error)[:500]}
                 print("Mongolian display audit",style_id,json.dumps(queues[style_id],ensure_ascii=False),flush=True)
-            (output/"localization-audit.json").write_text(json.dumps(queues,ensure_ascii=False,indent=2),"utf8")
+                (output/"localization-audit.json").write_text(json.dumps(queues,ensure_ascii=False,indent=2),"utf8")
         report["localized_templates"]=len(coverage)
         report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
         demo=output/"mongolian-template.mp4"

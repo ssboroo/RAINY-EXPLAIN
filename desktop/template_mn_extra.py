@@ -377,3 +377,71 @@ EXTRA_LABELS.update({
 "vox-halftone":{"The coast":"Эрэг","The peninsula":"Хойг","The waterfront":"Усны эрэг","The street":"Гудамж","The Pacific":"Номхон далай","Vancouver":"Ванкувер","Photograph by Rob Holland":"Зургийг Роб Холланд","Across the":"Номхон далайн","Pacific":"цаана","Hong Kong":"Хонконг"},
 "llm-transformer-3d":{"Inside an LLM":"Хэлний загварын дотор","Token embeddings":"Токены вектор","Self-attention":"Өөртөө анхаарах механизм","Transformer layers":"Трансформерын давхарга","The next token":"Дараагийн токен"},
 })
+
+# Complete authored narration, with approximate chapter timing where the
+# source exposes no caption timestamps. The stage's duration is preserved.
+PASS5_UNTIMED={
+"ai-automation-pipeline":(
+(0,3.5,"One marble falls.","Нэг бөмбөлөг унана."),
+(3.5,7.5,"Three rings sort the feed.","Гурван цагираг оролтыг ангилна."),
+(7.5,12.5,"At the prism, a single file becomes a stream.","Призм дээр нэг файл урсгал болон хувирна."),
+(12.5,16,"Build the machine once.","Машиныг нэг удаа бүтээ."),
+(16,20,"Let the loop compound.","Давталт үр дүнг улам өсгөг.")),
+"sunnyv2-rise-fall":(
+(0,4,"How did a skater lose four million fans in three minutes?","Тэшүүрчин гурван минутад хэрхэн дөрвөн сая шүтэн бишрэгчээ алдсан бэ?"),
+(4,8,"For four years, every new skate clip brought in more fans.","Дөрвөн жилийн турш тэшүүрийн шинэ бичлэг бүр илүү олон үзэгч татжээ."),
+(8,12,"By the fourth year, fourteen point two million people had subscribed.","Дөрөв дэх жил гэхэд 14.2 сая хүн захиалсан байв."),
+(12,16,"Then the count went backwards.","Дараа нь тоо буурч эхэллээ."),
+(16,20,"By the time it stopped, ten million remained.","Бууралт зогсоход 10 сая нь үлджээ."),
+(20,24,"Four point two million gone in three minutes.","Гурван минутад 4.2 сая хүн хасагджээ.")),
+"dayone-docu-essay":(
+(0,4,"The night is yours, the little voice said. Just one more video.","Шөнө чинийх гэж доторх дуу шивнэнэ. Дахиад ганц бичлэг."),
+(4,8,"He wasn't lazy. He was giving away his sleep.","Тэр залхуу биш байлаа. Нойроо л алдаж байв."),
+(8,14,"Every video was free. Every minute came out of tomorrow.","Бичлэг бүр үнэгүй ч минут бүр маргаашаас хорогдоно."),
+(14,19,"At two oh seven, he turned the phone over.","Шөнийн хоёр цаг долоон минутад тэр утсаа доош харуулав."),
+(19,24,"Little by little, the morning was his, too.","Аажмаар өглөөний цаг ч өөрийнх нь болов.")),
+"spotlight-map-flyover":(
+(0,4.5,"This container is bound for Hilo.","Энэ чингэлэг Хило руу хүрэх ёстой."),
+(4.5,9,"So why is its ship pulling into Honolulu?","Тэгвэл яагаад хөлөг нь Хонолулуд зогсож байна вэ?"),
+(9,15,"Here, a crane lifts the box off the ship and loads it onto a barge.","Энд кран чингэлгийг буулган барж дээр ачна."),
+(15,20.5,"A tug takes it past Maui and into Hilo Bay.","Чирэгч хөлөг Мауиг өнгөрч Хилогийн буланд хүргэнэ."),
+(20.5,24,"One box, two voyages.","Нэг чингэлэг, хоёр аялал.")),
+"empire-territory-timelapse":(
+(0,4,"Imagine a carrier with one depot in Portland.","Портландад ганц агуулахтай тээвэрлэгч төсөөлье."),
+(4,8,"A rail link across the Rockies puts Denver within reach.","Хадат уулсыг дайрсан төмөр зам Денвертэй холболоо."),
+(8,12,"Dallas opens a route through Texas.","Даллас Техасаар дамжих зам нээнэ."),
+(12,15,"In Chicago, two lines meet.","Чикагод хоёр шугам уулзана."),
+(15,19,"Atlanta connects both branches to the Southeast.","Атланта хоёр салбарыг зүүн өмнөдтэй холбоно."),
+(19,24,"With Newark, six depots now handle seventy-four percent of the parcels in this model.","Ньюаркийг нэмснээр энэ загварын зургаан агуулах илгээмжийн 74 хувийг хариуцна.")),
+"domino-chain-3d":(
+(0,5,"The first domino stands just five centimetres tall.","Эхний домино ердөө таван сантиметр өндөр."),
+(5,12,"Each stone is thirty percent taller than the one that hits it.","Дараагийн чулуу бүр өөрийг нь мөргөх чулуунаас 30 хувь өндөр."),
+(12,18,"By the fifteenth, the chain has passed head height.","Арван тав дахь чулуу хүний толгойноос өндөр болжээ."),
+(18,21,"And the thirtieth?","Харин гуч дахь нь?"),
+(21,24,"A hundred and one metres.","101 метр.")),
+"liquid-glass-manifesto":(
+(0,3.5,"Clarity.","Тунгалаг байдал."),
+(3.5,8,"Two colours hang in balance.","Хоёр өнгө тэнцвэрт оршино."),
+(8,13,"As the lenses turn, their edges disappear.","Линз эргэхэд ирмэг нь алга болно."),
+(13,16.5,"Less frame.","Хүрээ багасна."),
+(16.5,20,"Pure idea.","Цэвэр санаа.")),
+}
+EXTRA_UNTIMED.update(PASS5_UNTIMED)
+
+# Sampled real canvas/DOM label audit from c01f542. These maps apply only to
+# display text, not literal state keys, URLs, or source program expressions.
+AUDITED_DISPLAY={
+"macbook-3d-showcase":{
+"esc":"esc","delete":"Устгах","tab":"tab","caps":"caps","return":"Enter","shift":"shift","fn":"fn","ctrl":"ctrl","opt":"opt","cmd":"cmd","explainer-video":"explainer-video","30,000 stars":"30,000 од","doorlessai/explainer-video":"doorlessai/explainer-video","npx explainer-video owner/repo":"npx explainer-video owner/repo"},
+"kinetic-data-poster":{"THE RISE OF":"ӨСӨЛТ","TESLA":"TESLA","MODEL 3 / Y":"MODEL 3 / Y","OTHERS":"БУСАД","2023 ACTUAL":"2023 БОДИТ","ONE TESLA EVERY":"НЭГ TESLA ТУТАМД","17.4 SEC":"17.4 СЕК"},
+"ponzi-pyramid-collapse":{"Return":"Өгөөж"},
+"aviation-design-chronicle":{"OVER THE":"ДЭЭГҮҮР","1952   /   AURORA I":"1952   /   АВРОРА I","ORIGINAL WING":"АНХНЫ ДАЛАВЧ","1956   /   AURORA II":"1956   /   АВРОРА II","EXTENDED WING":"УРТАСГАСАН ДАЛАВЧ","5,000 km":"5,000 км","5,600 km":"5,600 км","NONSTOP":"ЗОГСОЛТГҮЙ","AURORA II":"АВРОРА II"},
+"border-microcartography":{"Cape Town":"Кейптаун","Pretoria":"Преториа","Adriatic Sea":"Адриатын тэнгис","Venice":"Венец","France":"Франц","Tyrrhenian Sea":"Тиррений тэнгис","Naples":"Неаполь","Florence":"Флоренц"},
+"nation-animated-chronicle":{"Prussia":"Прусс","Russia":"Орос","Austria":"Австри","Warsaw":"Варшав","Commonwealth":"Хамтын улс"},
+"geopolitics-chokepoint":{"GLOBAL OIL TRADE":"ДЭЛХИЙН НЕФТИЙН ХУДАЛДАА","MILES WIDE":"МИЛЬ ӨРГӨН","21 MILES WIDE":"21 МИЛЬ ӨРГӨН","Strait of Hormuz":"Ормузын хоолой","Outbound":"Гарах","Inbound":"Орох","IRAN":"ИРАН","OMAN":"ОМАН","2 miles per lane":"Урсгал бүр 2 миль","MINIMUM WIDTH":"ХАМГИЙН НАРИЙН ХЭСЭГ","21 miles":"21 миль","HORMUZ":"ОРМУЗ","INDIA":"ЭНЭТХЭГ","Arabian Sea":"Арабын тэнгис","of global oil use":"дэлхийн нефтийн хэрэглээний","U.S. EIA   /   2024 AVERAGE":"АНУ-ЫН EIA   /   2024 ДУНДАЖ","20 million barrels a day":"Өдөрт 20 сая баррель","Follow a tanker":"Тээвэрлэгчийг дагая","Look at the gap":"Зайг харъя","In 2024, a fifth of the world’s oil":"2024 онд дэлхийн нефтийн тавны нэг","If tankers stall here,":"Тээвэрлэгчид энд саатвал,"},
+"casually-minimal-doodle":{"Waiting for Dave":"Дэйвийг хүлээх","35 min":"35 мин","Small talk":"Хөнгөн яриа","12 min":"12 мин","Mic check":"Микрофон шалгах","8 min":"8 мин","Recap":"Дүгнэлт","4 min":"4 мин","Work":"Ажил","1 min":"1 мин","“Sorry I’m late.”":"“Хоцорсонд уучлаарай.”","“I was in a meeting.”":"“Хуралтай байсан юм.”"},
+"infographics-flat-motion":{"BUY":"АВАХ","SELL":"ЗАРАХ","COUPON":"КУПОН","$4 a year":"Жилд $4"},
+"system-arch-iso":{"NGINX":"NGINX","API 1":"API 1","API 2":"API 2","API 3":"API 3","GET /users/42":"GET /users/42","Check cache":"Кэш шалгах","Miss":"Байхгүй","Read profile":"Профайл унших","Found":"Олдлоо","user:42":"user:42","Сервер хадгална Redis-д хуулбарыг":"Сервер Redis-д хуулбарыг хадгална","Hit":"Байна","hit":"байна"},
+"vox-halftone":{"EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)":"EOxCloudless https://cloudless.eox.at · EOX IT Services GmbH (2016 оны өөрчилсөн Copernicus Sentinel өгөгдөл агуулсан)","EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH":"EOxCloudless https://cloudless.eox.at · EOX IT Services GmbH","(Contains modified Copernicus Sentinel data 2016)":"(2016 оны өөрчилсөн Copernicus Sentinel өгөгдөл агуулсан)","Stanley Park":"Стэнли хүрээлэн","English Bay":"Английн булан","Downtown":"Хотын төв","Vancouverism":"Ванкувер хэв маяг","Slim tower":"Нарийн цамхаг","Street-level podium":"Гудамжны түвшний суурь"},
+"llm-transformer-3d":{"Inside an":"Дотор нь","LLM":"LLM","The":"The","river":"river","broke":"broke","its":"its","“its”":"“its”","draws context from":"утгаа авна","“river”":"“river”","Attention  +  feedforward":"Анхаарал + урагш тооцоолол","Softmax":"Softmax","banks":"banks","dam":"dam","record":"record","levee":"levee","Example next-token probabilities":"Дараагийн токены магадлал","The river":"The river","broke its":"broke its"},
+}

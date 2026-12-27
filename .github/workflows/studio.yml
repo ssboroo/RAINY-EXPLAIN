@@ -84,6 +84,13 @@ jobs:
           $env:PYTHONPATH = "$pwd;$pwd/desktop"
           $env:PYTHONUTF8 = "1"
           python -u desktop/verify_runtime.py
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('preflight/localization-audit.json') != ''
+        with:
+          name: Rainy-Mongolian-Display-Audit
+          path: preflight/localization-audit.json
+          retention-days: 14
+          if-no-files-found: error
       - name: Verify offline rendering
         run: |
           $env:PYTHONPATH = "$pwd;$pwd/desktop"

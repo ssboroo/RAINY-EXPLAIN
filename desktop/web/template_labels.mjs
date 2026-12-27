@@ -13,9 +13,9 @@ try{
   browser=await launchHeadlessBrowser();
   for(const [aspect,width,height] of [['16:9',1920,1080],['9:16',1080,1920]]){
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:.5});
+    const errors=[];
+    const page=await context.newPage();
     try{
-      const page=await context.newPage();
-      const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('**/*',route=>{
         const url=route.request().url();
@@ -29,7 +29,11 @@ try{
         return Array.isArray(window.RAINY_MN_UNTRANSLATED)?window.RAINY_MN_UNTRANSLATED:null;
       });
       result[aspect]={labels,errors};
+    }catch(error){
+      const state=await page.evaluate(()=>({ready:window.READY===true,readcheck:typeof window.__EXPLAINER_READCHECK__,duration:window.DUR??null})).catch(()=>null);
+      result[aspect]={audit_error:String(error).slice(0,600),errors,state};
     }finally{await context.close()}
+    fs.writeFileSync(out,JSON.stringify(result),'utf8');
   }
   fs.writeFileSync(out,JSON.stringify(result),'utf8');
 }finally{
