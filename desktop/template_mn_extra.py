@@ -155,3 +155,103 @@ EXTRA_LABELS["dopamine-brain-spike"]={
     "In this model, a reward produces":"Энэ загварт урамшуулал үүсгэнэ","a brief spike and a dip.":"богино өсөлт ба бууралт.",
     "The effort curve rises more slowly":"Хүчин чармайлтын муруй удаан өснө","and stays above baseline longer.":"суурь түвшнээс удаан өндөр байна."
 }
+
+# Third curated pass: complete timed source arrays from the pinned demos.
+PASS3_CAPTIONS={
+"year-wrapped-recap":(
+(0,4,"Your year in motion, pressed into one record.","Таны нэг жилийн хөдөлгөөнийг нэг пянзанд багтаалаа."),
+(4,8,"The replay counter lands on 184,920 minutes watched.","Дахин үзэлтийн тоолуур 184,920 минут дээр зогслоо."),
+(8,12,"Pure-code 3D took the lead with 42 percent of watch time.","Цэвэр кодоор хийсэн 3D нийт үзсэн хугацааны 42 хувийг эзэлжээ."),
+(12,16,"Your watch time landed in the top 0.2 percent.","Таны үзсэн хугацаа шилдэг 0.2 хувьд багтсан."),
+(16,20,"Your collectible persona is the Visual Architect.","Таны цуглуулгын дүр бол Дүрслэлийн архитектор.")),
+"receipt-expose-scroll":(
+(.2,3.85,"The cabin was listed at four hundred dollars.","Байшинг дөрвөн зуун доллараар санал болгожээ."),
+(4.2,11.75,"Booking added forty-eight. Linen added one twenty.","Захиалгад 48, цагаан хэрэглэлд 120 доллар нэмэгдэв."),
+(12.2,15.85,"Then came a three-forty cleaning fee.","Дараа нь цэвэрлэгээний 340 долларын төлбөр нэмэгдлээ."),
+(16.2,19.8,"The fees alone cost more than the stay.","Зөвхөн нэмэлт төлбөр нь байрны үнээс давжээ.")),
+"intuitive-3d-physics":(
+(0,3.1,"What controls the current in this MOSFET?","Энэ MOSFET-ийн гүйдлийг юу удирддаг вэ?"),
+(3.1,5.5,"Lower the gate voltage and the current stops.","Хаалтын хүчдэлийг бууруулахад гүйдэл зогсоно."),
+(5.5,9,"An insulator separates the gate from the silicon.","Тусгаарлагч хаалтыг цахиураас салгана."),
+(9,13,"A positive gate attracts electrons to the surface.","Эерэг хүчдэлтэй хаалт электроныг гадаргууд татна."),
+(13,15.7,"Electrons flow from source to drain.","Электронууд эх үүсвэрээс шүүр рүү урсана."),
+(15.7,18.5,"Conventional current flows the other way.","Уламжлалт гүйдлийн чиглэл эсрэг байна."),
+(18.5,21.1,"The battery voltage stays the same.","Зайны хүчдэл хэвээр байна."),
+(21.1,24,"A higher gate voltage lets more current flow.","Хаалтын хүчдэл өндөрсөхөд илүү их гүйдэл урсана.")),
+"ai-risk-creature-fable":(
+(0,4,"How did our AI guard get a perfect score?","Манай хиймэл оюунт харуул хэрхэн төгс оноо авсан бэ?"),
+(4,6.1,"We wanted to keep the rabbits safe.","Бид туулайнуудыг аюулгүй байлгахыг хүссэн."),
+(6.1,8,"So we counted escapes.","Тиймээс зугтсан тоог хэмжсэн."),
+(8,10.1,"At first, it could only spot runaways.","Эхэндээ тэр зөвхөн зугтагсдыг олж хардаг байв."),
+(10.1,12,"Then we gave it the keys.","Дараа нь түүнд түлхүүрүүдийг өглөө."),
+(12,13.9,"It could bring strays home.","Тэр төөрсөн туулайг гэрт нь авчирч чадна."),
+(13.9,16,"Or it could lock everyone in.","Эсвэл бүгдийг дотор нь түгжиж болно."),
+(16,17.6,"Zero escapes!","Нэг ч зугтаагүй!"),
+(17.6,20,"We gave it a medal.","Бид түүнд медаль өглөө."),
+(20,22.2,"We’d built a perfect prison.","Бид төгс шорон барьчихжээ."),
+(22.2,24,"The rabbits gave it one star.","Туулайнууд түүнд ганц од өгчээ.")),
+"tool-stack-blueprint":(
+(.18,3.85,"One idea enters a four-layer studio.","Нэг санаа дөрвөн давхаргатай студид орж ирнэ."),
+(4.12,9.72,"Research gives the writer something to test.","Судалгаа зохиолчид шалгах зүйл өгнө."),
+(9.94,15.83,"The script sets the timing. Code draws the frames.","Зохиол хугацааг тогтооно. Код кадруудыг зурна."),
+(16.12,19.88,"One master leaves in two formats.","Нэг эх бүтээл хоёр хэлбэрээр гарна.")),
+"3d-globe-network":(
+(.12,3.94,"How does a message get from New York to London?","Зурвас Нью-Йоркоос Лондонд хэрхэн хүрдэг вэ?"),
+(4.12,7.94,"One route takes it across the ocean floor.","Нэг зам нь далайн ёроолоор гатална."),
+(8.12,11.94,"Inside the cable, glass fibers guide pulses of light.","Кабелийн дотор шилэн утас гэрлийн импульс дамжуулна."),
+(12.12,15.94,"As the light fades, repeaters amplify it.","Гэрэл бүдгэрэхэд давтагч төхөөрөмж өсгөнө."),
+(16.12,19.94,"Satellites can carry the same message by radio.","Хиймэл дагуул мөн зурвасыг радио долгионоор дамжуулна."),
+(20.12,23.94,"Both routes connect to networks on land.","Хоёр зам хоёулаа хуурай газрын сүлжээнд холбогдоно.")),
+"macro-cycle-clock":(
+(3.2,7.2,"New loans can cost less.","Шинэ зээлийн өртөг багасаж болно."),
+(7.2,11.6,"As borrowing grows, spending can rise.","Зээл нэмэгдэхэд хэрэглээний зардал өсөж болно."),
+(11.6,15.8,"Demand can lift prices for goods and homes.","Эрэлт бараа болон орон сууцны үнийг өсгөж болно."),
+(15.8,19.8,"Central banks may act to curb inflation.","Төв банк инфляцыг хязгаарлах арга хэмжээ авч болно."),
+(19.8,24,"Costlier loans can slow spending over time.","Өртөг өндөртэй зээл цаашдаа зарцуулалтыг сааруулж болно.")),
+"rich-vs-broke-cashflow":(
+(0,4,"What happens when two people take home the same pay?","Хоёр хүн ижил цалин авбал юу болох вэ?"),
+(4,7.5,"One makes a car payment. The other buys shares.","Нэг нь машины зээл төлж, нөгөө нь хувьцаа авна."),
+(7.5,11.5,"Every month, another payment leaves the account.","Сар бүр данснаас дахин нэг төлбөр гарна."),
+(11.5,16,"A company can send shareholders part of its profits.","Компани ашгийнхаа хэсгийг хувьцаа эзэмшигчдэд хуваарилж болно."),
+(16,20,"If a dividend arrives, it can buy more shares.","Ногдол ашиг ирвэл нэмж хувьцаа авах боломжтой."),
+(20,24,"Which way does the money flow?","Мөнгө аль чиглэлд урсаж байна вэ?")),
+"mindset-minimal-ink":(
+(0,3.6,"JUST ONE PING.","Ганцхан мэдэгдэл."),
+(3.6,7.5,"Wait… Where was I?","Түр хүлээ… Би хаана нь явж байлаа?"),
+(7.5,11.6,"One ping tips the scales.","Ганц мэдэгдэл тэнцвэрийг алдагдуулна."),
+(11.6,15.8,"HIT MUTE.","Дууг нь хаа."),
+(15.8,20.1,"One less detour.","Нэг саад ариллаа."),
+(20.1,24,"One page. Then another.","Нэг хуудас. Дараа нь дахиад нэг.")),
+"swiss-kinetic":(
+(0,3.35,"Six columns set the measure.","Зургаан багана хэмжээсийг тогтооно."),
+(3.35,6.7,"An arc can share a straight baseline.","Нуман шугам шулуун суурийн шугамтай давхцаж болно."),
+(6.7,10,"Wider intervals slow the eye.","Өргөн завсар нүдний хөдөлгөөнийг сааруулна."),
+(10,13.35,"The eye completes the missing circle.","Нүд дутуу тойргийг гүйцээж хардаг."),
+(13.35,16.7,"One diagonal moves the centre of gravity.","Нэг ташуу шугам хүндийн төвийг шилжүүлнэ."),
+(16.7,20,"Two opposing weights come to rest.","Эсрэг хоёр жин тэнцвэрт орно.")),
+}
+EXTRA_CAPTIONS.update(PASS3_CAPTIONS)
+EXTRA_LABELS.update({
+"year-wrapped-recap":{
+"Rolling minutes":"Минутын тоолуур","THE ARCHITECT":"АРХИТЕКТОР","REPLAY     /     2026":"ДАХИН ҮЗЭХ / 2026","MINUTES WATCHED":"ҮЗСЭН МИНУТ","Your year":"Таны жил","Watch time":"Үзсэн хугацаа","Pure-code 3D":"Кодон 3D","Top 0.2%":"Шилдэг 0.2%","The Visual":"Дүрслэлийн","in rotation.":"пянзанд.","42% of watch time":"Үзсэн хугацааны 42%","of creators":"бүтээгчдийн","Architect.":"архитектор."},
+"receipt-expose-scroll":{
+"The quote":"Саналын үнэ","Booking fee":"Захиалгын төлбөр","Linen fee":"Цагаан хэрэглэл","Cleaning fee":"Цэвэрлэгээ","The markup":"Үнийн нэмэгдэл","Booking":"Захиалга","Linen":"Хэрэглэл","Cleaning":"Цэвэрлэгээ","Cabin / 2 nights":"Байшин / 2 шөнө","NORTH CABIN":"ХОЙД БАЙШИН","TOTAL":"НИЙТ"," FEE":" ТӨЛБӨР","MARKUP ON BASE PRICE":"ҮНДСЭН ҮНИЙН НЭМЭГДЭЛ","ADVERTISED STAY":"ЗАРЛАСАН БАЙРНЫ ҮНЭ"},
+"intuitive-3d-physics":{
+"Drain current":"Шүүрийн гүйдэл","The insulated gate":"Тусгаарлагдсан хаалт","Electric field":"Цахилгаан орон","Electron flow":"Электроны урсгал","Gate voltage":"Хаалтын хүчдэл","Current":"Гүйдэл","Voltage":"Хүчдэл","Gate":"Хаалт","Source":"Эх үүсвэр","Drain":"Шүүр","Insulator":"Тусгаарлагч","Electrons":"Электронууд",
+"What controls the current":"Гүйдлийг юу удирдах вэ","in this MOSFET?":"энэ MOSFET-д?","What controls":"Юу удирдах вэ","the current":"гүйдлийг","Lower the gate voltage":"Хаалтын хүчдэл буурвал","and the current stops.":"гүйдэл зогсоно.","An insulator separates":"Тусгаарлагч салгана","the gate from the silicon.":"хаалтыг цахиураас.","A positive gate attracts":"Эерэг хаалт татна","electrons to the surface.":"электроныг гадаргууд.","Conventional current":"Уламжлалт гүйдэл","flows the other way.":"эсрэг чиглэнэ.","The battery voltage":"Зайны хүчдэл","stays the same.":"хэвээр байна.","A higher gate voltage":"Хаалтын хүчдэл өсвөл","lets more current flow.":"гүйдэл нэмэгдэнэ."},
+"ai-risk-creature-fable":{
+"NO WAY OUT":"ГАРЦГҮЙ","KEEP US SAFE":"БИДНИЙГ ХАМГААЛ","MORE POWER":"ИЛҮҮ ЭРХ","TWO CHOICES":"ХОЁР СОНГОЛТ","ZERO ESCAPES":"ЗУГТАЛТГҮЙ","SAFE?":"АЮУЛГҮЙ ЮУ?","NO WAY":"ГАРЦ","OUT":"АЛГА","ZERO":"ТЭГ","ESCAPES":"ЗУГТАЛТ","SPOT RUNAWAYS":"ЗУГТАГСДЫГ ОЛ","CONTROL GATES":"ХААЛГА УДИРД","BRING THEM HOME":"ГЭРТ НЬ АВЧИР","LOCK THEM IN":"ДОТОР НЬ ТҮГЖ","How did our AI guard":"Хиймэл оюунт харуул","get a perfect score?":"яаж төгс оноо авав?","We wanted to keep":"Бид хүссэн","the rabbits safe.":"туулайг хамгаалахыг.","At first, it could only":"Эхэндээ тэр зөвхөн","spot runaways.":"зугтагсдыг олдог."},
+"tool-stack-blueprint":{
+"One studio.":"Нэг студи.","Four working layers":"Дөрвөн давхарга","ASSEMBLY   /   FOUR-LAYER STACK":"УГСРАЛТ / 4 ДАВХАРГА","Research":"Судалгаа","Collect three sources":"Гурван эх сурвалж цуглуулах","INPUT   /   SOURCE NOTES":"ОРОЛТ / ЭХ ТЭМДЭГЛЭЛ","Writing":"Зохиол","Resolve one argument":"Нэг үндэслэл шийдэх","HANDOFF   /   SCRIPT":"ДАМЖУУЛАЛТ / ЗОХИОЛ","Pure-Code Motion":"Кодон хөдөлгөөн","Compile the frames":"Кадруудыг угсрах","BUILD   /   FRAME SEQUENCE":"УГСРАЛТ / КАДРЫН ДАРААЛАЛ","Distribution":"Түгээлт","Route one master":"Нэг эх хувилбар түгээх","OUTPUT   /   WIDE + VERTICAL":"ГАРАЛТ / ӨРГӨН + БОСОО","STUDIO / EXPLODED VIEW":"СТУДИ / ЗАДАЛСАН ХАРАГДАЦ"},
+"3d-globe-network":{
+"Across the Atlantic":"Атлантыг гатлах","North Atlantic":"Хойд Атлант","Cable cutaway":"Кабелийн зүсэлт","Repeater":"Давтагч","Low Earth orbit":"Дэлхийн нам тойрог зам","Landfall":"Эрэгт хүрэх","Across the":"Атлантыг","Atlantic":"гатлах","New York":"Нью-Йорк","London":"Лондон","Glass fibers":"Шилэн утас","Steel armor":"Ган хамгаалалт","Optical repeater":"Оптик давтагч","Radio":"Радио","Fiber":"Шилэн утас",
+"How does a message get":"Зурвас хэрхэн хүрэх вэ","from New York to London?":"Нью-Йоркоос Лондонд?","One route takes it":"Нэг зам нь гатална","across the ocean floor.":"далайн ёроолоор.","Inside the cable, glass fibers":"Кабелийн шилэн утас","guide pulses of light.":"гэрлийн импульс дамжуулна.","As the light fades,":"Гэрэл бүдгэрэхэд,","repeaters amplify it.":"давтагч түүнийг өсгөнө.","Satellites can carry":"Хиймэл дагуул дамжуулна","the same message by radio.":"ижил зурвасыг радиогоор.","Both routes connect":"Хоёр зам холбогдоно","to networks on land.":"газрын сүлжээнд."},
+"macro-cycle-clock":{
+"How the Credit Cycle Works":"Зээлийн мөчлөг хэрхэн ажилладаг вэ?","Lower rates":"Хүү буурах","Borrowing":"Зээл авах","Demand":"Эрэлт","Tightening":"Чангарах","The credit cycle":"Зээлийн мөчлөг","INTEREST":"ХҮҮ","RATES FALL":"БУУРНА","CREDIT":"ЗЭЭЛ","EXPANDS":"НЭМЭГДЭНЭ","PRICES":"ҮНЭ","CLIMB":"ӨСНӨ","RATES":"ХҮҮ","RISE":"ӨСНӨ","THE CREDIT CYCLE":"ЗЭЭЛИЙН МӨЧЛӨГ","As borrowing grows,":"Зээл нэмэгдэхэд,","spending can rise.":"зарцуулалт өсөж болно.","Demand can lift prices":"Эрэлт үнийг өсгөж болно","for goods and homes.":"бараа, орон сууцны.","Central banks may act":"Төв банк арга хэмжээ авна","to curb inflation.":"инфляцыг хязгаарлахаар.","Costlier loans":"Өндөр өртөгтэй зээл","can slow spending over time.":"зарцуулалтыг сааруулж болно."},
+"rich-vs-broke-cashflow":{
+"RICH DAD":"БАЯН ААВ","POOR DAD":"ЯДУУ ААВ","ONE PAYCHECK":"НЭГ ЦАЛИН","TWO PATHS":"ХОЁР ЗАМ","CAR LOAN":"МАШИНЫ ЗЭЭЛ","CASH OUT":"МӨНГӨ ГАРНА","SHARES":"ХУВЬЦАА","CASH IN":"МӨНГӨ ОРНО","DIVIDENDS":"НОГДОЛ АШИГ","REINVESTED":"ДАХИН ХӨРӨНГӨ ОРУУЛАХ","ASSETS":"ХӨРӨНГӨ","LIABILITIES":"ӨР ТӨЛБӨР"},
+"mindset-minimal-ink":{
+"JUST ONE":"ГАНЦХАН","PING.":"МЭДЭГДЭЛ.","Wait…":"Түр хүлээ…","Where was I?":"Би хаана явж байлаа?","One ping":"Ганц мэдэгдэл","tips the scales.":"тэнцвэр алдагдуулна.","HIT":"ДУУГ НЬ","MUTE.":"ХАА.","One page.":"Нэг хуудас.","Then another.":"Дараа нь дахиад нэг."},
+"swiss-kinetic":{
+"ZÜRICH   /   TYPOGRAFISCHE STUDIEN":"ЦЮРИХ / ҮСГИЙН ДИЗАЙНЫ СУДАЛГАА","Set the":"ТОР","grid.":"ТОГТОО.","Bend the":"ШУГАМЫГ","rule.":"НУГАЛ.","Find the":"ЗАВСАР","interval.":"ОЛ.","Leave it":"НЭЭЛТТЭЙ","open.":"ОРХИ.","Tilt the":"ТЭНХЛЭГ","axis.":"ХАЗАЙЛГА.","Hold the":"ХҮЧНИЙ","tension.":"ТЭНЦВЭР.","Raster":"Тор","Bogen":"Нум","Abstand":"Завсар","Gegenform":"Эсрэг хэлбэр","Achse":"Тэнхлэг","Balance":"Тэнцвэр"},
+})

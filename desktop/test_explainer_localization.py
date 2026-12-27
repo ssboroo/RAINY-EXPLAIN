@@ -37,6 +37,32 @@ class LocalizationTests(unittest.TestCase):
         self.assertEqual(len(cues),1)
         self.assertRegex(cues[0]["text"],r"[А-Яа-яӨөҮүЁё]")
 
+    def test_new_curated_batch_matches_source_and_has_ordered_timings(self):
+        from explainer_video import styles,ROOT
+        from template_mn_extra import PASS3_CAPTIONS
+        self.assertGreaterEqual(len(PASS3_CAPTIONS),10)
+        for style_id,rows in PASS3_CAPTIONS.items():
+            with self.subTest(style=style_id):
+                item=styles()["explainer:"+style_id]
+                original=(ROOT/"styles"/style_id/"demo/index.html").read_text("utf8")
+                # Some source captions are arrays of separately drawn lines.
+                import re
+                joined=re.sub(r'["\']\s*,\s*["\']'," ",original)
+                previous=0
+                for start,end,en,mn in rows:
+                    self.assertGreaterEqual(start,previous)
+                    self.assertGreater(end,start)
+                    self.assertLessEqual(end,float(item["duration"])+.001)
+                    self.assertIn(en,joined)
+                    self.assertRegex(mn,r"[А-Яа-яӨөҮүЁё]")
+                    previous=end
+                _,report=loc.localize_html(original,item)
+                self.assertTrue(report["source_transcript_translated"])
+                self.assertTrue(report["source_caption_timing_exact"])
+                self.assertEqual(len(report["narration"]),len(rows))
+                self.assertGreater(report["literal_replacements"],0)
+                self.assertFalse(report["all_visible_labels_verified"])
+
     def test_dub_uses_local_voice_and_exact_frame_duration(self):
         import wave
         from explainer_video import timed_mongolian_voice

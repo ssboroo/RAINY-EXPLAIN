@@ -105,6 +105,21 @@ def verify(output):
             assert "RAINY_MN_UNTRANSLATED" in translated
             assert meta["narration"]
             coverage.append({"id":item["id"],"source_transcript_translated":meta["source_transcript_translated"]})
+        # Compare the newly curated cues with the real upstream browser
+        # metadata, not just text literals or the style catalog.
+        if not rt.FROZEN:
+            from template_mn_extra import PASS3_CAPTIONS
+            inspect=Path(ev.__file__).with_name("web")/"template_meta.mjs"
+            for style_id,cues in PASS3_CAPTIONS.items():
+                meta=work/(style_id+"-source-meta.json")
+                rt.execute([node,str(inspect),str(ev.ROOT),style_id,str(meta)],work,session.check,
+                           timeout=90,logname=style_id+"-metadata.log")
+                authored=json.loads(meta.read_text("utf8"))["captions"]
+                assert len(authored)==len(cues),(style_id,len(authored),len(cues))
+                for original,(start,end,source_text,translation) in zip(authored,cues):
+                    assert (abs(original["start"]-start)<.001 and abs(original["end"]-end)<.001
+                            and original["text"]==source_text),(style_id,original,source_text)
+                print("Verified source cue metadata",style_id,len(cues),flush=True)
         report["localized_templates"]=len(coverage)
         report["exact_source_narration_count"]=sum(v["source_transcript_translated"] for v in coverage)
         demo=output/"mongolian-template.mp4"
