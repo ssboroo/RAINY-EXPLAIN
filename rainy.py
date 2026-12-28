@@ -253,7 +253,11 @@ class Handler(BaseHTTPRequestHandler):
                 path=HOME/('draft6.json' if op=='draft' else 'shortcuts.json')
                 with srv.draft_lock:
                     if raw:
-                        if not isinstance(json.loads(raw).get('scenes'),list):raise ValueError('Төслийн формат буруу байна.')
+                        payload=json.loads(raw)
+                        if not isinstance(payload,dict):raise ValueError('Файлын өгөгдөл буруу байна.')
+                        if op=='draft' and not isinstance(payload.get('scenes'),list):raise ValueError('Төслийн формат буруу байна.')
+                        if op=='keys' and not all(isinstance(v,str) and len(k)<=64 and len(v)<=40 for k,v in payload.items()):
+                            raise ValueError('Товчлолын утга буруу байна.')
                         with tempfile.NamedTemporaryFile(dir=HOME,delete=False) as temp:temp.write(raw)
                         os.replace(temp.name,path)
                         return self.reply(b'{}')

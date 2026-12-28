@@ -142,6 +142,23 @@ try:
             check=subprocess.run([cmd[0],'-hide_banner','-i',str(final),'-f','null','-'],capture_output=True,timeout=70)
             assert check.returncode==0 and b'3840x2160' in check.stderr,check.stderr[-400:]
             print('4K UHD decoded, 2 scenes, 3840x2160')
+        # Verify that a custom physical binding survives app reload without changing the project.
+        page.keyboard.press('F1')
+        page.locator('#findKeys').fill('Соронз асаах')
+        page.locator('#keyList button').first.click()
+        page.keyboard.press('Shift+n')
+        page.locator('#exitKeys').click()
+        page.wait_for_timeout(600)
+        assert page.evaluate("async()=> (await api('keys')).snap==='Shift+N'")
+        page.reload()
+        page.locator('#export:enabled').wait_for(timeout=50000)
+        before=page.locator('#snap').get_attribute('aria-pressed')
+        page.keyboard.press('Shift+n')
+        assert before!=page.locator('#snap').get_attribute('aria-pressed')
+        page.keyboard.press('F1')
+        page.locator('#resetKeys').click()
+        page.locator('#exitKeys').click()
+        print('Shortcut customization and persistence OK')
         from studio6 import check
         check(page,dest)
         page.locator('#new').click()
