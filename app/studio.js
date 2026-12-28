@@ -11,7 +11,7 @@ function update(reset=false){
   const p=timing(),c=p.clips[pos];jump(bound(clock,c.start,tab==='clip'?p.duration:c.end-.001));
 }
 function pane(name){
-  tab=name;
+  tab=name;if(name!=='clip')Pro.clear();
   for(let k of ['scene','layer','sound','clip','space']){
     $(k+'Tab').setAttribute('aria-pressed',name===k);$(k+'Pane').hidden=name!==k;
   }syncHandles();Space.ui(true);
@@ -335,14 +335,4 @@ function bindStudio(){
     el.onchange=()=>{if(key in layerFields)showLayers();if(key.startsWith('clip'))syncPanel();before=null};
   }
   window.onresize=()=>{if(scenes.length){reel();syncHandles()}};
-  window.onkeydown=e=>{
-    if(busy||$('help').open)return;
-    const edit=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName),ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
-    if(ctrl&&k==='s'){e.preventDefault();$('project').click();return}
-    if(edit)return;
-    if(ctrl&&['z','y'].includes(k)){e.preventDefault();undo(k==='y'||e.shiftKey)}
-    else if(k===' '){e.preventDefault();toggle()}
-    else if(k==='s')split();
-    else if(k==='delete'&&tab==='layer'&&currentLayer())editStack('delLayer');
-  };
 }

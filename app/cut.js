@@ -11,8 +11,8 @@ const sortedFilm=()=>film.clips.slice().sort((a,b)=>a.lane-b.lane);
 const cpose={x:50,y:50,zoom:100,rot:0,alpha:100};
 const clipDefault={...cpose,lane:1,start:0,len:5,off:0,speed:1,reverse:false,vol:100,mute:false,fadeIn:0,fadeOut:0,fit:'contain',smooth:true,flipX:false,flipY:false,mask:'rect',left:0,right:0,top:0,bottom:0,preset:'none',light:100,contrast:100,sat:100,blur:0,blend:'source-over',key:false,tint:'#00ff00',tolerance:95,text:'Шинэ бичвэр',font:61,color:'#ffffff',plate:true};
 const ctl=k=>$('c'+k[0].toUpperCase()+k.slice(1));
-const onAir=(c,t)=>t>=c.start-1e-7&&t<c.start+c.len-1e-7&&!film.mute[c.lane];
-const mediaTime=(c,t)=>c.still??(c.off+Math.max(0,c.reverse?c.len-t-1/30:t)*c.speed);
+const onAir=(c,t)=>!c.disabled&&t>=c.start-1e-7&&t<c.start+c.len-1e-7&&!film.mute[c.lane];
+const mediaTime=(c,t)=>Pro.sample(c,t,1/30);
 const envelope=(c,t)=>bound(Math.min(c.fadeIn?t/c.fadeIn:1,c.fadeOut?(c.len-t)/c.fadeOut:1),0,1);
 function clipType(c){return c.src?film.pool[c.src]?.type:'text'}
 function clipLabel(c){return c.src?film.pool[c.src]?.name:c.text}
@@ -56,7 +56,7 @@ function parseFilm(raw){
       let p={t:bound(+a.t||0,0,900)};for(let k in cpose)p[k]=validClipValue(k,a[k]??c[k]);c.keys.push(p);
     }
     if(Number.isFinite(src.still))c.still=bound(src.still,0,86400);
-    f.clips.push(c);
+    Pro.read(c,src);f.clips.push(c);
   }
   f.markers=(raw.markers||[]).filter(n=>Number.isFinite(n)&&n>=0&&n<=900).slice(0,500);
   return f;
@@ -64,7 +64,7 @@ function parseFilm(raw){
 function filmSource(m){return m.file?'media/'+m.file:m.data}
 function clearFilmCache(){
   for(let p of clipMedia.values())p.then(el=>{if(el?.tagName==='VIDEO'){el.removeAttribute('src');el.load()}}).catch(()=>{});
-  clipMedia.clear();paintMedia.clear();thumbs.clear();samples.clear();focusId='';
+  Pro.clear();clipMedia.clear();paintMedia.clear();thumbs.clear();samples.clear();focusId='';
 }
 function selectBin(v){
   closeFX();
@@ -185,7 +185,7 @@ function fitClip(c){
   c.off=Math.max(0,c.off);
 }
 function changedFilm(c,at=clock){
-  delete $('play').dataset.first;
+  Pro.single(c);transitionMemo=null;delete $('play').dataset.first;
   invalidate();stop();focusId=c?.id||'';chosen=-1;pane('clip');syncClip();reel();persist();jump(at);
 }
 function addSource(src,lane,at){
@@ -204,12 +204,13 @@ function addFilmText(){
   fitClip(c);film.clips.push(c);changedFilm(c,c.start);$('cText').select();
 }
 function selectFilmClip(c,at){
-  stop();focusId=c.id;chosen=-1;pane('clip');syncClip();reel();
+  Pro.single(c);stop();focusId=c.id;chosen=-1;pane('clip');syncClip();reel();
   jump(at??(onAir(c,clock)?clock:c.start+Math.min(.15,c.len/2)));
 }
 function sliceClip(c,a,b){
   const copy=structuredClone(c),first=activeCam(c,a),last=activeCam(c,b);
   copy.start=c.start+a;copy.len=b-a;copy.off+=c.speed*(c.reverse?c.len-b:a);
+  Pro.slice(c,copy,a,b);
   if(copy.keys.length){
     let point=(p,t)=>Object.fromEntries([['t',t],...Object.keys(cpose).map(k=>[k,p[k]])]);
     copy.keys=[point(first,0),...c.keys.filter(k=>k.t>a&&k.t<b).map(k=>({...k,t:k.t-a})),point(last,b-a)];
@@ -244,6 +245,7 @@ function syncClip(){
   const c=focusClip();$('clipProps').hidden=!c;$('clipEmpty').hidden=!!c;
   $('clipTitle').textContent=c?clipLabel(c):'Клип сонгоно уу';
   if(!c)return;
+  Pro.sync(c);
   if($('clipPane').dataset.selected!==c.id){$('clipPane').scrollTop=0;$('clipPane').dataset.selected=c.id}
   let type=clipType(c),aud=c.lane<0;
   $('cvVisual').hidden=aud;$('cvMedia').hidden=type==='text';$('cvText').hidden=type!=='text';
@@ -272,7 +274,7 @@ function clipEdit(k){
   if(!el.dataset.dirty){remember();el.dataset.dirty='1'}
   let target=k in cpose&&c.keys.length?putKey(c,clock-c.start):c;
   if(k==='speed'&&c.speed!==val){
-    const scale=c.speed/val;c.len*=scale;for(let key of c.keys)key.t*=scale;
+    const scale=c.speed/val;c.len*=scale;for(let k of c.volumeKeys||[])k.t*=scale;for(let key of c.keys)key.t*=scale;
   }
   target[k]=val;fitClip(c);
   if(k==='vol')$('volNumber').textContent=c.vol+'%';
@@ -286,7 +288,7 @@ function filmRows(p){
     let b=button('▼',e=>{if(e.shiftKey){remember();film.markers=film.markers.filter(m=>m!==mark);reel();persist()}else jump(mark)},'marker');
     b.onpointerdown=e=>e.stopPropagation();b.title='Shift + даралт · хасах';b.style.left=mark*pixels+'px';$('ruler').append(b);
   }
-  if(!active)return;
+  Pro.range();if(!active)return;
   for(let lane=film.v;lane>=-film.a;lane--){
     if(!lane)continue;
     const row=document.createElement('div');row.className='filmRow'+(lane<0?' audio':'');row.dataset.lane=lane;
@@ -305,7 +307,7 @@ function filmRows(p){
     row.onpointerdown=e=>{if(e.target===row)jump((e.clientX-row.getBoundingClientRect().left-91)/pixels)};
     for(let c of film.clips.filter(c=>c.lane===lane)){
       let b=button('',null,'filmBar'+(c.id===focusId?' sel':'')+(film.mute[lane]?' muted':''));
-      b.dataset.clip=c.id;b.style.left=(91+c.start*pixels)+'px';b.style.width=Math.max(3,c.len*pixels)+'px';
+      Pro.decorate(b,c);b.dataset.clip=c.id;b.style.left=(91+c.start*pixels)+'px';b.style.width=Math.max(3,c.len*pixels)+'px';
       if(lane>0&&c.src){
         let img=new Image();img.draggable=false;b.append(img);
         if(thumbs.has(c.src))img.src=thumbs.get(c.src);else makeThumb(c.src,film.pool[c.src]).then(u=>img.src=u).catch(()=>{});
@@ -319,6 +321,7 @@ function filmRows(p){
       b.onpointerdown=e=>{
         e.stopPropagation();
         if(film.locks[lane])return selectFilmClip(c);
+        if(Pro.pointer(e,c,row))return;
         const left=e.target.classList.contains('left'),right=e.target.classList.contains('right');
         const initial=structuredClone(c),a=c.start,end=a+c.len,k=pixels;
         const target=(e.clientX-row.getBoundingClientRect().left-91)/k;
@@ -403,14 +406,20 @@ function composeFilm(t,w,h){
         continue;
       }
       if(c.mask!=='rect'){
-        ctx.beginPath();
-        if(c.mask==='circle')ctx.arc(0,0,Math.min(bw,bh)*.5,0,Math.PI*2);
+        ctx.beginPath();ctx.save();
+        if(c.reverseMask)ctx.rect(-bw/2,-bh/2,bw,bh);
+        ctx.translate((c.xMask||0)*bw/100,(c.yMask||0)*bh/100);
+        ctx.rotate((c.angleMask||0)*Math.PI/180);ctx.scale((c.scaleMask||100)/100,(c.sizeMask||100)/100);
+        if(c.mask==='circle'){let radius=Math.min(bw,bh)*.5;ctx.moveTo(radius,0);ctx.arc(0,0,radius,0,Math.PI*2)}
+        if(c.mask==='half')ctx.rect(-bw/2,-bh/2,bw*.5,bh);
+        if(c.mask==='oval')ctx.ellipse(0,0,bw/2,bh/2,0,0,Math.PI*2);
+        if(c.mask==='triangle'){ctx.moveTo(0,-bh/2);ctx.lineTo(bw/2,bh/2);ctx.lineTo(-bw/2,bh/2);ctx.closePath()}
         if(c.mask==='round')ctx.roundRect(-bw/2,-bh/2,bw,bh,Math.min(bw,bh)*.14);
         if(c.mask==='diamond'){ctx.moveTo(0,-bh*.5);ctx.lineTo(bw*.5,0);ctx.lineTo(0,bh*.5);ctx.lineTo(-bw*.5,0);ctx.closePath()}
-        ctx.clip();
+        ctx.restore();ctx.clip('evenodd');
       }
-      if(c.preset!=='none'||c.light!==100||c.contrast!==100||c.sat!==100||c.blur)
-        ctx.filter=(looks[c.preset]+' brightness('+c.light+'%) contrast('+c.contrast+'%) saturate('+c.sat+'%) blur('+c.blur*Math.min(w,h)/1080+'px)').trim();
+      if(c.preset!=='none'||c.light!==100||c.contrast!==100||c.sat!==100||c.blur||c.hue)
+        ctx.filter=(looks[c.preset]+' hue-rotate('+(c.hue||0)+'deg) brightness('+c.light+'%) contrast('+c.contrast+'%) saturate('+c.sat+'%) blur('+c.blur*Math.min(w,h)/1080+'px)').trim();
       if(c.key)matte(el,c,sx,sy,sw,sh,bw,bh);else ctx.drawImage(el,sx,sy,sw,sh,-bw/2,-bh/2,bw,bh);
     }finally{ctx.restore()}
   }
@@ -442,7 +451,7 @@ function dragFilm(e){
   },()=>{syncClip();reel();persist()});
 }
 async function mixFilm(p,under){
-  const list=film.clips.filter(c=>c.src&&!film.mute[c.lane]&&!c.mute&&c.still==null&&clipType(c)!=='image'&&c.vol);
+  const list=film.clips.filter(c=>!c.disabled&&c.src&&!film.mute[c.lane]&&!c.mute&&c.still==null&&clipType(c)!=='image'&&c.vol);
   if(!list.length&&!under)return null;
   const sr=22050,n=Math.min(900*sr,Math.max(under?.length||0,Math.ceil(filmEnd()*sr),p.frames*735));
   let mix=new Float32Array(n),any=!!under;if(under)mix.set(under.subarray(0,n));
@@ -450,10 +459,17 @@ async function mixFilm(p,under){
     let pcm=await decodeSamples(c.src);if(!pcm.length)continue;
     any=true;
     const start=Math.round(c.start*sr),end=Math.min(n-start,Math.round(c.len*sr));
+    let peak=0,normal=1,follower=0,keyIndex=0;
+    if(c.equalize){for(let n=Math.floor(c.off*sr);n<Math.min(pcm.length,(c.off+c.len*c.speed)*sr);n++)peak=Math.max(peak,Math.abs(pcm[n]));if(peak>0)normal=bound(29204/peak,.1,8)}
+    let keys=c.volumeKeys||[],a=keys[0],b=keys[1];
     for(let j=0;j<end;j++){
-      const t=j/sr,index=(c.off+(c.reverse?c.len-1/sr-t:t)*c.speed)*sr,i=Math.floor(index),u=index-i;
+      const t=j/sr,index=Pro.sample(c,t,1/sr)*sr,i=Math.floor(index),u=index-i;
       if(i<0||i>=pcm.length)continue;
-      mix[start+j]+=((1-u)*pcm[i]+u*(pcm[i+1]??pcm[i]))*c.vol/100*envelope(c,t);
+      let v=((1-u)*pcm[i]+u*(pcm[i+1]??pcm[i]));
+      if(c.gate){follower=Math.max(follower*.99935,Math.abs(v));v*=bound((follower-120)/410,.055,1)}
+      while(b&&t>=b.t){a=b;b=keys[++keyIndex+1]}
+      const g=!a?100:!b?a.g:a.g+(b.g-a.g)*bound((t-a.t)/Math.max(.00001,b.t-a.t),0,1);
+      mix[start+j]+=v*normal*g*.01*c.vol/100*envelope(c,t);
     }
   }
   if(!any)return null;
@@ -551,15 +567,4 @@ function bindFilm(){
   };
   $('filmSize').onpointerdown=dragFilm;
   screenCanvas.addEventListener('pointerdown',e=>{if(tab==='clip'||film.solo&&tab!=='layer'&&tab!=='space')dragFilm(e)},true);
-  document.addEventListener('keydown',e=>{
-    if(busy||$('help').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
-    let k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
-    if(k==='arrowleft'||k==='arrowright'){jump(snapFrame(clock)+(k==='arrowleft'?-1:1)*(e.shiftKey?1:1/30))}
-    else if(!ctrl&&k==='m')$('mark').click();
-    else if(focusClip()&&tab==='clip'&&k==='delete')doCut('delete');
-    else if(focusClip()&&tab==='clip'&&!ctrl&&k==='s')doCut('split');
-    else if(focusClip()&&tab==='clip'&&ctrl&&k==='d')doCut('copy');
-    else return;
-    e.stopImmediatePropagation();e.preventDefault();
-  },true);
 }

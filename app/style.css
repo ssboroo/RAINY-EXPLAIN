@@ -303,3 +303,10 @@ body.blade .filmBar{cursor:crosshair}
 @media(max-width:900px){#guide,#new,#open,#project{font-size:0;gap:0}#size{padding:5px;width:80px}.brand{font-size:0!important;gap:0}.brand small,.divider{display:none}header .brand svg{margin-right:4px}#projectName{max-width:118px}#tracks{scrollbar-gutter:auto}}
 @media(max-width:650px){#projectName,#guide{display:none}#export span{display:none}#export{margin-left:auto}#prevFrame,#nextFrame{display:none}
 main{grid-template-columns:0 minmax(0,1fr) 0}#panel,aside{position:absolute;top:3px;bottom:3px;z-index:15;width:min(82vw,300px);box-shadow:0 2px 25px #0009}#panel{right:0;grid-column:2}aside{left:0;grid-column:2}.controls{gap:3px}#storyRows>div{grid-template-columns:1fr}#keyList .row{flex-wrap:wrap}}
+body{grid-template-columns:minmax(0,1fr);width:100%;margin:0}
+body>header,body>footer,body>main{min-width:0}
+#tracks,#strip,.tools{min-width:0}#strip{min-width:100%}
+#rightClick{margin:0;inset:auto;padding:6px;border:1px solid #404458;border-radius:11px;background:#1d202b;max-height:78dvh;overflow:auto;box-shadow:0 14px 42px #0008}
+#rightClick button{display:block;width:100%;text-align:left;font-size:12px;white-space:pre}
+#workRange{position:absolute;top:0;height:4px;background:#b29dff;pointer-events:none}
+@media(max-width:660px){aside,#panel{padding-top:32px}main:not(.offL) #leftDock,main:not(.offR) #rightDock{position:absolute;top:5px;z-index:18}main:not(.offL) #leftDock{left:8px}main:not(.offR) #rightDock{right:8px}}

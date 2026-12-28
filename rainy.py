@@ -248,14 +248,16 @@ class Handler(BaseHTTPRequestHandler):
                 result=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=180,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                 return self.reply(result.stdout if not result.returncode else b'','application/octet-stream')
             if op=='yaml':return self.reply(dumps(decode_yaml(raw)))
-            if op=='draft':
-                path=HOME/'draft6.json'
+            if op in ('draft','keys'):
+                if op=='keys' and n>16000:raise ValueError('Товчлолын тохиргоо хэт том байна.')
+                path=HOME/('draft6.json' if op=='draft' else 'shortcuts.json')
                 with srv.draft_lock:
                     if raw:
                         if not isinstance(json.loads(raw).get('scenes'),list):raise ValueError('Төслийн формат буруу байна.')
                         with tempfile.NamedTemporaryFile(dir=HOME,delete=False) as temp:temp.write(raw)
                         os.replace(temp.name,path)
                         return self.reply(b'{}')
+                    if op=='keys':return self.reply(path.read_bytes() if path.exists() else b'{}')
                     if not path.exists():path=HOME/'draft5.json'
                     if not path.exists():path=HOME/'draft.json'
                     return self.reply(path.read_bytes() if path.exists() else b'{}')
@@ -302,7 +304,7 @@ def open_window(url):
                 f=Path(os.environ.get(var,'-'))/exe
                 if f.exists():
                     try:
-                        subprocess.Popen([str(f),'--app='+url,'--window-size=1440,920'])
+                        subprocess.Popen([str(f),'--app='+url,'--start-maximized'])
                         return
                     except OSError:pass
     if not webbrowser.open(url):raise RuntimeError('Edge эсвэл Chrome нээгдсэнгүй.')

@@ -301,6 +301,7 @@ async function toggle(sound=false){
     }
     const p=timing();
     if(clock>=p.duration-.01||$('play').dataset.first==='1'||sound&&!film.clips.length)clock=sound||film.solo?0:p.clips[pos].start;
+    if(Pro.startAt()!=null)clock=Math.min(p.duration,Pro.startAt());
     delete $('play').dataset.first;
     const token=++runId;playing=true;$('play').textContent='Ⅱ';$('play').ariaLabel='Зогсоох';
     const audio=sound?previewAudio:null;
@@ -308,10 +309,10 @@ async function toggle(sound=false){
     const start=performance.now()/1000-clock;
     async function tick(){
       if(token!==runId)return;
-      let t=Math.min(p.duration,audio?audio.currentTime:performance.now()/1000-start);
+      let t=Math.min(p.duration,Pro.stopAt(),audio?audio.currentTime:performance.now()/1000-start);
       try{await paint(t,p)}catch(e){stop();report(e);return}
       if(token!==runId)return;
-      if(t>=p.duration-.003||audio?.ended){stop();return}
+      if(t>=Math.min(p.duration,Pro.stopAt())-.003||audio?.ended){stop();return}
       requestAnimationFrame(tick);
     }
     await tick()
@@ -474,7 +475,7 @@ async function boot(){
       remember();await restore({...d,scenes:d.rows});notice('Уншлаа · '+d.rows.length+' үзэгдэл');
     }catch(e){report(e)}
   };
-  bindStudio();bindFilm();bindFX();bindDirector();Space.bind();Pro.bind();checkModel();
+  bindStudio();bindFilm();bindFX();bindDirector();Space.bind();await Pro.bind();checkModel();
   let draft;
   try{
     const d=native?await api('draft'):JSON.parse(localStorage.getItem('rainy-draft-2')||'{}');
