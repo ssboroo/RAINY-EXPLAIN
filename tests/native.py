@@ -179,7 +179,15 @@ try:
         (dest/'Motion6.rainy').write_text(page.evaluate('()=>JSON.stringify(project())'),encoding='utf8')
         existing=set((dest/'Videos').glob('*.mp4'))
         page.locator('#export').click()
-        until(page,'!busy',timeout=250000)
+        began=time.monotonic()
+        for _ in range(300):
+            done,note=page.evaluate("()=>[!busy,$('note').textContent]")
+            if done:break
+            if _%5==0:print('3D frame progress',note,flush=True)
+            if time.monotonic()-began>480:raise AssertionError(note)
+            page.wait_for_timeout(1800)
+        print('3D render seconds',round(time.monotonic()-began,1),note,flush=True)
+        assert done and page.locator('#folder').is_visible(),note
         movie=next(x for x in (dest/'Videos').glob('*.mp4') if x not in existing)
         checkvideo=subprocess.run([cmd[0],'-hide_banner','-i',str(movie),'-f','null','-'],capture_output=True,timeout=90)
         assert checkvideo.returncode==0 and b'60 fps' in checkvideo.stderr and b'1280x720' in checkvideo.stderr,checkvideo.stderr[-680:]

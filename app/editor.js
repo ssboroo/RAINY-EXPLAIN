@@ -321,6 +321,20 @@ async function toggle(sound=false){
   }catch(e){lock(false);stop();report(e)}
 }
 function progress(n){notice('Видео хадгалж байна · '+Math.min(100,Math.round(n*100))+'%')}
+// Edge may defer HTMLCanvasElement.toBlob callbacks under heavy WebGL load.
+// Read back a single JPEG on 3D scenes and yield after small frame batches.
+async function captureJpeg(){
+  if(active?.spatial?.adds?.length || asset?.stage?.glContainer?.childElementCount){
+    const url=screenCanvas.toDataURL('image/jpeg',.95);
+    if(!url.startsWith('data:image/jpeg;base64,'))throw Error('3D кадрыг уншиж чадсангүй.');
+    const jpeg=atob(url.slice(url.indexOf(',')+1)),out=new Uint8Array(jpeg.length);
+    for(let i=0;i<jpeg.length;i++)out[i]=jpeg.charCodeAt(i);
+    return out;
+  }
+  const jpg=await new Promise(resolve=>screenCanvas.toBlob(resolve,'image/jpeg',.95));
+  if(!jpg)throw Error('Дүрс бэлтгэхэд алдаа гарлаа.');
+  return new Uint8Array(await jpg.arrayBuffer());
+}
 async function save(){
   if(busy){abort=true;return}
   stop();let original=pos;transitionMemo=null;lock(true);abort=false;$('folder').hidden=true;
@@ -335,14 +349,12 @@ async function save(){
       const res=await api('begin',await soundPlan(p));
       job={'X-Job':res.token};voiceTimes=res.counts;p=timing();
       const fps=+$('fps').value,frames=p.frames*(fps/30);
-      let group=[],bytes=0,first=0;
+      let group=[],bytes=0,first=0,beginTime=performance.now(),lastYield=beginTime;
       for(let i=0;i<frames&&!abort;i++){
         if(!await paint(i/fps,p))throw Error('Кадр зогслоо. Дахин оролдоно уу.');
-        const jpg=await new Promise(resolve=>screenCanvas.toBlob(resolve,'image/jpeg',.95));
-        if(!jpg)throw Error('Дүрс бэлтгэхэд алдаа гарлаа.');
-        const block=new Uint8Array(await jpg.arrayBuffer());
+        const block=await captureJpeg();
         group.push(block);bytes+=4+block.length;
-        if(group.length>=10||bytes>=5e6||i===frames-1){
+        if(group.length>=10||bytes>=5e6||i===frames-1||performance.now()-lastYield>220){
           const buf=new Uint8Array(bytes),view=new DataView(buf.buffer);
           let offset=0;
           for(const part of group){view.setUint32(offset,part.length);buf.set(part,offset+4);offset+=4+part.length}
@@ -352,11 +364,12 @@ async function save(){
             catch(e){if(retry===2||abort)throw e;await wait(300*(retry+1))}
           }
           if(sent.accepted!==i+1)throw Error('Кадрын тоо зөрсөн байна.');
-          group=[];bytes=0;first=i+1;
+          group=[];bytes=0;first=i+1;lastYield=performance.now();
         }
-        progress((i+1)/frames);
+        const elapsed=Math.max(.01,(performance.now()-beginTime)/1000),rate=(i+1)/elapsed;
+        notice('Видео хадгалж байна · '+(i+1)+' / '+frames+' · '+Math.floor((i+1)*100/frames)+'%'+(elapsed>2?' · '+rate.toFixed(1)+' кадр/с · ~'+fmt(Math.max(0,(frames-i-1)/rate)):''));
       }
-      if(!abort){let result=await api('finish',null,job);job=null;notice('Хадгаллаа · '+result.path);$('folder').hidden=false}
+      if(!abort){notice('MP4 файлыг нэгтгэж байна…');let result=await api('finish',null,job);job=null;notice('Хадгаллаа · '+result.path);$('folder').hidden=false}
     }else{
       await paint(0,p);
       let movie=await encode(screenCanvas,p.duration,t=>paint(t,p),progress,()=>abort);
