@@ -142,6 +142,28 @@ try:
             check=subprocess.run([cmd[0],'-hide_banner','-i',str(final),'-f','null','-'],capture_output=True,timeout=70)
             assert check.returncode==0 and b'3840x2160' in check.stderr,check.stderr[-400:]
             print('4K UHD decoded, 2 scenes, 3840x2160')
+        from studio6 import check
+        check(page,dest)
+        page.locator('#new').click()
+        until(page,'!film.solo && scenes[0].kind==="motion" && !!asset')
+        page.locator('#spaceTab').click()
+        page.evaluate("""async()=>{
+          $('voice').checked=false;$('size').value='720p';$('fps').value='60';
+          const s=scenes[0];stretch(s,2);s.title='Rainy Explain';s.kind='aurora';
+          await jump(0);await Space.add('knot');await jump(0);
+          const d=s.spatial.edits[s.spatial.adds[0].id];d.color='#7ef8ec';d.tint=true;
+          $('sKey').click();await jump(1.95);$('s_ry').value=265;$('s_ry').dispatchEvent(new Event('input'));
+          await jump(.88);persist();
+        }""")
+        page.screenshot(path=str(dest/'3D-Motion.png'))
+        (dest/'Motion6.rainy').write_text(page.evaluate('()=>JSON.stringify(project())'),encoding='utf8')
+        existing=set((dest/'Videos').glob('*.mp4'))
+        page.locator('#export').click()
+        until(page,'!busy',timeout=250000)
+        movie=next(x for x in (dest/'Videos').glob('*.mp4') if x not in existing)
+        checkvideo=subprocess.run([cmd[0],'-hide_banner','-i',str(movie),'-f','null','-'],capture_output=True,timeout=90)
+        assert checkvideo.returncode==0 and b'60 fps' in checkvideo.stderr and b'1280x720' in checkvideo.stderr,checkvideo.stderr[-680:]
+        print('Animated 3D with 60 fps H.264 decoded OK',flush=True)
         browser.close()
         print('Packaged Windows UI, draft, YAML, speech preview and MP4 OK')
 finally:

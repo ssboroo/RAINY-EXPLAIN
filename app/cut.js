@@ -64,10 +64,10 @@ function parseFilm(raw){
 function filmSource(m){return m.file?'media/'+m.file:m.data}
 function clearFilmCache(){
   for(let p of clipMedia.values())p.then(el=>{if(el?.tagName==='VIDEO'){el.removeAttribute('src');el.load()}}).catch(()=>{});
-  Pro.clear();clipMedia.clear();paintMedia.clear();thumbs.clear();samples.clear();focusId='';
+  Pro.reset();clipMedia.clear();paintMedia.clear();thumbs.clear();samples.clear();focusId='';
 }
 function selectBin(v){
-  closeFX();
+  closeFX();$('storyPane').classList.remove('libraryOnly');$('libTab').ariaPressed='false';
   $('storyPane').hidden=v;$('binPane').hidden=!v;
   $('storyBtn').setAttribute('aria-pressed',!v);$('binBtn').setAttribute('aria-pressed',v);
   if(v)drawBin();
@@ -226,7 +226,7 @@ function doCut(action){
   if(!['delete','reset'].includes(action)&&film.clips.length>=500)return;
   remember();
   if(action==='delete'){film.clips.splice(film.clips.indexOf(c),1);changedFilm(null);return}
-  if(action==='reset'){for(let k of [...Object.keys(cpose),'light','contrast','sat','blur','preset','blend','key','flipX','flipY','fit','mask','left','top','bottom','right'])c[k]=clipDefault[k];c.keys=[];changedFilm(c);return}
+  if(action==='reset'){Object.assign(c,{hue:0,scaleMask:100,sizeMask:100,angleMask:0,xMask:0,yMask:0,reverseMask:false});for(let k of [...Object.keys(cpose),'light','contrast','sat','blur','preset','blend','key','flipX','flipY','fit','mask','left','top','bottom','right'])c[k]=clipDefault[k];c.keys=[];changedFilm(c);return}
   let next=structuredClone(c);
   if(action==='split'){
     next=sliceClip(c,t,c.len);next.fadeIn=0;
@@ -237,7 +237,10 @@ function doCut(action){
     film.a=Math.max(n,film.a);next.lane=-n;next.mute=false;c.mute=true;
   }else if(action==='freeze'){
     next.still=mediaTime(c,bound(t,0,c.len));next.start=clock;next.len=2;next.mute=true;
-    next.lane=Math.min(10,film.v=Math.max(film.v,Math.min(10,c.lane+1)));next.keys=[];
+    let n=c.lane+1;
+    while(n<=10&&(film.locks[n]||film.clips.some(v=>v.lane===n&&v.start<clock+2&&v.start+v.len>clock)))n++;
+    if(n>10)return notice('Дүрсний сул зам олдсонгүй.');
+    film.v=Math.max(film.v,n);next.lane=n;next.keys=[];
   }else next.start=c.start+c.len;
   next.id=filmId();fitClip(next);film.clips.push(next);changedFilm(next,next.start);
 }

@@ -310,3 +310,26 @@ body>header,body>footer,body>main{min-width:0}
 #rightClick button{display:block;width:100%;text-align:left;font-size:12px;white-space:pre}
 #workRange{position:absolute;top:0;height:4px;background:#b29dff;pointer-events:none}
 @media(max-width:660px){aside,#panel{padding-top:32px}main:not(.offL) #leftDock,main:not(.offR) #rightDock{position:absolute;top:5px;z-index:18}main:not(.offL) #leftDock{left:8px}main:not(.offR) #rightDock{right:8px}}
+.tabs{grid-template-columns:1fr 1.2fr 1.4fr .8fr .8fr}
+#storyPane.libraryOnly>:is(.headrow,#prompt,#sourceMode,#directorLine,#localWrap,#picks){display:none!important}
+#storyPane.libraryOnly #generate{order:10;margin-bottom:9px}
+#storyPane.libraryOnly #grid{min-height:75px}
+#storyPane.libraryOnly .heading{border-top:0;padding-top:0}
+#expandLib{font-size:16px;line-height:1;padding:2px;order:4}
+#grid{gap:8px}#count{order:2;margin-left:2px}
+#clearPicks{order:3;margin:0}
+.leftSwitch button{font-size:12px}
+.lane.spaceLane button{background:#164449;border-color:#2c7779;color:#aaf9e3}
+.spaceLane i{position:absolute;background:#75f2d1;top:4px;width:9px;height:9px;transform:rotate(45deg);outline:1px solid #126c6e;cursor:pointer}
+.reelThumb{position:absolute;inset:0;background-position:center left;background-repeat:repeat-x;background-size:auto 100%;opacity:.88;pointer-events:none}
+#reel button:before{background:linear-gradient(90deg,#090e21dc,transparent 250px),linear-gradient(0deg,#0b0f20aa,transparent)}
+#reel button:not(:has(.reelThumb)){background:linear-gradient(110deg,#2b2957,#315775)}
+#reel button[aria-pressed=true]{border-color:var(--mint);box-shadow:inset 0 0 0 1px #71eac290}
+#sModes button{padding:6px 2px}
+#spacePane .pair{align-items:center}
+#spacePane .row button{font-size:11px;padding:5px 3px}
+#spacePane b{font-size:12px;font-weight:600;color:#cad0e3}
+#sKeys button:nth-child(2n){color:#e8a3b0}
+#spacePane #sModes{position:sticky;top:-10px;z-index:3}
+@media(max-height:715px){#grid{min-height:104px}#storyPane.libraryOnly #grid{min-height:40px}}
+@media(max-width:1060px){:root{--dock:246px}.leftSwitch button{padding:6px 2px;font-size:11px}.tabs button{font-size:11px}.controls{gap:2px}.controls #listen{font-size:11px}}

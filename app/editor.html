@@ -19,17 +19,17 @@
  <button class="icon" id="redo" title="Дахин хийх · Ctrl Y" aria-label="Дахин хийх" data-icon="redo"></button>
  <button id="keyHelp" title="Товчлол · F1" aria-label="Товчлол">⌨<span>Товчлол</span></button><button id="guide" title="Хэрхэн ашиглах вэ?" data-icon="help">Заавар</button>
  <span class="local"><i></i><span id="localLabel">Офлайн</span></span>
- <button id="new" data-icon="new">Шинэ</button>
- <button id="open" data-icon="folder" class="minor">Нээх</button>
+ <button id="new" title="Шинэ төсөл" data-icon="new">Шинэ</button>
+ <button id="open" title="Төсөл нээх · Ctrl O" data-icon="folder" class="minor">Нээх</button>
  <input hidden id="file" type="file" accept=".json,.rainy,.yaml,.yml,.txt,.md">
- <button id="project" data-icon="save" class="minor">Хадгалах</button>
+ <button id="project" title="Төсөл хадгалах · Ctrl S" data-icon="save" class="minor">Хадгалах</button>
  <select id="size" aria-label="Нягтрал"><option>1080p</option><option>720p</option><option value="2160p">4K UHD</option></select>
- <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
+ <button id="export" title="Видео хадгалах · Ctrl E" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
 
 </header>
 <main>
 <aside>
-<div class="segments leftSwitch"><button id="storyBtn" aria-pressed="true">Зохиол</button><button id="fxTab" aria-pressed="false">Эффект · 90</button><button id="binBtn" aria-pressed="false">Медиа</button></div>
+<div class="segments leftSwitch"><button id="storyBtn" aria-pressed="true">Зохиол</button><button id="libTab" aria-pressed="false">Загвар</button><button id="fxTab" aria-pressed="false">Эффект</button><button id="binBtn" aria-pressed="false">Медиа</button></div>
 <div id="fxPane" hidden>
  <div class="headrow"><h2>Хөдөлгөөн ба эффект</h2><b>90</b></div>
  <input type="search" id="fxFind" placeholder="Эффект хайх" aria-label="Эффект хайх">
@@ -51,7 +51,7 @@
  <div id="directorLine"><select id="direction" aria-label="Дүрслэлийн хэв маяг"><option value="auto">Ухаалаг найруулга</option><option value="clean">Цэвэр загвар</option><option value="info">Инфографик</option><option value="title">Хөдөлгөөнт текст</option></select><button class="link" id="outlineBtn">Төлөвлөх</button></div>
  <label id="localWrap" hidden>Дотоод AI<select id="localAI"><option value="">Суурилагдсан загвар</option></select></label><div id="picks" hidden></div>
  <button id="generate" class="primary" data-icon="clap">Видео үүсгэх</button>
- <div class="heading"><h2>Загварууд</h2><b id="count">133</b><button class="link" id="clearPicks" hidden>Цэвэрлэх</button></div>
+ <div class="heading"><h2>Загварууд</h2><button class="link" id="expandLib" title="Загварын санг томруулах">⛶</button><b id="count">133</b><button class="link" id="clearPicks" hidden>Цэвэрлэх</button></div>
   <div class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Нэр, сэдэв, дугаараар хайх" aria-label="Загвар хайх"></div>
   <select id="cat" aria-label="Ангилал"></select>
   <div id="grid"></div>

@@ -160,7 +160,7 @@ function tracks(p){
   function bar(line,a,b,label,fn){
     let btn=button(label,fn);btn.title=label;btn.style.left=a*pixels+'px';btn.style.width=(b-a)*pixels+'px';line.append(btn);return btn;
   }
-  let cap=lane('cap'),rows=[];
+  let cap=lane('cap'),rows=[],spatialLine;
   p.clips.forEach((c,i)=>{
     let clip=$('reel').children[i],s=scenes[i];clip.style.width=c.dur*pixels+'px';
     const handle=document.createElement('i');handle.className='trim';clip.append(handle);
@@ -169,6 +169,16 @@ function tracks(p){
       drag(e,dx=>{stretch(s,start+dx/k);clip.style.width=s.duration*k+'px';if(i===pos)$('duration').value=hundred(s.duration)},()=>go(i,true));
     };
     bar(cap,c.start,c.end,s.text||'Тайлбар нэмэх',()=>{go(i);pane('scene');$('script').focus()});
+    if(s.spatial&&Object.keys(s.spatial.edits).length){
+      spatialLine??=lane('spaceLane');
+      const map=Object.entries(s.spatial.edits),id=map.find(([k,v])=>v.keys.length)?.[0]||map[0][0];
+      const line=bar(spatialLine,c.start,c.end,'3D · '+map.length,async()=>{pane('space');await jump(c.start+.01);Space.select(id)});
+      for(let [key,d] of map)for(let pt of d.keys){
+        let diamond=document.createElement('i');diamond.style.left=(pt.t*pixels)+'px';diamond.title=(d.name||key)+' · '+hundred(pt.t)+' с';
+        diamond.onclick=async e=>{e.stopPropagation();pane('space');await jump(c.start+pt.t);Space.select(key)};
+        line.append(diamond);
+      }
+    }
     (s.layers||[]).forEach((l,j)=>{
       let line=rows[j]??=lane();
       let btn=bar(line,c.start+l.lin,c.start+Math.min(c.dur,l.lout),layerName(l),null);

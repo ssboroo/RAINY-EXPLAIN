@@ -12,7 +12,7 @@ const Pro=(()=>{
    if(scenes.length){syncHandles();Space.ui()}
  }
  async function bind(){
-   mount();await shortcuts();layout();$('leftDock').onclick=()=>layout('L');$('rightDock').onclick=()=>layout('R');
+   mount();Assist.bind();await shortcuts();layout();$('leftDock').onclick=()=>layout('L');$('rightDock').onclick=()=>layout('R');
    let band=()=>innerWidth<670?0:innerWidth<970?1:2,prev=band();
    window.addEventListener('resize',()=>{if(prev!==band()){prev=band();layout()}});
    new ResizeObserver(()=>{if(scenes.length){syncHandles();Space.ui()}}).observe($('stage'));
@@ -23,6 +23,7 @@ const Pro=(()=>{
  const targets=()=>selected().filter(c=>!film.locks[c.lane]);
  const click=id=>()=>$(id).click();
  const clear=()=>{selection.clear()};
+ function reset(){clear();loopIn=null;loopOut=null}
  const single=c=>{selection=new Set(!c?[]:c.group?film.clips.filter(v=>v.group===c.group).map(v=>v.id):[c.id])};
  const multi=rows=>{
    stop();selection=new Set(rows.map(c=>c.id));focusId=rows.at(-1)?.id||'';chosen=-1;pane('clip');syncClip();reel();syncHandles();
@@ -195,6 +196,7 @@ const Pro=(()=>{
    if(c.volumeKeys?.length)r.volumeKeys=[{t:0,g:gain(c,a)},...c.volumeKeys.filter(k=>k.t>a&&k.t<b).map(k=>({...k,t:k.t-a})),{t:b-a,g:gain(c,b)}];
  }
  function sync(c){
+   Assist.sync(c);
    const locked=!!film.locks[c.lane],timed=['audio','video'].includes(clipType(c))&&c.still==null;
    $('makeGroup').textContent=c.group?'Салгах':'Бүлэглэх';
    $('selCount').textContent=selected().length+' сонгосон';
@@ -314,7 +316,8 @@ const Pro=(()=>{
      if(busy||document.querySelector('dialog[open]'))return;
      if(key==='Escape'){tool(false);if(tab==='clip')multi([]);return}
      let cmd=commands.find(a=>binding(a)===key);if(!cmd)return;
-     const editing=e.target.matches('textarea,select,input:not([type=button]):not([type=range]):not([type=checkbox]),[contenteditable=true]');
+     if(key==='Tab'&&e.target.matches('input,button,select,textarea'))return;
+   const editing=e.target.matches('textarea,select,input:not([type=button]):not([type=range]):not([type=checkbox]),[contenteditable=true]');
      if(editing&&!['save','help'].includes(cmd[0]))return;
      e.preventDefault();e.stopImmediatePropagation();
      if(e.repeat&&!['prev','next','later','prior','louder','quieter','zoomIn','zoomOut'].includes(cmd[0]))return;
@@ -323,6 +326,12 @@ const Pro=(()=>{
  }
  const knobs={ramp:'',gate:false,equalize:false,hue:0,scaleMask:100,sizeMask:100,angleMask:0,xMask:0,yMask:0,reverseMask:false};
  function mount(){
+   $('libTab').onclick=$('expandLib').onclick=()=>{
+     const on=$('libTab').ariaPressed!=='true';
+     selectBin(false);$('storyPane').classList.toggle('libraryOnly',on);$('storyPane').scrollTop=0;
+     $('storyBtn').ariaPressed=String(!on);$('libTab').ariaPressed=String(on);
+     $('expandLib').title=on?'Зохиол руу буцах':'Загварын санг томруулах';
+   };
    $('razor').onclick=()=>tool($('razor').ariaPressed!=='true');
    $('magnet').onclick=()=>{
      $('magnet').ariaPressed=String($('magnet').ariaPressed!=='true');
@@ -366,5 +375,5 @@ const Pro=(()=>{
      c.volumeKeys.sort((a,b)=>a.t-b.t);changedFilm(c);
    };
  }
- return {bind,layout,clear,read,sync,decorate,pointer,range,startAt,stopAt,single,sample,slice,gain,commands,cut,targets};
+ return {bind,layout,clear,reset,read,sync,decorate,pointer,range,startAt,stopAt,single,sample,slice,gain,commands,cut,targets};
 })();

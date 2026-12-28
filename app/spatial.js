@@ -1,7 +1,7 @@
 // Non-destructive Three.js inspector. Only JSON offsets live in projects.
 // The source scene is animated first. Restore every property after the render pass.
 const Space=(()=>{
- let T,Loader,renderer,root,camera,scene,time,pass,selectedId='',entries=new Map(),views=[],mode='move',signature='',seq=0;
+ let T,Loader,renderer,root,camera,scene,time,pass,selectedId='',entries=new Map(),views=[],mode='move',signature='';
  const custom=new Map(),materialCache=new WeakMap();
  const types={box:'Шоо',sphere:'Бөмбөрцөг',torus:'Цагираг',cylinder:'Цилиндр',cone:'Конус',diamond:'Талст',knot:'Зангилаа',light:'Гэрэл',glb:'GLB'};
  const names={Group:'Бүлэг',Object3D:'Биет',Mesh:'Биет',Line:'Шугам',Points:'Цэгүүд',PointLight:'Цэгэн гэрэл',DirectionalLight:'Чиглэлт гэрэл',AmbientLight:'Орчны гэрэл',HemisphereLight:'Тэнгэрийн гэрэл',Sprite:'Хавтгай',BoxGeometry:'Шоо',SphereGeometry:'Бөмбөрцөг',CylinderGeometry:'Цилиндр',PlaneGeometry:'Хавтгай',TorusGeometry:'Цагираг'};
@@ -197,13 +197,17 @@ const Space=(()=>{
    let e=entries.get(selectedId),d=e.d||read(),p=at(d);
    $('sParent').disabled=!e.parent;
    const extra=scene.spatial?.adds.find(a=>a.id===selectedId);
+   $('sDuplicate').hidden=!extra;$('sCoat').hidden=!(e.o.material||e.o.isLight);
+   $('s_sy').parentElement.hidden=$('s_sz').parentElement.hidden=!!e.o.isCamera;
    $('sDelete').textContent=extra?'Устгах':d.hidden?'Харуулах':'Нуух';
    $('sLight').hidden=!e.o.isLight;$('sMat').hidden=!e.o.material;
    $('sScale').hidden=e.o.isLight;$('sScaleTitle').textContent=e.o.isCamera?'Камерын томрол · X':'Хэмжээ · %';
    for(let k of [...nums,'name','tint','color','hidden','wire','smooth','surface']){
      let el=$('s_'+k);
      if(document.activeElement===el&&!force)continue;
-     if(el.type==='checkbox')el.checked=d[k];else el.value=k==='color'&&!d.tint?'#'+(e.o.color||e.o.material?.color)?.getHexString?.():nums.includes(k)?hundred(p[k]):d[k];
+     if(el.type==='checkbox')el.checked=d[k];
+     else if(k==='color'&&!d.tint)el.value='#'+((e.o.color||e.o.material?.color)?.getHexString?.()||'8eafff');
+     else el.value=nums.includes(k)?hundred(p[k]):d[k];
    }
    $('s_name').placeholder=e.title;
    $('sKeys').replaceChildren();
@@ -263,13 +267,13 @@ const Space=(()=>{
    const group=prefix=>'<div class="triplet">'+['x','y','z'].map(k=>'<label>'+k.toUpperCase()+input(prefix+k)+'</label>').join('')+'</div>';
    $('spacePane').innerHTML=`
     <div class="headrow"><h2>3D орчин</h2><span class="tag6" id="sCount"></span></div>
-    <div class="pair"><select id="sAdd"><option value="">＋ Биет</option></select><button id="sOpen" class="minor">GLB оруулах</button><input hidden id="sFile" type="file" accept=".glb"></div>
+    <div class="pair"><select id="sAdd"><option value="">+ Биет</option></select><button id="sOpen" class="minor">GLB оруулах</button><input hidden id="sFile" type="file" accept=".glb"></div>
     <p class="hint" id="sEmpty">Энэ кадрт тусдаа 3D биет алга. Биет нэмэх эсвэл 001 загварыг сонгоорой.</p>
     <div id="sProps">
      <div class="segments" id="sModes"><button data-mode="move" aria-pressed="true">Зөөх</button><button data-mode="turn">Эргүүлэх</button><button data-mode="size">Хэмжээ</button></div>
      <p class="hint">Биет дээр дарж чирнэ. Shift дарж бүлгийг сонгоно.</p>
      <input id="sFilter" placeholder="Биет хайх" aria-label="Биет хайх"><select id="sNode" aria-label="Сонгосон биет"></select>
-     <div class="row"><button id="sParent">↑ Бүлэг</button><button id="sDelete">Нуух</button><button id="sReset">Сэргээх</button></div>
+     <div class="row"><button id="sParent">↑ Бүлэг</button><button id="sDuplicate">Хувилах</button><button id="sDelete">Нуух</button><button id="sReset">Сэргээх</button></div>
      <input id="s_name" maxlength="64" aria-label="Биетийн нэр">
      <button class="primary" id="sKey">◇ Хөдөлгөөний цэг нэмэх</button><div class="wrap6" id="sKeys"></div>
      <label class="check"><input type="checkbox" id="s_smooth">Зөөлөн хөдөлгөөн</label>
@@ -277,7 +281,7 @@ const Space=(()=>{
      <div id="sScale"><b id="sScaleTitle"></b>${group('s')}</div>
      <div id="sLight"><label>Гэрлийн хүч · %${input('power')}</label></div>
      <label class="check"><input id="s_hidden" type="checkbox">Нуух</label>
-     <div class="pair"><label class="check"><input id="s_tint" type="checkbox">Өнгө</label><input type="color" id="s_color"></div>
+     <div class="pair" id="sCoat"><label class="check"><input id="s_tint" type="checkbox">Өнгө</label><input type="color" id="s_color"></div>
      <div id="sMat"><label>Тунгалаг бус байдал · %${input('opacity')}</label>
       <label class="check"><input type="checkbox" id="s_wire">Торон дүрслэл</label>
       <label class="check"><input type="checkbox" id="s_surface">Материалын тохиргоо</label>
@@ -293,6 +297,16 @@ const Space=(()=>{
    $('sFilter').oninput=()=>ui(true);$('sNode').onchange=e=>{selectedId=e.target.value;ui(true)};
    $('sParent').onclick=()=>{selectedId=entries.get(selectedId)?.parent||selectedId;ui(true)};
    $('sKey').onclick=()=>change(d=>frame(d,time));
+   $('sDuplicate').onclick=async()=>{
+     const a=scene.spatial?.adds.find(a=>a.id===selectedId);if(!a)return;
+     const id=a.id,original=Object.entries(model().edits).filter(([k])=>k===id||k.startsWith(id+'.'));
+     await add(a.type,a.src);if(!selectedId||selectedId===id)return;
+     for(let [k,v] of original){let d=structuredClone(v);
+       if(k===id){d.x+=.6;d.name=(d.name+' · 2').slice(0,64);for(let p of d.keys)p.x+=.6}
+       model().edits[selectedId+k.slice(id.length)]=d;
+     }
+     update();
+   };
    $('sReset').onclick=()=>change(d=>Object.assign(d,read()));
    $('sDelete').onclick=()=>change(d=>{
      if(model().adds.some(a=>a.id===selectedId)){
@@ -317,5 +331,6 @@ const Space=(()=>{
    }
    screenCanvas.addEventListener('pointerdown',click3,true);
  }
- return {parse,load,bind,begin,renderTemplate,overlay,prepare,ui,hide,split,retarget,add,at,keys:()=>[...entries.keys()],selected:()=>selectedId};
+ function select(id){selectedId=id;signature='';ui(true)}
+ return {select,parse,load,bind,begin,renderTemplate,overlay,prepare,ui,hide,split,retarget,add,at,keys:()=>[...entries.keys()],selected:()=>selectedId};
 })();

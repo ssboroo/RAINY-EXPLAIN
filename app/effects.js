@@ -76,7 +76,7 @@ async function prepareTransition(k,t,p,token){
  if(transitionMemo?.key===key&&transitionMemo.scene===scenes[k])return;
  const prev=scenes[k-1],time=p.clips[k].start-1/30;
  const a=await visual(prev);if(!a||token!==paintToken)return;
- await Promise.all([prepareVisuals(prev,time-p.clips[k-1].start),seekFilm(time)]);
+ await Promise.all([prepareVisuals(prev,time-p.clips[k-1].start),seekFilm(time),Space.prepare(prev)]);
  if(token!==paintToken)return;
  const old=clock;preparingFX=true;
  try{
@@ -144,7 +144,7 @@ function bindFX(){
  $('fxFind').oninput=$('fxFilter').onchange=renderGrid;
  $('fxTab').onclick=()=>{
    $('storyPane').hidden=$('binPane').hidden=true;$('fxPane').hidden=false;
-   for(let id of ['storyBtn','binBtn','fxTab'])$(id).setAttribute('aria-pressed',id==='fxTab');
+   for(let id of ['storyBtn','libTab','binBtn','fxTab'])$(id).setAttribute('aria-pressed',id==='fxTab');
    renderGrid()
  };
 }

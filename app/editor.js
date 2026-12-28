@@ -103,7 +103,9 @@ function reel(){
   scenes.forEach((s,i)=>{
     let b=document.createElement('button');b.setAttribute('aria-pressed',i===pos);b.draggable=true;
     const img=s.kind==='photo'?s.photo:s.kind==='template'&&data.catalog[s.id-1]?.image?'data:image/webp;base64,'+data.catalog[s.id-1].image:'';
-    if(img){let a=new Image();a.src=img;b.append(a)}
+    if(img){
+      let strip=document.createElement('i');strip.className='reelThumb';strip.style.backgroundImage='url("'+img+'")';b.append(strip);
+    }
     const no=document.createElement('span'),l=document.createElement('b');l.textContent=s.title||modes[s.kind];no.textContent=pad(i+1)+'  ·  '+Number(p.clips[i].dur.toFixed(1))+' сек';
     b.append(no,l);b.onclick=()=>{focusId='';pane('scene');go(i)};
     b.ondragstart=e=>e.dataTransfer.setData('application/x-rainy',String(i));
