@@ -68,7 +68,7 @@ def check(page,output):
     page.screenshot(path=str(dest/'shortcuts.png'))
     assert ev("new Set(Pro.commands.map(a=>a[1])).size===Pro.commands.length")
     page.keyboard.press('Escape')
-    assert ev("""()=>{const a=new Uint8Array(192*108),b=a.slice();for(let i=0;i<a.length-400;i++)b[i+387]=a[i]=(i*31+i*i*7)%256;
+    assert ev("""()=>{const a=new Uint8Array(192*108),b=a.slice();let seed=67;for(let i=0;i<a.length-400;i++){seed=(1664525*seed+1013904223)>>>0;b[i+387]=a[i]=seed>>>24}
       const d=Assist.motion(a,b,192,108),pcm=new Int16Array(22050*3);pcm.fill(9000,0,20000);pcm.fill(9000,44000);
       return d[0]===3&&d[1]===2&&Assist.speech(pcm,{...clipDefault,len:3}).length===2}""")
     print('Synthetic optical displacement and pause detection OK',flush=True)

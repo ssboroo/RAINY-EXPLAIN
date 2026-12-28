@@ -149,10 +149,13 @@ try:
         page.locator('#spaceTab').click()
         page.evaluate("""async()=>{
           $('voice').checked=false;$('size').value='720p';$('fps').value='60';
-          const s=scenes[0];stretch(s,2);s.title='Rainy Explain';s.kind='aurora';
+          const s=scenes[0];stretch(s,4);s.title='Rainy Explain';s.kind='aurora';
+          $('projectName').value='Rainy Explain · 3D';$('captions').checked=false;
+          const line=(text,y,fs,color,anim)=>createLayer('text',4,{layerText:text,fontSize:fs,lx:31,ly:y,lw:50,lh:16,align:'left',layerColor:color,anim});
+          s.layers=[line('RAINY   /   STUDIO  6.0',32,40,'#86ebd5','slide'),line('Rainy Explain',48,120,'#f5f3ff','rise'),line('Санаагаа хөдөлгөөнд оруул.',63,52,'#dcd8ff','type')];
           await jump(0);await Space.add('knot');await jump(0);
-          const d=s.spatial.edits[s.spatial.adds[0].id];d.color='#7ef8ec';d.tint=true;
-          $('sKey').click();await jump(1.95);$('s_ry').value=265;$('s_ry').dispatchEvent(new Event('input'));
+          const d=s.spatial.edits[s.spatial.adds[0].id];d.color='#58dbc6';d.tint=true;d.x=1.73;d.sx=d.sy=d.sz=119;d.rx=24;d.ry=-48;d.smooth=false;
+          $('sKey').click();await jump(3.98);$('s_ry').value=312;$('s_ry').dispatchEvent(new Event('input'));
           await jump(.88);persist();
         }""")
         page.screenshot(path=str(dest/'3D-Motion.png'))
