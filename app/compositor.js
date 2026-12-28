@@ -1,7 +1,7 @@
 const bound=(n,a,b)=>Math.min(b,Math.max(a,n)),hundred=n=>Math.round(n*100)/100;
-const layerNames={text:'Бичвэр',image:'Зураг',video:'Видео',rect:'Дөрвөлжин',circle:'Дугуй',arrow:'Сум'};
+const layerNames={fx:'Эффект',art:'Дүрслэл',text:'Бичвэр',image:'Зураг',video:'Видео',rect:'Дөрвөлжин',circle:'Дугуй',arrow:'Сум'};
 const shapeFields={lx:50,ly:45,lw:32,lh:32,angle:0,alpha:100};
-const layerFields={...shapeFields,layerText:'Таны бичвэр',font:'Segoe UI',fontSize:84,bold:true,align:'center',layerColor:'#ffffff',plate:false,anim:'rise',lin:0,lout:5,trim:0};
+const layerFields={curve:'linear',...shapeFields,layerText:'Таны бичвэр',font:'Segoe UI',fontSize:84,bold:true,align:'center',layerColor:'#ffffff',plate:false,anim:'rise',lin:0,lout:5,trim:0};
 const baseFields={baseScale:100,baseX:0,baseY:0,baseBG:'#090b16',bright:100,sat:100,transition:'cut',hideLabels:false};
 const options={capAt:'auto',capSize:49,capColor:'#ffffff',rate:'1',voice:true,voiceVol:100,bgVol:30,audioStart:0,audioTrim:0,audioLength:10,size:'1080p',projectName:'Миний видео'};
 let media={},bed=null,chosen=-1,tab='scene',cache=new Map(),audioCache,posters=[],paintToken=0;
@@ -35,7 +35,10 @@ function readExtras(it,s){
     if(!Object.hasOwn(layerNames,l.type)||it.layers.length>=40)throw Error('Давхаргын өгөгдөл танигдсангүй.');
     let o={...readFields(l,layerFields),type:l.type,role:['copy','intro'].includes(l.role)?l.role:undefined,src:String(l.src||''),hidden:!!l.hidden,keys:[]};
     for(let key of (l.keys||[]).slice(0,250))if(Number.isFinite(key.t))o.keys.push({t:bound(key.t,0,90),...readFields(key,shapeFields)});
-    it.layers.push(o);
+    if(o.type==='fx'){if(!fxMap.has(l.fx)||l.fx.startsWith('trans.'))throw Error('Эффект олдсонгүй.');o.fx=l.fx;o.params=fxParams(fxMap.get(l.fx),l.params)}
+    if(o.type==='art')o.art=Object.hasOwn(artNames,l.art)?l.art:'network';
+    if(l.linked===true)o.linked=true;
+    o.keys.sort((a,b)=>a.t-b.t);it.layers.push(o);
   }
   return it;
 }
@@ -61,7 +64,7 @@ function pose(layer,t){
   let i=keys.findIndex(k=>k.t>=t);
   if(!i)return keys[0];if(i<0)return keys.at(-1);
   let a=keys[i-1],b=keys[i],u=Reel.clamp((t-a.t)/Math.max(.0001,b.t-a.t));
-  let obj={};for(let f in shapeFields)obj[f]=a[f]+(b[f]-a[f])*u;
+  u=curved(layer.curve,u);let obj={};for(let f in shapeFields)obj[f]=a[f]+(b[f]-a[f])*u;
   return obj;
 }
 function addKey(l,t){
@@ -111,10 +114,12 @@ function drawLayer(l,t,w,h){
   if(l.anim==='rise')ctx.translate(0,85*(1-e)*unit);
   if(l.anim==='slide')ctx.translate(-w*.16*(1-e),0);
   if(l.anim==='pop')ctx.scale(.6+.4*e,.6+.4*e);
-  if(l.type==='text'){
+  if(l.type==='fx')drawEffect(l,a,w,h,bw,bh);
+  else if(l.type==='art')paintSymbol(l,bw,bh,a);
+  else if(l.type==='text'){
     if(l.plate)box(-bw/2,-bh/2,bw,bh,18*unit,'#07091be3');
     const text=l.anim==='type'?l.layerText.slice(0,Math.ceil(l.layerText.length*a/Math.min(2,(l.lout-l.lin)*.7))):l.layerText;
-    typeBlock(text,l.align==='left'?-bw*.46:l.align==='right'?bw*.46:0,0,bw*.93,bh*.9,l.fontSize*unit,l.layerColor,l.bold?720:400,l.align,l.font);
+    typeBlock(text,l.align==='left'?-bw*.46:l.align==='right'?bw*.46:0,0,bw*.93,bh*.9,l.fontSize*unit,l.layerColor,l.bold?700:400,l.align,l.font);
   }else if(l.type==='circle'){
     ctx.beginPath();ctx.ellipse(0,0,bw/2,bh/2,0,0,2*Math.PI);ctx.fillStyle=l.layerColor;ctx.fill();
   }else if(l.type==='rect')box(-bw/2,-bh/2,bw,bh,Math.min(bw,bh)*.08,l.layerColor);
@@ -177,9 +182,11 @@ function finishFrame(s,t,clip,w,h,subt){
     }
     drawLayer(view,t,w,h);
   }
+  if(s.kind==='designed'&&(s.layers||[]).some(l=>!l.hidden&&l.linked&&t>=l.lin&&t<l.lout&&normalized(l.type==='fx'?l.params?.text||'':l.type==='text'?l.layerText:'')===normalized(subt.text)))same=true;
   if(!same)subtitle(subt.text);
   const q=Reel.clamp(Math.min(t,clip.dur-t)*5);
-  if(s.transition&&s.transition!=='cut'&&q<1){
+  if(s.transition?.startsWith('trans.'))transitionFrame(s,t,clip,w,h);
+  else if(s.transition&&s.transition!=='cut'&&q<1){
     ctx.save();
     if(s.transition==='zoom'){let z=1+.12*(1-q);ctx.drawImage(screenCanvas,-w*(z-1)/2,-h*(z-1)/2,w*z,h*z)}
     ctx.fillStyle='#060815';

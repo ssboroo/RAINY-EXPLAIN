@@ -1,7 +1,7 @@
-name: Rainy Explain Studio · Windows
+name: Rainy Explain Studio 5 · Windows
 on:
   push:
-    branches: [rainy-explain-mn-133, main]
+    branches: [build/rainy-studio-5-mn]
   workflow_dispatch:
 permissions:
   contents: read
@@ -71,6 +71,9 @@ jobs:
           previous=$(gh run list -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
           if [[ "$previous" =~ ^[0-9]+$ ]]; then
             gh run download "$previous" --name Sonur --dir "$RUNNER_TEMP/sonur" || true
+          fi
+          if [[ ! -f "$RUNNER_TEMP/sonur/female1.onnx" ]]; then
+            gh run download 52167811893 --name Sonur --dir "$RUNNER_TEMP/sonur" || true
           fi
           python tools/fetch_sonur.py voice "$RUNNER_TEMP/sonur"
       - uses: actions/upload-artifact@v4
@@ -143,6 +146,7 @@ jobs:
           pyinstaller --noconfirm --clean --windowed --onedir --name Rainy-Explain --collect-all onnxruntime --add-data "out/Rainy-Explain-MN.html;out" --add-binary "ffmpeg.exe;." rainy.py
           Copy-Item voice dist/Rainy-Explain/voice -Recurse
           Copy-Item README.md,THIRD_PARTY.md dist/Rainy-Explain/
+          Copy-Item notices dist/Rainy-Explain/notices -Recurse
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-host
@@ -176,10 +180,10 @@ jobs:
           if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
           & $compiler tools/setup.iss
           if ($LASTEXITCODE) { throw "Compiler failed" }
-          $p=Start-Process release/Rainy-Explain-Studio-4.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          $p=Start-Process release/Rainy-Explain-Studio-5.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed" }
           pip install playwright==1.55.0
-          python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio\Rainy-Explain.exe"
+          python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio 5\Rainy-Explain.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Rainy-Setup

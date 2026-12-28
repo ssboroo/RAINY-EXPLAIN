@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import wave
+from functools import lru_cache
 
 PACK = (Path(sys.executable) if getattr(sys, "frozen", False) else Path(__file__)).resolve().parent / "voice"
 SAMPLE_RATE = 22050
@@ -81,6 +82,7 @@ def text_to_sequence(text):
     return sequence
 
 
+@lru_cache(maxsize=2)
 def _session(path):
     import onnxruntime as ort
     options = ort.SessionOptions()

@@ -9,11 +9,11 @@ function stroke(points,col,w=4){
   ctx.lineWidth=w;ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
   ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
 }
-function typeBlock(t,x,y,maxW,maxH,fs,color,weight=720,align='center',font='Segoe UI'){
+function typeBlock(t,x,y,maxW,maxH,fs,color,weight=700,align='center',font='Segoe UI'){
   if(!t)return;
   let list;
   do{
-    ctx.font=weight+' '+fs+'px "'+font+'",Arial,sans-serif';list=[];let line='';
+    ctx.font=Math.round(weight/100)*100+' '+fs+'px "'+font+'",Arial,sans-serif';list=[];let line='';
     for(const word of t.split(/\s+/)){
       if(line&&ctx.measureText(line+' '+word).width>maxW){list.push(line);line=''}
       line=(line+' '+word).trim();

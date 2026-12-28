@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import os, sys, json, logging, math, wave, subprocess, tempfile, threading, time, secrets, webbrowser, ctypes, shutil, re
-from desktop import sonur
+from desktop import sonur,director
 from narration import spoken
 import yaml
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
@@ -82,7 +82,7 @@ class Movie:
         self.token=secrets.token_hex(12)
         sizes=[r['frames'] for r in rows]
         dims=plan.get('size')
-        if dims not in [[1920,1080],[1080,1920],[1280,720],[720,1280]]:raise ValueError('Хэмжээг шалгана уу.')
+        if dims not in [[1920,1080],[1080,1920],[1280,720],[720,1280],[3840,2160],[2160,3840]]:raise ValueError('Хэмжээг шалгана уу.')
         args=[encoder(),'-v','error','-nostdin','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0']
         if plan.get('voice') or plan.get('bed'):
             sound,sizes=speak(folder,rows,plan,self.bed)
@@ -225,6 +225,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(dumps({'file':key}))
             if n<0 or n>dict(draft=86_000_000,sound=40_000_000).get(op,24_000_000):return self.reply(b'{}',code=413)
             raw=self.rfile.read(n)
+            if op=='models':return self.reply(dumps(director.models()))
+            if op=='storyboard':
+                if len(raw)>65000:raise ValueError('Зохиол хэт урт байна.')
+                return self.reply(dumps(director.plan(json.loads(raw))))
             if op=='samples':
                 p=source_path(json.loads(raw)['file'])
                 if not p.is_file():return self.reply(b'',code=404)
@@ -234,13 +238,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result.stdout if not result.returncode else b'','application/octet-stream')
             if op=='yaml':return self.reply(dumps(decode_yaml(raw)))
             if op=='draft':
-                path=HOME/'draft.json'
+                path=HOME/'draft5.json'
                 with srv.draft_lock:
                     if raw:
                         if not isinstance(json.loads(raw).get('scenes'),list):raise ValueError('Төслийн формат буруу байна.')
                         with tempfile.NamedTemporaryFile(dir=HOME,delete=False) as temp:temp.write(raw)
                         os.replace(temp.name,path)
                         return self.reply(b'{}')
+                    if not path.exists():path=HOME/'draft.json'
                     return self.reply(path.read_bytes() if path.exists() else b'{}')
             if op=='folder':
                 if job.saved and hasattr(os,'startfile'):os.startfile(str(OUTPUT))
@@ -291,6 +296,7 @@ def open_window(url):
     if not webbrowser.open(url):raise RuntimeError('Edge эсвэл Chrome нээгдсэнгүй.')
 def run():
     HOME.mkdir(parents=True,exist_ok=True)
+    if (ROOT.parent/'voice/female1.onnx').is_file():os.environ['RAINY_VOICE_DIR']=str(ROOT.parent/'voice')
     logging.basicConfig(filename=HOME/'studio.log',encoding='utf-8',level=logging.WARNING)
     if not HTML.is_file():raise FileNotFoundError('Програмын файл дутуу байна.')
     srv=ThreadingHTTPServer(('127.0.0.1',0),Handler)

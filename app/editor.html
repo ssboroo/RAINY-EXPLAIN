@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: blob:; img-src 'self' data: blob:; style-src 'unsafe-inline'; frame-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src blob:;">
-<title>Rainy Explain Studio 4</title>
+<title>Rainy Explain Studio 5</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header>
- <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b><small>4</small></div>
+ <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b><small>5</small></div>
 
 
  <div class="divider"></div>
@@ -22,14 +22,21 @@
  <button id="open" data-icon="folder" class="minor">Нээх</button>
  <input hidden id="file" type="file" accept=".json,.rainy,.yaml,.yml,.txt,.md">
  <button id="project" data-icon="save" class="minor">Хадгалах</button>
- <select id="size" aria-label="Нягтрал"><option>1080p</option><option>720p</option></select>
+ <select id="size" aria-label="Нягтрал"><option>1080p</option><option>720p</option><option value="2160p">4K UHD</option></select>
  <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Видео хадгалах</span></button>
 
 </header>
 <main>
 <aside>
-<div class="segments leftSwitch"><button id="storyBtn" aria-pressed="true">Загвар · 133</button><button id="binBtn" aria-pressed="false">Миний медиа</button></div>
-<div id="binPane" hidden>
+<div class="segments leftSwitch"><button id="storyBtn" aria-pressed="true">Зохиол</button><button id="fxTab" aria-pressed="false">Эффект · 90</button><button id="binBtn" aria-pressed="false">Медиа</button></div>
+<div id="fxPane" hidden>
+ <div class="headrow"><h2>Хөдөлгөөн ба эффект</h2><b>90</b></div>
+ <input type="search" id="fxFind" placeholder="Эффект хайх" aria-label="Эффект хайх">
+ <select id="fxFilter" aria-label="Эффектийн ангилал"></select>
+ <p class="hint" id="fxHint">Зураг дээр дарж нэмнэ. Давхарга хэсгээс нарийн тохируулна.</p>
+ <div id="fxGrid"></div>
+</div>
+<div id="binPane"  hidden>
  <div class="headrow"><h2>Медиа сан</h2><button class="link" id="newFilm">Шинэ эвлүүлэг</button></div>
  <button id="bring"><b>+</b>Файл оруулах<small>Видео, зураг, дуугаа энд чирнэ үү</small></button>
  <input type="file" id="bringInput" hidden multiple accept="video/mp4,video/webm,video/quicktime,audio/*,image/jpeg,image/png,image/webp">
@@ -40,8 +47,9 @@
  <div class="headrow"><h2>Зохиол</h2><button id="example" class="link">Жишээ эх</button><button id="intro" class="link">Бэлэн төсөл</button></div>
  <textarea id="prompt" maxlength="5000" rows="4" placeholder="Эхээ энд бичээрэй. Өгүүлбэр бүрд тохирох дүрслэл сонгоно."></textarea>
  <div class="segments" id="sourceMode"><button id="auto" aria-pressed="true" data-icon="stars">AI сонгох</button><button id="manual" aria-pressed="false">Миний сонголт</button></div>
- <div id="picks" hidden></div>
- <button id="generate" class="primary" data-icon="clap">Үзэгдэл үүсгэх</button>
+ <div id="directorLine"><select id="direction" aria-label="Дүрслэлийн хэв маяг"><option value="auto">Ухаалаг найруулга</option><option value="clean">Цэвэр загвар</option><option value="info">Инфографик</option><option value="title">Хөдөлгөөнт текст</option></select><button class="link" id="outlineBtn">Төлөвлөх</button></div>
+ <label id="localWrap" hidden>Дотоод AI<select id="localAI"><option value="">Суурилагдсан загвар</option></select></label><div id="picks" hidden></div>
+ <button id="generate" class="primary" data-icon="clap">Видео үүсгэх</button>
  <div class="heading"><h2>Загварууд</h2><b id="count">133</b><button class="link" id="clearPicks" hidden>Цэвэрлэх</button></div>
   <div class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Нэр, сэдэв, дугаараар хайх" aria-label="Загвар хайх"></div>
   <select id="cat" aria-label="Ангилал"></select>
@@ -63,7 +71,7 @@
  <div class="tabs"><button id="clipTab" aria-pressed="false">Клип</button><button id="sceneTab" aria-pressed="true">Үзэгдэл</button><button id="layerTab" aria-pressed="false">Давхарга</button><button id="soundTab" aria-pressed="false">Дуу, хадмал</button></div>
  <div class="ins" id="clipPane" hidden>
  <div class="headrow"><h2 id="clipTitle">Клип сонгоно уу</h2><button class="link" id="resetFX">Сэргээх</button></div>
- <div id="clipEmpty" class="hint">«Миний медиа» хэсгээс бичлэг нэмээд доод мөрөнд дарж сонгоно уу.</div>
+ <div id="clipEmpty" class="hint">«Медиа» хэсгээс бичлэг нэмээд доод мөрөнд дарж сонгоно уу.</div>
  <div id="clipProps" hidden>
   <div class="headrow act"><button id="copyCut">Хувилах</button><button id="splitCut">Хуваах</button><button id="deleteCut">Устгах</button></div>
   <div class="pair"><label>Зам<select id="cLane"></select></label><label>Эхлэх · сек<input id="cStart" type="number" min="0" max="899.96" step=".01"></label><label>Үргэлжлэх · сек<input id="cLen" type="number" step=".01" min=".033" max="900"></label><label class="cvTime">Эх файлаас · сек<input id="cOff" type="number" step=".01" min="0" max="86400"></label></div>
@@ -94,7 +102,7 @@
  <div id="scenePane" class="ins">
    <div class="row"><h2 id="sceneNo">Үзэгдэл 01</h2><button id="original">Анхны эх</button></div>
    <label for="kind">Дүрслэл</label>
-   <select id="kind"><option value="template">Сангийн загвар</option><option value="motion">Хөдөлгөөнт гарчиг</option><option value="lesson">Хичээлийн самбар</option><option value="science">Шинжлэх ухаан</option><option value="stick">Хүүхэлдэйн хөтлөгч</option><option value="chart">Тоон үзүүлэлт</option><option value="photo">Миний зураг</option><option value="show">Загварын эвлүүлэг</option><option value="aurora">Гэрэлт дэвсгэр</option></select>
+   <select id="kind"><option value="template">Сангийн загвар</option><option value="motion">Хөдөлгөөнт гарчиг</option><option value="lesson">Хичээлийн самбар</option><option value="science">Шинжлэх ухаан</option><option value="stick">Хүүхэлдэйн хөтлөгч</option><option value="chart">Тоон үзүүлэлт</option><option value="photo">Миний зураг</option><option value="show">Загварын эвлүүлэг</option><option value="designed">Хөдөлгөөнт зураглал</option><option value="aurora">Гэрэлт дэвсгэр</option></select>
    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
    <button id="attach" class="minor" hidden>Зураг сонгох</button>
    <label for="title">Гарчиг</label><input id="title" maxlength="88" class="input">
@@ -104,10 +112,10 @@
 
  <div class="subhead">Загварын хэсэг</div>
  <div class="pair"><label>Эхлэх %<input id="clipStart" type="number" min="0" max="99" step=".1"></label><label>Дуусах %<input id="clipEnd" type="number" min="1" max="100" step=".1"></label></div>
- <div id="cuts"></div>\n <div id="suggest" class="row"></div>
+ <div id="cuts"></div> <div id="suggest" class="row"></div>
  <label class="check"><input type="checkbox" id="hideLabels"> Жишээ бичвэрийг нуух</label>
  <details id="inText"><summary>Дүрсэн дээрх бичвэр</summary><div class="hint">Кадраа сонгоод харагдаж буй бичвэрийг засна.</div><div id="textBank"></div></details>
- <label>Шилжилт<select id="transition"><option value="cut">Шууд</option><option value="fade">Харлуулж солих</option><option value="swipe">Хөшиг</option><option value="zoom">Ойртох</option></select></label>
+ <div id="directorInfo" class="hint"></div><label>Шилжилт<select id="transition"><option value="cut">Шууд</option><option value="fade">Харлуулж солих</option><option value="swipe">Хөшиг</option><option value="zoom">Ойртох</option></select></label>
  <details><summary>Дүрсний тохиргоо</summary><div class="pair"><label>Томрол %<input id="baseScale" type="number" min="25" max="300"></label><label>Дэвсгэр<input type="color" id="baseBG"></label><label>Хэвтээ %<input id="baseX" type="number" min="-100" max="100"></label><label>Босоо %<input id="baseY" type="number" min="-100" max="100"></label></div>
  <label>Гэрэл<input type="range" id="bright" min="20" max="200"></label><label>Өнгөний ханалт<input type="range" id="sat" min="0" max="230"></label>
  <label class="check"><input id="simple" type="checkbox"> Хөнгөн горим</label></details><div id="mode" class="hint"></div>
@@ -115,7 +123,7 @@
  <div class="ins" id="layerPane" hidden>
   <div class="headrow"><h2>Давхаргууд</h2><span id="layerCount"></span></div>
   <div id="stack"></div>
-  <div id="properties" hidden>
+  <div id="properties" hidden><div id="fxControls" hidden></div>
     <div class="headrow" id="layerActions"><button id="upLayer">Дээш</button><button id="downLayer">Доош</button><button id="dupeLayer">Хувилах</button><button id="delLayer">Устгах</button></div>
     <label id="textField">Бичвэр<textarea rows="3" id="layerText" maxlength="320"></textarea></label>
     <div class="pair" id="fontFields"><label>Үсэг<select id="font"><option>Segoe UI</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Consolas</option><option>Times New Roman</option></select></label><label>Хэмжээ<input id="fontSize" type="number" min="12" max="260"></label><label>Зэрэгцүүлэлт<select id="align"><option value="center">Төвд</option><option value="left">Зүүн</option><option value="right">Баруун</option></select></label><label class="check"><input type="checkbox" id="bold"> Тод</label></div>
@@ -124,7 +132,7 @@
     <label>Хөдөлгөөн<select id="anim"><option value="hold">Хөдөлгөөнгүй</option><option value="rise">Дээш гарах</option><option value="pop">Томорч гарах</option><option value="slide">Хажуугаас орох</option><option value="fade">Аажмаар тодрох</option><option value="type">Үсэг дараалан</option></select></label>
     <div class="pair"><label>Эхлэх · сек<input id="lin" type="number" step=".1" min="0" max="90"></label><label>Дуусах · сек<input id="lout" type="number" step=".1" min="0" max="90"></label></div>
     <label id="mediaCut" hidden>Файлаас эхлэх · сек<input id="trim" type="number" step=".1" min="0" max="7200"></label>
-    <button class="minor" id="keyframe">◇ Хөдөлгөөний цэг нэмэх</button><div id="keys"></div>
+    <label>Хөдөлгөөний муруй<select id="curve"><option value="linear">Шугаман</option><option value="ease">Зөөлөн</option><option value="out">Удаашрах</option><option value="in">Хурдасгах</option><option value="hold">Алхмаар</option></select></label><button class="minor" id="keyframe">◇ Хөдөлгөөний цэг нэмэх</button><div id="keys"></div>
   </div>
   <p class="hint">Дүрсийг чирж байрлуулна. Булангаас нь хэмжээг өөрчилж, дээд бариулаар эргүүлнэ.</p>
  </div>
@@ -139,9 +147,9 @@
     <div class="subhead">Нэмэлт дуу</div><button id="addAudio" class="minor" data-icon="audio">Дуу оруулах</button><input id="soundInput" type="file" accept="audio/*" hidden>
     <div id="audioProps" hidden><div id="audioName"></div><label>Түвшин<input id="bgVol" type="range" min="0" max="150"></label>
       <div class="pair"><label>Видеонд орох · с<input id="audioStart" type="number" step=".1" min="0" max="900"></label><label>Эх файлаас · с<input id="audioTrim" type="number" step=".1" min="0" max="7200"></label></div><label>Үргэлжлэх · с<input id="audioLength" type="number" min=".1" step=".1" max="900"></label><button id="clearAudio">Дууг хасах</button></div>
-    <p class="hint">Эх, төгсгөлд дуу зөөлөн шилжинэ. Бичлэгийг дуутай нь оруулахдаа «Миний медиа» хэсгийг ашиглаарай.</p>
+    <p class="hint">Эх, төгсгөлд дуу зөөлөн шилжинэ. Бичлэгийг дуутай нь оруулахдаа «Медиа» хэсгийг ашиглаарай.</p>
    </div>
-   <div class="subhead">Бусад формат</div> <select id="format" aria-label="Нэмэлт формат"><option value="">Бусад формат</option><option value="srt">Хадмал · SRT</option><option value="open">OpenVibeCut · JSON</option><option value="gve">GVE · TSX</option><option value="cue">CueStudio · JSON</option><option value="blen">Blen · MD</option></select>
+   <div class="subhead">Бусад формат</div> <select id="format" aria-label="Нэмэлт формат"><option value="">Бусад формат</option><option value="webfilm">Code Video Lab · HTML</option><option value="kyne">Kyne · Гарчиг</option><option value="srt">Хадмал · SRT</option><option value="open">OpenVibeCut · JSON</option><option value="gve">GVE · TSX</option><option value="cue">CueStudio · JSON</option><option value="blen">Blen · MD</option></select>
 
  </div>
 </section>
@@ -163,9 +171,10 @@
  </div>
  <div id="grip" title="Чирж өндрийг өөрчилнө"></div><div id="tracks"><div id="strip"><div id="ruler"></div><div id="filmTracks"></div><nav id="reel" aria-label="Үзэгдлийн дараалал"></nav><div id="lanes"></div><div id="playhead"></div></div></div>
 </footer>
+<dialog id="outline"><div class="headrow"><h2>Үзэгдлээ төлөвлөх</h2><button class="minor" id="closeOutline">Хаах</button></div><p class="hint">Эхээ засаж, дүрслэлээ сольж болно. Доорх товчоор төслийн үзэгдлүүдийг шинэчилнэ.</p><div id="storyRows"></div><div class="headrow"><b id="planSize"></b><button class="primary" id="applyPlan">Видео үүсгэх</button></div></dialog>
 <dialog id="help">
  <div class="headrow"><h2>Загвараар видео хийх</h2><button id="closeHelp" class="minor">Хаах</button></div>
- <p><b>Бичлэг эвлүүлэх</b></p><p>«Миний медиа» дотор «Шинэ эвлүүлэг» дарж файл оруулна. Бичлэгийг V зам, дууг A зам дээр чирнэ. Клипийн захыг чирж тайраарай. Давхарлахдаа дээд замыг ашиглана. «Клип» хэсэгт дуу салгах, хурд, маск, өнгө ба хөдөлгөөнийг засна. Хоёр замыг давхардуулж дээд клипийн орох хугацааг нэмбэл дүрс зөөлөн солигдоно. «Сонсох» дарж дууг шалгана.</p><p><b>Загвараар эхлэх</b></p><ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>Загвар бүрд нэг мөр бичвэл оруулсан дарааллаар таарна. «AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын + дээр дарааллаар нь дарна.</li><li>«Үзэгдэл үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
+ <p><b>Эхээс видео үүсгэх</b></p><p>«Зохиол» хэсэгт монгол эхээ оруулаад «Төлөвлөх» дарна. Мөр бүрийн эх, дүрслэлийг шалгаад «Видео үүсгэх» дарна. Шууд үүсгэх бол зүүн талын товчийг ашиглана. Загвараа өөрөө сонгохдоо + товчийг дарааллаар нь дарна. «Эффект» хэсгийн дүрс дээр дарж хөдөлгөөн нэмж, давхаргыг сонгоод өнгө, бичвэр, хугацаа, цэгээ өөрчилнө. «Видео хадгалах» товч MP4 гаргана.</p><p><b>Бичлэг эвлүүлэх</b></p><p>«Медиа» дотор «Шинэ эвлүүлэг» дарж файл оруулна. Бичлэгийг V зам, дууг A зам дээр чирнэ. Клипийн захыг чирж тайраарай. Давхарлахдаа дээд замыг ашиглана. «Клип» хэсэгт дуу салгах, хурд, маск, өнгө ба хөдөлгөөнийг засна. Хоёр замыг давхардуулж дээд клипийн орох хугацааг нэмбэл дүрс зөөлөн солигдоно. «Сонсох» дарж дууг шалгана.</p><p><b>Загвараар эхлэх</b></p><ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>Загвар бүрд нэг мөр бичвэл оруулсан дарааллаар таарна. «AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын + дээр дарааллаар нь дарна.</li><li>«Видео үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
  <p>Зай авах товчоор тоглуулна. Ctrl Z буцаана. Ctrl S төсөл хадгална. S товчоор үзэгдэл хуваана.</p>
  <button id="try" class="primary">Танилцуулгын төсөл нээх</button>
 </dialog>

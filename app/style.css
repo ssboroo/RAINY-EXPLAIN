@@ -204,3 +204,24 @@ footer{position:relative}
 #help{max-height:80vh;overflow:auto}
 @media(max-width:1400px){.tools button{padding:5px 6px;font-size:11px}.tools{gap:1px}#zoom{width:60px}.controls{gap:6px}}
 @media(max-height:815px){:root{--foot:198px}#storyPane{gap:5px}#prompt{height:62px}#bring{min-height:85px}}
+.leftSwitch button{min-width:0;padding:6px 3px;flex:1 0 auto}
+#fxPane{min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
+#fxGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;overflow:auto;min-height:128px;padding:2px 4px 12px}
+.fxCard{padding:0;display:block;text-align:left;white-space:normal;font-size:12px}
+.fxCard canvas{width:100%;display:block;border-radius:7px;background:#181735}
+.fxCard strong{display:block;margin:6px 2px;font-weight:540}
+.fxCard:hover canvas{outline:2px solid var(--ac)}
+#fxControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;background:#21202d;padding:11px;border-radius:10px;margin:4px 0 12px}
+#fxControls :is(.whole,h2){grid-column:1/-1}
+#fxControls h2{margin-bottom:10px;color:#c5b8ff}
+#fxControls input[type=checkbox]{margin:5px}
+#directorLine{display:flex;align-items:center;gap:6px}#directorLine select{padding:6px;font-size:12px}
+#directorInfo:empty{display:none}
+#outline{color:inherit;background:var(--base);width:min(890px,93vw);border-radius:16px;padding:22px;max-height:90vh;border:1px solid #383845}
+#outline::backdrop{background:#050810aa;backdrop-filter:blur(6px)}
+#storyRows{max-height:56vh;overflow:auto;margin:12px 0}
+#storyRows>div{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(160px,32%);gap:9px;align-items:center;border-top:1px solid #343642;padding:10px 0}
+#storyRows b,#planSize{color:var(--ac)}
+#outline .primary{width:auto;padding:10px 24px}
+#outline .hint{margin-top:10px}
+@media(max-height:830px){#directorLine select{padding:3px 5px}#directorLine button{padding:3px}#storyPane{gap:4px}}

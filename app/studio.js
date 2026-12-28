@@ -6,6 +6,7 @@ function jump(time){
   stop();delete $('play').dataset.first;return paint(bound(time,0,timing().duration)).catch(report);
 }
 function update(reset=false){
+  transitionMemo=null;
   stop();if(reset)invalidate();reel();persist();
   const p=timing(),c=p.clips[pos];jump(bound(clock,c.start,tab==='clip'?p.duration:c.end-.001));
 }
@@ -29,9 +30,9 @@ function showLayers(){
     row.append(button(layerName(o),()=>pickLayer(i)),button(o.hidden?'Харуулах':'Нуух',()=>{remember();o.hidden=!o.hidden;showLayers();update()}));
     $('stack').prepend(row);
   });
-  $('properties').hidden=!l;
+  $('properties').hidden=!l;fxForm(l);
   if(!l)return;
-  $('mediaCut').hidden=l.type!=='video';$('colorBox').hidden=!!l.src;
+  $('mediaCut').hidden=l.type!=='video';$('colorBox').hidden=!!l.src||l.type==='fx';
   for(let id of ['textField','fontFields','plateField'])$(id).hidden=l.type!=='text';
   fields({...l,...pose(l,localTime())},layerFields);
   $('keys').replaceChildren();
@@ -39,7 +40,7 @@ function showLayers(){
     $('keys').append(button(k.t+' с',()=>jump(timing().clips[pos].start+k.t)),button('×',()=>{remember();l.keys.splice(l.keys.indexOf(k),1);showLayers();update()}));
   }
 }
-function layerName(l){return l.type==='text'?l.layerText.slice(0,45):layerNames[l.type]}
+function layerName(l){if(l.type==='fx')return fxMap.get(l.fx)?.mn||'Эффект';if(l.type==='art')return artNames[l.art];return l.type==='text'?l.layerText.slice(0,45):layerNames[l.type]}
 function insertLayer(type,more={}){
   let s=scenes[pos];if(s.layers?.length>=40)return notice('Нэг үзэгдэлд 40 давхарга нэмнэ.');
   remember();(s.layers??=[]).push(createLayer(type,s.duration,more));
@@ -75,6 +76,7 @@ function syncPanel(){
     }
     $('cuts').append(button('Бүтэн',()=>{remember();s.part=[0,1];go(pos,true,false)}));
   }
+  $('directorInfo').textContent=s.kind==='designed'?'Зураглал · '+s.layers.length+' давхарга. Дүрс дээр дарж засаарай.':'';
   $('textBank').replaceChildren();$('suggest').replaceChildren();
   if(s.text)for(let hit of rankParts(s.text).filter(x=>x.ok).slice(0,3)){
     let b=button('#'+hit.r.i+' '+hit.r.title,()=>choose(hit.r,true));b.title=hit.r.title;$('suggest').append(b);
@@ -319,6 +321,7 @@ function bindStudio(){
       if(key in layerFields&&l){
         let val=readFields({[key]:raw},{[key]:layerFields[key]})[key];
         let target=l.keys.length&&key in shapeFields?addKey(l,localTime()):l;target[key]=val;
+        if(key==='layerText')l.linked=false;
         if(key==='layerText'&&l.role){
           s.title=val.slice(0,88);s.autoTitle=false;$('title').value=$('name').textContent=s.title;
         }

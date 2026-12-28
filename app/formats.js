@@ -1,5 +1,5 @@
 // Read data only. Never execute imported JavaScript, Python, TSX, SVG or paths.
-const modes={show:'Загварын эвлүүлэг',aurora:'Гэрэлт дэвсгэр',template:'Сангийн загвар',motion:'Хөдөлгөөнт гарчиг',lesson:'Хичээлийн самбар',science:'Шинжлэх ухаан',stick:'Хүүхэлдэйн хөтлөгч',chart:'Тоон үзүүлэлт',photo:'Миний зураг'};
+const modes={designed:'Хөдөлгөөнт зураглал',show:'Загварын эвлүүлэг',aurora:'Гэрэлт дэвсгэр',template:'Сангийн загвар',motion:'Хөдөлгөөнт гарчиг',lesson:'Хичээлийн самбар',science:'Шинжлэх ухаан',stick:'Хүүхэлдэйн хөтлөгч',chart:'Тоон үзүүлэлт',photo:'Миний зураг'};
 function shortTitle(t){
   const first=sentences(String(t))[0]||'';
   if(first.length<=84)return first.replace(/[.]$/,'');
@@ -55,7 +55,7 @@ function fromData(d){
   }
   if(!Array.isArray(d?.scenes))throw Error('Үзэгдлийн жагсаалт олдсонгүй.');
   return d.scenes.flatMap((s,i)=>{
-    if([2,3,4].includes(d.rainy)){
+    if([2,3,4,5].includes(d.rainy)){
       const it=item(s.text,s.kind,s.title,s.duration,s.id,s.photo);
       if(Array.isArray(s.part)&&s.part.length===2&&s.part.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&s.part[0]<s.part[1])it.part=s.part;
       return d.rainy>=3?readExtras(it,s):it;
@@ -75,7 +75,7 @@ async function readFile(file){
   const src=await file.text(),name=file.name.toLowerCase();
   if(/\.(json|rainy)$/.test(name)){
     const d=JSON.parse(src);
-    return {...(d.rainy>=3?d:{}),rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:[2,3,4].includes(d.rainy)?String(d.prompt||''):'',captions:d.captions!==false};
+    return {...(d.rainy>=3?d:{}),rows:fromData(d),aspect:d.aspect||(d.height>d.width?'9:16':'16:9'),prompt:[2,3,4,5].includes(d.rainy)?String(d.prompt||''):'',captions:d.captions!==false};
   }
   if(/\.ya?ml$/.test(name)){
     if(!native)throw Error('YAML зохиолыг Windows програмаас нээнэ үү.');
@@ -112,6 +112,8 @@ function toGve(){
   'export default function Film(){const t=useTime();const s=cards.find(x=>t<x.end)??cards[cards.length-1];const opacity=Math.max(0,Math.min(1,(t-s.start)*3));return <div class="absolute inset-0" style={{backgroundColor:"#101628"}}><h1 class="absolute text-[70px] font-semibold" style={{x:80,y:'+Math.round(h*.28)+',width:'+(w-160)+',color:"#bfa6ff",opacity}}>{s.title}</h1><p class="absolute text-[44px]" style={{x:80,y:'+Math.round(h*.54)+',width:'+(w-160)+',color:"#ffffff",opacity}}>{s.copy}</p></div>}\n';
 }
 function sideFormat(f){
+  if(f==='webfilm')exportPlayer();
+  if(f==='kyne')exportKyne();
   if(f==='open')download(JSON.stringify(toOpen(),null,2),'Rainy-OpenVibeCut.json');
   if(f==='gve')download(toGve(),'Rainy-GVE.tsx','text/plain');
   if(f==='blen')download('# Rainy Explain\n\n'+scenes.map((s,i)=>'## '+(i+1)+'. '+s.title+'\n\n**On screen:** '+modes[s.kind]+'\n\n'+s.text).join('\n\n'),'Rainy-Script.md','text/markdown');

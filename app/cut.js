@@ -67,6 +67,7 @@ function clearFilmCache(){
   clipMedia.clear();paintMedia.clear();thumbs.clear();samples.clear();focusId='';
 }
 function selectBin(v){
+  closeFX();
   $('storyPane').hidden=v;$('binPane').hidden=!v;
   $('storyBtn').setAttribute('aria-pressed',!v);$('binBtn').setAttribute('aria-pressed',v);
   if(v)drawBin();
