@@ -1,7 +1,7 @@
-name: Rainy Explain Studio 5 · Windows
+name: Rainy Explain Studio 6 · Windows
 on:
   push:
-    branches: [build/rainy-studio-5-mn]
+    branches: [build/rainy-studio-6-mn]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,28 @@ jobs:
         with:
           name: Editor
           path: out/
+  workspace:
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Editor
+          path: out
+      - run: |
+          pip install playwright==1.55.0
+          python -u tests/studio6.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: StudioQA
+          path: StudioQA/
   scenes:
+    if: "!contains(github.event.head_commit.message, '[ui-only]')"
     needs: bundle
     strategy:
       fail-fast: false
@@ -58,6 +79,7 @@ jobs:
           name: Frames-${{ strategy.job-index }}
           path: checks/
   voice:
+    if: "!contains(github.event.head_commit.message, '[ui-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,7 +95,7 @@ jobs:
             gh run download "$previous" --name Sonur --dir "$RUNNER_TEMP/sonur" || true
           fi
           if [[ ! -f "$RUNNER_TEMP/sonur/female1.onnx" ]]; then
-            gh run download 52167811893 --name Sonur --dir "$RUNNER_TEMP/sonur" || true
+            gh run download 52223286688 --name Sonur --dir "$RUNNER_TEMP/sonur" || true
           fi
           python tools/fetch_sonur.py voice "$RUNNER_TEMP/sonur"
       - uses: actions/upload-artifact@v4
@@ -82,7 +104,7 @@ jobs:
           path: voice/
           retention-days: 2
   package:
-    needs: [scenes,windows]
+    needs: [scenes,windows,workspace]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -180,10 +202,10 @@ jobs:
           if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
           & $compiler tools/setup.iss
           if ($LASTEXITCODE) { throw "Compiler failed" }
-          $p=Start-Process release/Rainy-Explain-Studio-5.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          $p=Start-Process release/Rainy-Explain-Studio-6.0-x64-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed" }
           pip install playwright==1.55.0
-          python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio 5\Rainy-Explain.exe"
+          python -u tests/native.py "$env:LOCALAPPDATA\Programs\Rainy Explain Studio 6\Rainy-Explain.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Rainy-Setup

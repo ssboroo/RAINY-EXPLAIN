@@ -49,7 +49,17 @@ def speak(folder,rows,plan,bed=b''):
                 clip_samples=np.frombuffer(raw,dtype='<i2')
                 samples[slot*3:slot*3+len(clip_samples)]=clip_samples*gain
             mix=base[offset:offset+len(samples)]
-            samples[:len(mix)]+=mix
+            if raw and plan.get('duck') and gain:
+                # A 10ms follower, lookahead and slow release under narration.
+                for j in range(0,len(mix),220):
+                    peak=np.max(np.abs(samples[j:j+1764]))
+                    level=max(.22,1-min(1,peak/1800)*.78)
+                    if not j:env=1.0
+                    end=env+(level-env)*(.45 if level<env else .035)
+                    n=min(220,len(mix)-j)
+                    samples[j:j+n]+=mix[j:j+n]*np.linspace(env,end,n)
+                    env=end
+            else:samples[:len(mix)]+=mix
             offset+=len(samples)
             out.writeframes(np.clip(samples,-32768,32767).astype('<i2').tobytes())
     return audio,frames
@@ -83,11 +93,12 @@ class Movie:
         sizes=[r['frames'] for r in rows]
         dims=plan.get('size')
         if dims not in [[1920,1080],[1080,1920],[1280,720],[720,1280],[3840,2160],[2160,3840]]:raise ValueError('Хэмжээг шалгана уу.')
-        args=[encoder(),'-v','error','-nostdin','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0']
+        fps=60 if plan.get('fps')==60 else 30
+        args=[encoder(),'-v','error','-nostdin','-f','image2pipe','-framerate',str(fps),'-vcodec','mjpeg','-i','pipe:0']
         if plan.get('voice') or plan.get('bed'):
             sound,sizes=speak(folder,rows,plan,self.bed)
             args+=['-i',str(sound),'-c:a','aac','-b:a','128k']
-        self.frames=sum(sizes)
+        self.frames=sum(sizes)*(fps//30)
         args+=['-vf','scale=%s:%s'%tuple(dims),'-c:v','libx264','-crf','17','-preset','veryfast','-threads','4','-pix_fmt','yuv420p','-movflags','+faststart',str(self.out)]
         self.proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         return dict(token=self.token,counts=sizes)
@@ -238,13 +249,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result.stdout if not result.returncode else b'','application/octet-stream')
             if op=='yaml':return self.reply(dumps(decode_yaml(raw)))
             if op=='draft':
-                path=HOME/'draft5.json'
+                path=HOME/'draft6.json'
                 with srv.draft_lock:
                     if raw:
                         if not isinstance(json.loads(raw).get('scenes'),list):raise ValueError('Төслийн формат буруу байна.')
                         with tempfile.NamedTemporaryFile(dir=HOME,delete=False) as temp:temp.write(raw)
                         os.replace(temp.name,path)
                         return self.reply(b'{}')
+                    if not path.exists():path=HOME/'draft5.json'
                     if not path.exists():path=HOME/'draft.json'
                     return self.reply(path.read_bytes() if path.exists() else b'{}')
             if op=='folder':

@@ -12,9 +12,9 @@ function update(reset=false){
 }
 function pane(name){
   tab=name;
-  for(let k of ['scene','layer','sound','clip']){
+  for(let k of ['scene','layer','sound','clip','space']){
     $(k+'Tab').setAttribute('aria-pressed',name===k);$(k+'Pane').hidden=name!==k;
-  }syncHandles();
+  }syncHandles();Space.ui(true);
 }
 function pickLayer(i){
   chosen=i;pane('layer');showLayers();reel();
@@ -199,7 +199,7 @@ function split(){
   if(f*s.duration<1||s.duration-d<1||scenes.length>=limit)return notice('Хоёр талд тус бүр нэг секунд үлдэхээр хугацааг сонгоно уу.');
   remember();
   let right=structuredClone(s),[a,b]=s.part||[0,1],m=a+(b-a)*f;
-  s.part=[a,m];right.part=[m,b];right.transition='cut';
+  Space.split(s,right,d);s.part=[a,m];right.part=[m,b];right.transition='cut';
   right.duration=roundTime(s.duration-d);s.duration=d;
   let gaps=[...s.text.matchAll(/\s+/g)].map(m=>m.index),idx=gaps.sort((a,b)=>Math.abs(a-s.text.length*f)-Math.abs(b-s.text.length*f))[0]??s.text.length;
   right.text=s.text.slice(idx).trim();s.text=s.text.slice(0,idx);
@@ -238,7 +238,7 @@ async function soundPlan(p){
   }
   let soundtrack=await mixFilm(p,base);
   if(soundtrack)await api('sound',new Uint8Array(soundtrack.buffer));
-  return {rows:p.rows,voice:$('voice').checked,rate:+$('rate').value,voiceVol:+$('voiceVol').value,bed:!!soundtrack,size:dimensions()};
+  return {fps:+$('fps').value,duck:$('duck').checked,rows:p.rows,voice:$('voice').checked,rate:+$('rate').value,voiceVol:+$('voiceVol').value,bed:!!soundtrack,size:dimensions()};
 }
 function fileData(file){
   return new Promise((ok,fail)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=fail;r.readAsDataURL(file)});
@@ -330,7 +330,7 @@ function bindStudio(){
       else if(key==='clipStart'||key==='clipEnd'){
         let a=bound(+$('clipStart').value,0,99),b=bound(+$('clipEnd').value,a+.1,100);s.part=[a/100,b/100];
       }
-      update(['rate','voice','voiceVol','audioStart','audioLength','audioTrim','bgVol'].includes(key));
+      update(['duck','rate','voice','voiceVol','audioStart','audioLength','audioTrim','bgVol'].includes(key));
     };
     el.onchange=()=>{if(key in layerFields)showLayers();if(key.startsWith('clip'))syncPanel();before=null};
   }

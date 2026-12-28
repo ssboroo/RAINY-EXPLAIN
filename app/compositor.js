@@ -3,7 +3,7 @@ const layerNames={fx:'Эффект',art:'Дүрслэл',text:'Бичвэр',ima
 const shapeFields={lx:50,ly:45,lw:32,lh:32,angle:0,alpha:100};
 const layerFields={curve:'linear',...shapeFields,layerText:'Таны бичвэр',font:'Segoe UI',fontSize:84,bold:true,align:'center',layerColor:'#ffffff',plate:false,anim:'rise',lin:0,lout:5,trim:0};
 const baseFields={baseScale:100,baseX:0,baseY:0,baseBG:'#090b16',bright:100,sat:100,transition:'cut',hideLabels:false};
-const options={capAt:'auto',capSize:49,capColor:'#ffffff',rate:'1',voice:true,voiceVol:100,bgVol:30,audioStart:0,audioTrim:0,audioLength:10,size:'1080p',projectName:'Миний видео'};
+const options={fps:'30',duck:false,capAt:'auto',capSize:49,capColor:'#ffffff',rate:'1',voice:true,voiceVol:100,bgVol:30,audioStart:0,audioTrim:0,audioLength:10,size:'1080p',projectName:'Миний видео'};
 let media={},bed=null,chosen=-1,tab='scene',cache=new Map(),audioCache,posters=[],paintToken=0;
 function readFields(source,defaults){
   const result={};
@@ -29,6 +29,7 @@ function createLayer(type,duration,more={}){
 }
 function readExtras(it,s){
   Object.assign(it,readFields(s,baseFields),{custom:!!s.custom,autoTitle:!!s.autoTitle,edits:{},layers:[]});
+  if(s.spatial)it.spatial=Space.parse(s.spatial);
   it.title=String(s.title??it.title).slice(0,88);
   for(let [k,v] of Object.entries(s.edits||{}).slice(0,500))if(typeof v==='string'&&k!=='__proto__')it.edits[k]=v.slice(0,220);
   for(const l of s.layers||[]){
@@ -168,7 +169,7 @@ function baseStart(s,w,h){
 }
 function finishFrame(s,t,clip,w,h,subt){
   ctx.restore();
-  composeFilm(clock,w,h);
+  composeFilm(clock,w,h);Space.overlay(w,h);
   const lead=(s.layers||[]).find(l=>l.role==='copy');
   if(!lead&&s.kind==='template'&&s.title&&s.title!==data.catalog[s.id-1]?.title&&(!s.autoTitle||!$('captions').checked)){
     const layer=createLayer('text',clip.dur,{layerText:s.title,ly:12,lw:83,lh:15,plate:true,fontSize:54,anim:'slide'});

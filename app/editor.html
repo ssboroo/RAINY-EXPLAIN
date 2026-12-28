@@ -1,22 +1,23 @@
 <!doctype html>
 <html lang="mn">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: blob:; img-src 'self' data: blob:; style-src 'unsafe-inline'; frame-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src blob:;">
-<title>Rainy Explain Studio 5</title>
+<title>Rainy Explain Studio 6</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header>
- <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b><small>5</small></div>
+ <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#a995ff"/><path d="M11 11h12a7 7 0 0 1 0 14l6 6h-8l-6-8.4V30h-4Z" fill="#20183f"/><path d="M17 14v8l7-4Z" fill="#c8baff"/></svg>Rainy <b>Explain</b><small>6</small></div>
 
 
  <div class="divider"></div>
  <input id="projectName" value="Миний видео" aria-label="Төслийн нэр" maxlength="72">
  <button class="icon" id="undo" title="Буцаах · Ctrl Z" aria-label="Буцаах" data-icon="undo"></button>
  <button class="icon" id="redo" title="Дахин хийх · Ctrl Y" aria-label="Дахин хийх" data-icon="redo"></button>
- <button id="guide" title="Хэрхэн ашиглах вэ?" data-icon="help">Заавар</button>
+ <button id="keyHelp" title="Товчлол · F1" aria-label="Товчлол">⌨<span>Товчлол</span></button><button id="guide" title="Хэрхэн ашиглах вэ?" data-icon="help">Заавар</button>
  <span class="local"><i></i><span id="localLabel">Офлайн</span></span>
  <button id="new" data-icon="new">Шинэ</button>
  <button id="open" data-icon="folder" class="minor">Нээх</button>
@@ -57,22 +58,23 @@
 
 </div></aside>
 <article>
- <div class="bar"><div><small id="group">Загвар ачаалж байна…</small><h1 id="name">Rainy Explain</h1></div>
- <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div></div>
+ <div class="bar"><button id="leftDock" class="dock" title="Сан нээх / хаах" aria-label="Зүүн самбар">◧</button><div class="sceneCaption"><small id="group">Загвар ачаалж байна…</small><h1 id="name">Rainy Explain</h1></div>
+ <div class="segments"><button id="wide" aria-pressed="true">16:9</button><button id="tall" aria-pressed="false">9:16</button></div><button id="rightDock" class="dock" title="Засвар нээх / хаах" aria-label="Баруун самбар">◨</button></div>
  <div id="stage"><div id="safe" hidden></div><div id="filmHandles" hidden><i id="filmSize"></i></div>
    <canvas width="1920" height="1080" id="screen" aria-label="Видеоны урьдчилсан дүрслэл"></canvas>
    <div id="handles" hidden><i data-resize="1"></i><i data-rotate="1"></i></div>
-   <div id="message" role="status">Хөдөлгүүр ачаалж байна…</div>
+   <div id="pivot3" hidden></div><div id="message" role="status">Хөдөлгүүр ачаалж байна…</div>
  </div>
  <div class="controls"><button id="prevFrame" title="Нэг кадр ухрах">◀</button><button id="start" title="Эхлэл" data-icon="start"></button><button id="play" aria-label="Тоглуулах" disabled>▶</button><button id="nextFrame" title="Нэг кадр урагшлах">▶</button><span id="current">00:00</span><input type="range" min="0" max="20" value="0" step=".01" id="seek" aria-label="Хугацаа"><span id="total">00:20</span><button id="listen" hidden>▷ Сонсох</button><button id="full" data-icon="full" title="Дүүрэн дэлгэц"></button></div>
  <div class="row foot"><span id="note" role="status">Зураг дээр дарж загвар солино. + дарж дараагийн загвараа сонгоно.</span><button id="folder" hidden>Хавтас нээх</button></div>
 </article>
 <section id="panel">
- <div class="tabs"><button id="clipTab" aria-pressed="false">Клип</button><button id="sceneTab" aria-pressed="true">Үзэгдэл</button><button id="layerTab" aria-pressed="false">Давхарга</button><button id="soundTab" aria-pressed="false">Дуу, хадмал</button></div>
+ <div class="tabs"><button id="clipTab" aria-pressed="false">Клип</button><button id="sceneTab" aria-pressed="true">Үзэгдэл</button><button id="layerTab" aria-pressed="false">Давхарга</button><button id="spaceTab" aria-pressed="false">3D</button><button id="soundTab" aria-pressed="false">Дуу</button></div>
+ <div class="ins" id="spacePane" hidden></div>
  <div class="ins" id="clipPane" hidden>
  <div class="headrow"><h2 id="clipTitle">Клип сонгоно уу</h2><button class="link" id="resetFX">Сэргээх</button></div>
  <div id="clipEmpty" class="hint">«Медиа» хэсгээс бичлэг нэмээд доод мөрөнд дарж сонгоно уу.</div>
- <div id="clipProps" hidden>
+ <div id="clipProps" hidden><div id="batchActions"></div>
   <div class="headrow act"><button id="copyCut">Хувилах</button><button id="splitCut">Хуваах</button><button id="deleteCut">Устгах</button></div>
   <div class="pair"><label>Зам<select id="cLane"></select></label><label>Эхлэх · сек<input id="cStart" type="number" min="0" max="899.96" step=".01"></label><label>Үргэлжлэх · сек<input id="cLen" type="number" step=".01" min=".033" max="900"></label><label class="cvTime">Эх файлаас · сек<input id="cOff" type="number" step=".01" min="0" max="86400"></label></div>
   <div class="pair cvTime"><label>Хурд · ×<input id="cSpeed" type="number" min=".1" max="8" step=".1"></label><label class="check"><input type="checkbox" id="cReverse"> Урвуулах</label></div>
@@ -81,7 +83,7 @@
   <div class="cvTime"><div class="subhead">Дуу</div><div class="row"><label class="check"><input type="checkbox" id="cMute">Хаах</label><span id="volNumber"></span></div><input type="range" id="cVol" min="0" max="200"></div>
   <div class="subhead">Зөөлөн шилжилт</div>
   <div class="pair"><label>Орох · сек<input id="cFadeIn" type="number" min="0" max="90" step=".1"></label><label>Гарах · сек<input id="cFadeOut" type="number" min="0" max="90" step=".1"></label></div>
-  <div id="cvVisual">
+  <div id="proTools"></div><div id="cvVisual">
    <div class="subhead">Байрлал ба хөдөлгөөн</div>
    <div class="pair"><label>Хэвтээ %<input id="cX" type="number" min="-150" max="250" step=".1"></label><label>Босоо %<input id="cY" type="number" min="-150" max="250" step=".1"></label><label>Хэмжээ %<input id="cZoom" type="number" min="1" max="600"></label><label>Эргэлт °<input id="cRot" type="number" min="-720" max="720"></label></div>
    <label>Тодрол<input type="range" id="cAlpha" min="0" max="100"></label>
@@ -137,6 +139,8 @@
   <p class="hint">Дүрсийг чирж байрлуулна. Булангаас нь хэмжээг өөрчилж, дээд бариулаар эргүүлнэ.</p>
  </div>
  <div id="soundPane" class="ins" hidden>
+   <div id="renderOpts"><label>MP4 · Кадр/сек<select id="fps"><option value="30">30</option><option value="60">60</option></select></label>
+   <label class="check"><input type="checkbox" id="duck">Уншлагын үед бусад дууг намсгах</label></div>
    <h2>Дуу, хадмал</h2>
    <div class="row toggles"><label class="check"><input type="checkbox" id="captions" checked> Хадмал</label><label id="voiceWrap" class="check" hidden><input type="checkbox" id="voice" checked> Монгол дуу</label></div>
    <div class="pair"><label>Үсгийн хэмжээ<input id="capSize" type="number" min="22" max="88"></label><label>Өнгө<input id="capColor" type="color"></label></div>
@@ -155,7 +159,7 @@
 </section>
 </main>
 <footer>
- <div class="tools">
+ <div class="tools"><button id="razor" aria-pressed="false" title="Хуваах горим · B">✂</button><button id="magnet" title="V1 завсар хаах · P" aria-pressed="false">⇥</button>
   <button id="quickImport" data-icon="folder" class="minor">Медиа</button>
   <button id="add" data-icon="plus">Үзэгдэл</button><button id="cut" data-icon="cut">Хуваах</button><button id="copy" data-icon="copy" title="Үзэгдэл хувилах"></button>
   <button id="remove" data-icon="del" title="Үзэгдэл хасах"></button><button id="back" title="Зүүн тийш">←</button><button id="forward" title="Баруун тийш">→</button>
@@ -167,16 +171,20 @@
   <button id="snap" title="Ирмэгт тааруулах" aria-pressed="true">Соронз</button>
   <button id="mark" title="Тэмдэг тавих · M">⚑</button><button id="safety" title="Хүрээ харуулах">▦</button>
   <strong id="totalScenes"></strong>
-  <input type="range" id="zoom" min="9" max="80" value="26" title="Хугацааны томруулалт">
+  <input type="range" id="zoom" min="1" max="240" value="26" title="Хугацааны томруулалт">
  </div>
  <div id="grip" title="Чирж өндрийг өөрчилнө"></div><div id="tracks"><div id="strip"><div id="ruler"></div><div id="filmTracks"></div><nav id="reel" aria-label="Үзэгдлийн дараалал"></nav><div id="lanes"></div><div id="playhead"></div></div></div>
 </footer>
 <dialog id="outline"><div class="headrow"><h2>Үзэгдлээ төлөвлөх</h2><button class="minor" id="closeOutline">Хаах</button></div><p class="hint">Эхээ засаж, дүрслэлээ сольж болно. Доорх товчоор төслийн үзэгдлүүдийг шинэчилнэ.</p><div id="storyRows"></div><div class="headrow"><b id="planSize"></b><button class="primary" id="applyPlan">Видео үүсгэх</button></div></dialog>
+<dialog id="hotkeys"><div class="headrow"><h2>Гарын товчлол</h2><button class="minor" id="resetKeys">Сэргээх</button><button id="exitKeys">✕</button></div>
+<input id="findKeys" type="search" placeholder="Үйлдэл, товч хайх…"><p id="keyTip" class="hint">Товч дээр дарж шинэ хослол оруулна. Esc дарж цуцална.</p><div id="keyList"></div></dialog>
 <dialog id="help">
  <div class="headrow"><h2>Загвараар видео хийх</h2><button id="closeHelp" class="minor">Хаах</button></div>
  <p><b>Эхээс видео үүсгэх</b></p><p>«Зохиол» хэсэгт монгол эхээ оруулаад «Төлөвлөх» дарна. Мөр бүрийн эх, дүрслэлийг шалгаад «Видео үүсгэх» дарна. Шууд үүсгэх бол зүүн талын товчийг ашиглана. Загвараа өөрөө сонгохдоо + товчийг дарааллаар нь дарна. «Эффект» хэсгийн дүрс дээр дарж хөдөлгөөн нэмж, давхаргыг сонгоод өнгө, бичвэр, хугацаа, цэгээ өөрчилнө. «Видео хадгалах» товч MP4 гаргана.</p><p><b>Бичлэг эвлүүлэх</b></p><p>«Медиа» дотор «Шинэ эвлүүлэг» дарж файл оруулна. Бичлэгийг V зам, дууг A зам дээр чирнэ. Клипийн захыг чирж тайраарай. Давхарлахдаа дээд замыг ашиглана. «Клип» хэсэгт дуу салгах, хурд, маск, өнгө ба хөдөлгөөнийг засна. Хоёр замыг давхардуулж дээд клипийн орох хугацааг нэмбэл дүрс зөөлөн солигдоно. «Сонсох» дарж дууг шалгана.</p><p><b>Загвараар эхлэх</b></p><ol><li>Зүүн талын «Зохиол» хэсэгт эхээ оруулна.</li><li>Загвар бүрд нэг мөр бичвэл оруулсан дарааллаар таарна. «AI сонгох» нь өгүүлбэр бүрд сангаас хэсэг олно. Өөрөө сонгох бол загваруудын + дээр дарааллаар нь дарна.</li><li>«Видео үүсгэх» дарна. Үзэгдлээ сонгоод загварын зураг дээр дарахад бичсэн эх хэвээр үлдэнэ.</li><li>Доод мөрөөс текст, зураг, видео, дүрс нэмнэ. Байрлал, хугацаа, хөдөлгөөнөө «Давхарга» хэсэгт засна.</li><li>«Дуу, хадмал» хэсэгт уншлагаа тохируулна. «Видео хадгалах» дарж MP4 гаргана.</li></ol>
  <p>Зай авах товчоор тоглуулна. Ctrl Z буцаана. Ctrl S төсөл хадгална. S товчоор үзэгдэл хуваана.</p>
- <button id="try" class="primary">Танилцуулгын төсөл нээх</button>
+ <p><b>3D</b> хэсэгт биет дээр дарж зөөх, эргүүлэх, хэмжээг нь өөрчлөх боломжтой. Shift дарж бүлгийг сонгоно. GLB файл эсвэл шинэ биет нэмээд өөр хугацаанд хөдөлгөөний цэг тавина.</p>
+<p><b>Товчлол</b> хэсгийг F1 дарж нээнэ. Олон клип сонгохдоо Ctrl дарж сонгоно. Дэлгэцийн хоёр талын товчоор самбараа нээж хаана.</p>
+<button id="try" class="primary">Танилцуулгын төсөл нээх</button>
 </dialog>
 <div id="sandbox" aria-hidden="true"></div>
 <script type="text/plain" id="notices">@LICENSE@</script>

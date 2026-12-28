@@ -65,6 +65,22 @@ for key,p in modpaths.items():
         src=src.replace('export function drawPhysicalCaption(st, text, preset, opts = {}) {','export function drawPhysicalCaption(st, text, preset, opts = {}) {return;')
     modules[module_key(key)]=imports(src,key)
 assert len(modules)==len(modpaths)
+modules['rainy-three-core']=modules['rainy-three.module']
+# Template animation controls its own world. Apply authoring offsets just for a draw.
+modules['rainy-three.module']="""
+export * from "rainy-three-core";
+import * as T from "rainy-three-core";
+export class WebGLRenderer extends T.WebGLRenderer {
+  constructor(...args){
+    super(...args);
+    const render=this.render.bind(this);
+    this.render=(scene,cam)=>{
+      if(!window.rainFrame || !scene?.isScene || this.getRenderTarget())return render(scene,cam);
+      return window.rainFrame(scene,cam,()=>render(scene,cam));
+    };
+  }
+}
+"""
 scenes={}
 rows=[]
 previews=json.loads((A/'previews.json').read_text()) if (A/'previews.json').exists() else {}
@@ -104,7 +120,7 @@ glossary=dict(line.split('=',1) for line in (A/'glossary.txt').read_text(encodin
 payload=pack(dict(glossary=glossary,catalog=rows,modules=modules,scenes=scenes,model=model,latin=LATIN_WORDS))
 html=(A/'editor.html').read_text(encoding='utf8')
 html=html.replace('/*STYLE*/',(A/'style.css').read_text(encoding='utf8'))
-js=bundle()+'\n'+'\n'.join((A/f).read_text(encoding='utf8') for f in ('motion.js','labels.js','movie.js','formats.js','draw.js','planner.js','compositor.js','studio.js','cut.js','effects.js','director.js','editor.js'))
+js=bundle()+'\n'+'\n'.join((A/f).read_text(encoding='utf8') for f in ('motion.js','labels.js','movie.js','formats.js','draw.js','planner.js','compositor.js','studio.js','cut.js','effects.js','director.js','spatial.js','pro.js','editor.js'))
 js=js.replace('async function boot(){',(A/'bridge.js').read_text(encoding='utf8')+'\nasync function boot(){')
 html=html.replace('/*APP*/',js.replace('</script>','<\\/script>')).replace('@PAYLOAD@',payload)
 html=html.replace('@LICENSE@','\n'.join(p.read_text(encoding='utf8') for p in (E/'LICENSE',three/'LICENSE',Path('THIRD_PARTY.md'))))

@@ -60,7 +60,7 @@ function dimensions(){let s=$('size').value==='720p'?[1280,720]:$('size').value=
 function project(){
   const opts={};
   for(let [k,d] of Object.entries(options))opts[k]=typeof d==='boolean'?$(k).checked:typeof d==='number'?+$(k).value:$(k).value;
-  return {rainy:5,film,aspect,prompt:$('prompt').value,scenes,captions:$('captions').checked,pos,options:opts,manual,picks,media:usedMedia(scenes,bed,media),bed};
+  return {rainy:6,film,aspect,prompt:$('prompt').value,scenes,captions:$('captions').checked,pos,options:opts,manual,picks,media:usedMedia(scenes,bed,media),bed};
 }
 function persist(){
   clearTimeout(saveTimer);
@@ -152,7 +152,7 @@ async function choose(row,keep=!!scenes[pos].custom||dirty||scenes[pos].kind!=='
   if(keep){
     let hit=rankParts(old.text).find(x=>x.r.i===row.i);
     const first=!old.custom;
-    scenes[pos]={...old,custom:true,kind:'template',id:row.i,edits:{},part:segment(hit,old.text),hideLabels:true,
+    scenes[pos]={...old,spatial:Space.retarget(old,row.i),custom:true,kind:'template',id:row.i,edits:{},part:segment(hit,old.text),hideLabels:true,
       title:first?shortTitle(old.text):old.title,autoTitle:first||old.autoTitle};
     bindCopy(scenes[pos]);chosen=-1;
   }else{scenes[pos]=item(row.text,'template',row.title,row.duration,row.i);chosen=-1}
@@ -236,9 +236,10 @@ function drawAt(t,p){
   const [w,h]=dimensions();
   if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
   const mediaOnly=film.solo||clock>clip.end+.0001;
-  let st=asset?.stage;
+  let st=asset?.stage;Space.begin(s,tau);
   if(mediaOnly){
     ctx.fillStyle='#090a10';ctx.fillRect(0,0,w,h);composeFilm(clock,w,h);
+    if(film.solo)Space.overlay(w,h);
     if(film.solo)for(let l of s.layers||[])drawLayer(l,tau,w,h);
   }else{
   baseStart(s,w,h);
@@ -246,7 +247,8 @@ function drawAt(t,p){
     try{
       let win=st.canvas.ownerDocument.defaultView;
       win.rainyCopy=s.text;win.rainyEdits=s.edits||{};win.cleanType=!!s.hideLabels;win.seenLabels=new Set();
-      st.seekTo(Math.min(st.meta.duration-.001,sceneTime));
+      win.rainFrame=Space.renderTemplate;
+      try{st.seekTo(Math.min(st.meta.duration-.001,sceneTime))}finally{win.rainFrame=null}
       ctx.fillStyle=st.meta.bg;ctx.fillRect(0,0,w,h);
       for(const el of st.wrapper.querySelectorAll('canvas'))ctx.drawImage(el,0,0,w,h);
     }catch(e){asset.stage=null;asset.lightMode=true;st=null;console.warn(e)}
@@ -263,7 +265,7 @@ function drawAt(t,p){
     const screenX=clipOffset()+clock*pixels;
     $('playhead').style.left=screenX+'px';
     if(playing&&screenX>$('tracks').scrollLeft+$('tracks').clientWidth-12)$('tracks').scrollLeft=Math.max(0,screenX-$('tracks').clientWidth*.25);
-    syncHandles();syncLabels();
+    syncHandles();syncLabels();Space.ui();
     $('current').textContent=fmt(clock)+'.'+pad(Math.floor((clock+.000001)*30)%30);$('seek').value=clock;
     $('mode').textContent=asset?.lightMode?'Хөнгөн горим · загварын зураг, хөдөлгөөнт хугацаа, хадмал.':!glOk?'3D ашиглах боломжгүй. 2D горим идэвхтэй.':'';
   }
@@ -275,12 +277,12 @@ async function paint(t,p=timing()){
   await prepareTransition(k,t,p,token);if(token!==paintToken)return false;
   const a=await visual(s);
   if(!a||a!==asset||token!==paintToken)return false;
-  await Promise.all([prepareVisuals(s,t-p.clips[k<0?scenes.length-1:k].start),seekFilm(t)]);
+  await Promise.all([prepareVisuals(s,t-p.clips[k<0?scenes.length-1:k].start),seekFilm(t),Space.prepare(s)]);
   if(token!==paintToken||a!==asset)return false;
   drawAt(t,p);$('play').disabled=false;$('seek').disabled=busy;$('export').disabled=false;return true;
 }
 function lock(b){
-  busy=b;syncHandles();
+  busy=b;syncHandles();Space.hide();
   for(const el of document.querySelectorAll('aside,#panel,footer,.bar,.controls,#stage,header>*:not(#export)'))el.inert=b;
   $('export').querySelector('span').textContent=b?'Цуцлах':'Видео хадгалах';
   $('seek').disabled=b;
@@ -329,14 +331,15 @@ async function save(){
       if(!$('voice').checked){voiceTimes=null;p=timing()}
       const res=await api('begin',await soundPlan(p));
       job={'X-Job':res.token};voiceTimes=res.counts;p=timing();
+      const fps=+$('fps').value,frames=p.frames*(fps/30);
       let group=[],bytes=0,first=0;
-      for(let i=0;i<p.frames&&!abort;i++){
-        if(!await paint(i/30,p))throw Error('Кадр зогслоо. Дахин оролдоно уу.');
+      for(let i=0;i<frames&&!abort;i++){
+        if(!await paint(i/fps,p))throw Error('Кадр зогслоо. Дахин оролдоно уу.');
         const jpg=await new Promise(resolve=>screenCanvas.toBlob(resolve,'image/jpeg',.95));
         if(!jpg)throw Error('Дүрс бэлтгэхэд алдаа гарлаа.');
         const block=new Uint8Array(await jpg.arrayBuffer());
         group.push(block);bytes+=4+block.length;
-        if(group.length>=10||bytes>=5e6||i===p.frames-1){
+        if(group.length>=10||bytes>=5e6||i===frames-1){
           const buf=new Uint8Array(bytes),view=new DataView(buf.buffer);
           let offset=0;
           for(const part of group){view.setUint32(offset,part.length);buf.set(part,offset+4);offset+=4+part.length}
@@ -348,7 +351,7 @@ async function save(){
           if(sent.accepted!==i+1)throw Error('Кадрын тоо зөрсөн байна.');
           group=[];bytes=0;first=i+1;
         }
-        progress((i+1)/p.frames);
+        progress((i+1)/frames);
       }
       if(!abort){let result=await api('finish',null,job);job=null;notice('Хадгаллаа · '+result.path);$('folder').hidden=false}
     }else{
@@ -377,6 +380,7 @@ async function boot(){
   let test=document.createElement('canvas').getContext('webgl2');
   glOk=!!test&&HTMLScriptElement.supports?.('importmap');test?.getExtension('WEBGL_lose_context')?.loseContext();
   $('simple').checked=false;
+  await Space.load(imports);
   if($('embeddedFilm'))return bootPlayer();
   cats.forEach((s,i)=>$('cat').add(new Option(s,i)));
   $('cat').onchange=gallery;$('search').oninput=gallery;
@@ -470,11 +474,11 @@ async function boot(){
       remember();await restore({...d,scenes:d.rows});notice('Уншлаа · '+d.rows.length+' үзэгдэл');
     }catch(e){report(e)}
   };
-  bindStudio();bindFilm();bindFX();bindDirector();checkModel();
+  bindStudio();bindFilm();bindFX();bindDirector();Space.bind();Pro.bind();checkModel();
   let draft;
   try{
     const d=native?await api('draft'):JSON.parse(localStorage.getItem('rainy-draft-2')||'{}');
-    if([2,3,4,5].includes(d.rainy)&&d.scenes?.length&&d.scenes.length<=limit)draft={...d,scenes:fromData(d)};
+    if([2,3,4,5,6].includes(d.rainy)&&d.scenes?.length&&d.scenes.length<=limit)draft={...d,scenes:fromData(d)};
   }catch{notice('Хадгалсан төсөл уншигдсангүй. Шинэ төсөл нээлээ.')}
   gallery();
   if(draft){await restore(draft);notice('Сүүлчийн төслийг сэргээв.')}

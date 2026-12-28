@@ -550,7 +550,7 @@ function bindFilm(){
     drag(e,(x,y)=>{document.documentElement.style.setProperty('--foot',bound(height-y,155,innerHeight-370)+'px');syncFilmHandles()});
   };
   $('filmSize').onpointerdown=dragFilm;
-  screenCanvas.addEventListener('pointerdown',e=>{if(tab==='clip'||film.solo&&tab!=='layer')dragFilm(e)},true);
+  screenCanvas.addEventListener('pointerdown',e=>{if(tab==='clip'||film.solo&&tab!=='layer'&&tab!=='space')dragFilm(e)},true);
   document.addEventListener('keydown',e=>{
     if(busy||$('help').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
     let k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
